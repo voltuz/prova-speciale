@@ -28,7 +28,7 @@ The game itself, `<godot console exe> --path game -- <switches>`. Add `--headles
 - `--check-input` presses real keys and clicks the menu; `--check-switch` changes between stage and test area.
 - `--check-ghost --track <stage>`: drives behind a ghost and fails if it flickers or shakes.
 - `--check-remember <file>`, run four times with the same new file: camera and window must come back as they were left (needs a window).
-- `--tour <folder> --track <stage> [--at 100,900]`: photographs a stage without driving it (needs a window, so not `--headless`).
+- `--tour <folder> --track <stage> [--at 100,900] [--crowd 0-4]`: photographs a stage without driving it (needs a window, so not `--headless`).
 
 Checks use default settings, stay muted and never touch the player's saved settings or best times. Without `--track` they use the test area; `--check-input` only works there.
 
@@ -56,7 +56,9 @@ python tools/paint_livery.py   # also paint_dials.py, paint_stage.py, paint_icon
 
 **Stage pipeline.** `game/data/stages/<id>.json` lists road pieces like pace notes → `StageRoute` turns them into 2 m samples and derives the pace notes → `StageLand` computes ground height anywhere (hillsides, cliffs, river valleys) → `StageWorld` meshes land, road strip, barriers and bridges → `StageScenery` (same partial class) places village, trees, signs and people. Rivers are created where a piece has `bridge`. Ditches exist only in the road strip mesh; the land mesh ducks 3 m under that strip. So `StageLand.Height` is not the visible ground near the road: anything that stands on it must use `StageWorld.GroundHeight` or `Foot`, and the stage check drops a ray on every plant to prove it. `StageRun` handles countdown, splits, results and the ghost.
 
-A new stage also needs its button in `Menu` and its name in the stage tests in `tests/Program.cs`. The town and pass signs are painted with Passo del Falco's names in `paint_stage.py`.
+A new stage also needs its button in `Menu` and its name in the stage tests in `tests/Program.cs`. Signs with place names are painted in `paint_stage.py` and chosen by `townSign` and `topSign`. `theme` (alps or coast) picks ground, rock, plants, houses and horizon; `seaSide` and `seaBelow` add the sea; `wander`, `rolling`, `ease` and per-piece `tighten` make a road irregular. Changing the generator must not move existing roads, or saved best times and ghosts stop fitting: compare `--map` output before and after.
+
+**Spectators** (`StageCrowd`): each person is built from random choices and merged into one mesh per 40 m tile. `BuildCrowd(level)` can be called again at any time; the stage check tests every level.
 
 **Sound.** `EngineSound` synthesises everything sample by sample with pipe models, no recordings. `CarAudio` fills the buffer from its own thread; the game thread only sets the volatile inputs through `Vehicle.Feed`.
 
@@ -70,6 +72,7 @@ A new stage also needs its button in `Menu` and its name in the stage tests in `
 
 - No visible engine branding: own icon, start screen, window title, exe details, and user data in `%APPDATA%/Rally Game`.
 - Every stage should have realistic road imperfections, changing road width and a varied mix of ditches, vegetation, rivers, bridges, poles, signs, mountains, cliffs and guard rails. Not all of them everywhere.
+- Roads must not feel artificial. The player likes Passo del Falco but finds its curves too well defined, with no very small bends or twisty parts. Costa dei Corvi is the model to follow: radii that change within a bend, kinks and small bends of 10 to 40 m, twisty sequences without straights between them, uneven rhythm, and "straights" that wander a little. One constant-radius arc per long piece, as in Passo del Falco, is what to avoid.
 - Current focus is tarmac stages and physics. Snow was removed on purpose.
 - Braking must visibly load the front and be usable to swing the tail into a bend; tests guard this.
 - `reference/` (photos, FIA form) is local only: never commit or ship it.

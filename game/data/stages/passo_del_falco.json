@@ -6,6 +6,7 @@
   "name": "Passo del Falco",
   "surface": "tarmac",
   "startAltitude": 640,
+  "topSign": "sign_pass",
   "splits": [1300, 2500],
   "pieces": [
     { "len": 110, "turn": 0,    "grade": 0.5, "width": 7.2, "rough": 0.20, "look": "meadow", "paint": "edge", "left": "ditch", "right": "ditch", "poles": "phone" },

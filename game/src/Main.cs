@@ -52,7 +52,7 @@ public partial class Main : Node3D
 
         var world = new Node3D { ProcessMode = ProcessModeEnum.Pausable };
         AddChild(world);
-        _world = _settings.Track == "test" || !Godot.FileAccess.FileExists($"res://data/stages/{_settings.Track}.json") ? new TestArea() : new StageWorld(_settings.Track);
+        _world = _settings.Track == "test" || !Godot.FileAccess.FileExists($"res://data/stages/{_settings.Track}.json") ? new TestArea() : new StageWorld(_settings.Track) { Crowd = _settings.Crowd };
         world.AddChild(_world);
         _car = new PlayerCar { Controls = _controls, Ffb = _ffb, Settings = _settings, World = _world };
         world.AddChild(_car);
@@ -105,6 +105,7 @@ public partial class Main : Node3D
         _post.SetShaderParameter("strength", _settings.Dither);
         _env.FogDepthEnd = Mathf.Lerp(900, 170, _settings.Fog) * _world.FogScale;
         _env.FogDepthBegin = _env.FogDepthEnd * 0.3f;
+        if (_world is StageWorld place && place.Crowd != _settings.Crowd) place.BuildCrowd(_settings.Crowd);
         _ffb.Use(_settings.ForceFeedback > 0 ? _controls.WheelDevice : null);
     }
 

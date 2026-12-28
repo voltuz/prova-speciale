@@ -51,6 +51,23 @@ public partial class CheckRun(PlayerCar car, World area, Controls controls, CarC
         }
         _plants = $", {n} plants: {floating} floating, {buried} buried, worst {worst:F2} m at {stage.Route.At(stage.Land.Nearest(where.X, where.Z).index):F0} m";
         _plantsBad = floating + buried > n / 200;
+
+        // Spectators: feet on the ground, nobody on the road, at every crowd size.
+        int before = stage.Crowd; string crowd = "";
+        for (int level = 0; level < StageWorld.CrowdLevels.Length; level++)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew(); stage.BuildCrowd(level); int air = 0, road = 0;
+            foreach (var p in stage.Standing)
+            {
+                var hit = space.IntersectRay(new PhysicsRayQueryParameters3D { From = p + Vector3.Up * 2.5f, To = p + Vector3.Down * 6, Exclude = [car.GetRid()] });
+                if (hit.Count > 0 && stage.Surfaces.ContainsKey((Rid)hit["rid"]) && Mathf.Abs(p.Y - ((Vector3)hit["position"]).Y) > 0.15f) { air++; if (_trace && level == 4) GD.Print($"PERSON {p.Y - ((Vector3)hit["position"]).Y:F2} at {stage.Route.At(stage.Land.Nearest(p.X, p.Z).index):F0} m, side {stage.Route.Side(stage.Land.Nearest(p.X, p.Z).index, p.X, p.Z):F1}, bend {1 / stage.Route.Curve[stage.Land.Nearest(p.X, p.Z).index]:F0} m, on {stage.Surfaces[(Rid)hit["rid"]]}"); }
+                var (i, d) = stage.Land.Nearest(p.X, p.Z); if (d < stage.Route.Width[i] / 2 + 2.4f) road++;
+            }
+            crowd += $" {StageWorld.CrowdLevels[level]} {stage.People} ({watch.ElapsedMilliseconds} ms)"; _plantsBad |= air > stage.People / 100 || road > 0 || (level > 0 && stage.People < 30);
+            if (air + road > 0) crowd += $" [{air} not on the ground, {road} on the road]";
+        }
+        stage.BuildCrowd(before);
+        _plants += $"; spectators:{crowd}";
     }
 
     CarInput Drive(Vehicle v)

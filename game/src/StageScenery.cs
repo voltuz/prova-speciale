@@ -38,17 +38,61 @@ public partial class StageWorld
         BuildSigns();
         BuildPoles();
         BuildPlants();
-        BuildPeople();
+        if (Land.HasSea) BuildShoreLife();
+        BuildCrowd(Crowd);
+    }
+
+    /// <summary>Boats in the harbour and a lighthouse on the cape.</summary>
+    void BuildShoreLife()
+    {
+        var m = new MeshBuffer(); var rng = new Random(9); float R() => (float)rng.NextDouble(); int sea = Land.SeaSign;
+        Color[] paint = [new("d8483c"), new("3f78b8"), new("f0ead8"), new("3f9a7a"), new("e8b43a")];
+        void Boat(Transform3D t, float size, Color hull)
+        {
+            t = t.ScaledLocal(Vector3.One * size); Vector3 bow = new(0, 0.75f, -2.6f), keel = new(0, -0.3f, -1.7f); Color deck = new("b9925e"), white = new("f4f1e6");
+            foreach (int s in new[] { -1, 1 })
+            {
+                Vector3 a = new(s * 0.95f, 0.55f, -0.6f), b = new(s * 0.9f, 0.6f, 2.1f), c = new(s * 0.45f, -0.3f, 0), d = new(s * 0.45f, -0.3f, 2.0f), o = t.Basis * new Vector3(s, 0.1f, 0);
+                m.Tri(t * bow, t * a, t * keel, default, default, default, hull, o); m.Tri(t * a, t * c, t * keel, default, default, default, hull, o); m.Quad(t * a, t * b, t * c, t * d, hull, o);
+                m.Tri(t * bow, t * a, t * new Vector3(0, 0.5f, -0.6f), default, default, default, deck, Vector3.Up); m.Quad(t * a, t * b, t * new Vector3(0, 0.45f, -0.6f), t * new Vector3(0, 0.45f, 2.1f), deck, Vector3.Up);
+            }
+            m.Quad(t * new Vector3(-0.9f, 0.6f, 2.1f), t * new Vector3(0.9f, 0.6f, 2.1f), t * new Vector3(-0.45f, -0.3f, 2), t * new Vector3(0.45f, -0.3f, 2), hull, t.Basis * Vector3.Back);
+            m.Box(t.TranslatedLocal(new(0, 0.95f, 0.9f)), new(1.0f, 0.9f, 1.1f), white); m.Box(t.TranslatedLocal(new(0, 1.45f, 0.9f)), new(1.2f, 0.1f, 1.4f), hull); m.Box(t.TranslatedLocal(new(0, 1.5f, -0.4f)), new(0.07f, 2.2f, 0.07f), deck);
+        }
+        for (int i = 6; i < Route.Count - 6; i++)
+        {
+            if (Route.Piece[i].Look == "harbour" && i % 3 == 0 && Land.Shore(i) < 45)
+                for (int k = 0; k < 2; k++)
+                {
+                    var at = Beside(i, sea * (Half(i) + Land.Shore(i) + 20 + 26 * R())); if (Land.Height(at.X, at.Z) > Land.Sea - 1.5f || Land.Nearest(at.X, at.Z).distance < 20) continue;
+                    Boat(new Transform3D(Basis.FromEuler(new(0, R() * 6, 0)), at with { Y = Land.Sea + 0.1f }), 1.1f + R(), paint[rng.Next(paint.Length)]);
+                }
+            else if (i % 90 == 45 && Land.Shore(i) < 60) // a few further out
+            {
+                var at = Beside(i, sea * (170 + 260 * R())); if (Land.Height(at.X, at.Z) < Land.Sea - 4) Boat(new Transform3D(Basis.FromEuler(new(0, R() * 6, 0)), at with { Y = Land.Sea + 0.1f }), 2 + 2 * R(), paint[rng.Next(paint.Length)]);
+            }
+        }
+        int light = Enumerable.Range(0, Route.Count).FirstOrDefault(i => Route.Piece[i].Landmark == "lighthouse" && Route.Piece[Math.Max(0, i - 6)].Landmark == "lighthouse");
+        if (light > 0)
+        {
+            // The outermost spot that is still on firm ground.
+            float off = Half(light) + 8; for (float o = off; o < 60; o += 2) { var q = Beside(light, sea * o); if (q.Y > Land.Sea + 9 && Mathf.Abs(q.Y - Foot(light, sea * (o - 3)).Y) < 4) off = o; }
+            var foot = Foot(light, sea * off); var t = new Transform3D(Along(light), foot); _taken.Add((new(foot.X, foot.Z), 7)); Color white = new("f2efe4"), red = new("c43a30");
+            for (int k = 0; k < 5; k++) m.Cone(t, -3 + (k == 0 ? 0 : 3) + k * 3.2f, 3.2f * (k + 1), 2.3f - k * 0.26f, 2.04f - k * 0.26f, 10, k % 2 == 0 ? white : red, k % 2 == 0 ? white : red);
+            m.Cone(t, 16, 16.4f, 1.7f, 1.7f, 10, new("3a3d44"), new("50545c")); m.Cone(t, 16.4f, 18.4f, 0.85f, 0.85f, 8, new("ffe9a0"), new("fff6cf")); m.Cone(t, 18.4f, 19.7f, 1.2f, 0, 8, red, red); m.Box(t.TranslatedLocal(new(3.4f, 1.5f, 1)), new(4, 4.5f, 5), white); m.Box(t.TranslatedLocal(new(3.4f, 3.9f, 1)), new(4.5f, 0.35f, 5.5f), red);
+            Block(t.TranslatedLocal(new(0, 6, 0)), new CylinderShape3D { Radius = 2.2f, Height = 14 });
+        }
+        if (m.Count > 0) AddChild(new MeshInstance3D { Mesh = m.Mesh(Textures.Plain) });
     }
 
     /// <summary>Foot points of everything growing or standing near the road. For the automatic check.</summary>
     public readonly List<Vector3> Planted = [];
 
     /// <summary>Nothing grows on rock faces and sheer banks.</summary>
-    bool Steep(Vector3 at)
+    bool Steep(Vector3 at, float limit = 0.62f)
     {
         float y = GroundHeight(at.X, at.Z);
-        foreach (var (dx, dz) in new[] { (0.7f, 0f), (-0.7f, 0f), (0f, 0.7f), (0f, -0.7f) }) if (Mathf.Abs(GroundHeight(at.X + dx, at.Z + dz) - y) > 0.62f) return true;
+        foreach (var (dx, dz) in new[] { (0.7f, 0f), (-0.7f, 0f), (0f, 0.7f), (0f, -0.7f) }) if (Mathf.Abs(GroundHeight(at.X + dx, at.Z + dz) - y) > limit) return true;
         return false;
     }
 
@@ -79,6 +123,31 @@ public partial class StageWorld
             return m.Mesh(Textures.Cutout(tex));
         }
 
+        ArrayMesh Olive(int seed)
+        {
+            var m = new MeshBuffer(); var t = Transform3D.Identity; Color bark = new("6b5a48"), lit = new("8d7a64"), lo = new("5c6b48"), hi = new("9aa67c");
+            m.Cone(t, -0.5f, 1.3f, 0.34f, 0.24f, 6, bark, lit);
+            foreach (float a in new[] { 0.4f + seed, 2.6f + seed, 4.5f + seed }) m.Cone(t.Translated(new(Mathf.Cos(a) * 0.12f, 1.1f, Mathf.Sin(a) * 0.12f)) * new Transform3D(Basis.FromEuler(new(Mathf.Sin(a) * 0.6f, 0, -Mathf.Cos(a) * 0.6f)), Vector3.Zero), 0, 1.5f, 0.17f, 0.07f, 5, bark, lit);
+            for (int k = 0; k < 4; k++) { float a = k * 1.6f + seed; m.Blob(t.Translated(new(Mathf.Cos(a) * 0.95f, 2.7f + 0.35f * (k % 2), Mathf.Sin(a) * 0.95f)), new(1.25f, 0.85f, 1.25f), 6, 4, 0.5f, seed * 5 + k, lo, hi); }
+            return m.Mesh(white);
+        }
+        ArrayMesh Umbrella(int seed)
+        {
+            var m = new MeshBuffer(); var t = Transform3D.Identity; Color bark = new("6e4a36"), lit = new("96684c"), lo = new("2f5130"), hi = new("5f8a42");
+            m.Cone(t, -0.6f, 6.4f, 0.30f, 0.17f, 6, bark, lit);
+            foreach (float a in new[] { 0.5f, 2.4f, 4.4f }) m.Cone(t.Translated(new(0, 5.4f, 0)) * new Transform3D(Basis.FromEuler(new(Mathf.Sin(a + seed) * 0.9f, 0, -Mathf.Cos(a + seed) * 0.9f)), Vector3.Zero), 0, 2.4f, 0.11f, 0.05f, 4, bark, lit);
+            m.Blob(t.Translated(new(0, 7.5f, 0)), new(3.3f, 0.95f, 3.1f), 9, 4, 0.28f, seed, lo, hi); m.Blob(t.Translated(new(0.9f, 8.0f, -0.5f)), new(1.9f, 0.7f, 1.9f), 7, 4, 0.3f, seed + 3, lo, hi);
+            return m.Mesh(white);
+        }
+        ArrayMesh Cypress(int seed)
+        {
+            var m = new MeshBuffer(); var t = Transform3D.Identity; m.Cone(t, -0.5f, 0.9f, 0.14f, 0.12f, 5, new("5a4632"), new("6d5640"));
+            m.Blob(t.Translated(new(0, 4.4f, 0)), new(0.85f, 3.9f, 0.85f), 7, 7, 0.22f, seed, new("1f3f28"), new("3a6338")); return m.Mesh(white);
+        }
+
+        var olives = new[] { new List<Transform3D>(), [] }; var umbrellas = new[] { new List<Transform3D>(), [] }; var cypresses = new List<Transform3D>(); var agaves = new List<Transform3D>(); var oleanders = new List<Transform3D>();
+        bool Wet(float y) => Land.HasSea && y < Land.Sea + 1.8f;
+
         var pines = new[] { new List<Transform3D>(), [], [] }; var leafy = new[] { new List<Transform3D>(), [] }; var bushes = new List<Transform3D>(); var rocks = new List<Transform3D>();
         var tufts = new List<Transform3D>(); var flowers = new List<Transform3D>(); var ferns = new List<Transform3D>(); var distant = new List<Transform3D>();
         var rng = new Random(21); float R() => (float)rng.NextDouble();
@@ -95,24 +164,33 @@ public partial class StageWorld
                 float off = d - Half(i); string look = Route.Piece[i].Look;
                 if (off < 5.2f || _taken.Any(t => t.at.DistanceSquaredTo(new(x, z)) < t.radius * t.radius)) continue;
                 float wood = StageLand.Noise(x / 60 + 3, z / 60);  // woods and clearings
-                float trees = look switch { "forest" => 0.80f, "rock" => 0.34f, "meadow" => wood > 0.62f ? 0.5f : 0.035f, "pasture" => wood > 0.72f ? 0.35f : 0.015f, _ => 0.12f };
-                if (off > 70 && look != "forest") trees = Mathf.Lerp(trees, wood > 0.42f ? 0.6f : 0.1f, 0.7f);
+                float trees = look switch { "forest" => 0.80f, "rock" => 0.34f, "meadow" => wood > 0.62f ? 0.5f : 0.035f, "olive" => 0.42f, "coast" => wood > 0.58f ? 0.20f : 0.03f, "inland" => wood > 0.66f ? 0.30f : 0.03f, "harbour" => 0.05f, "pasture" => wood > 0.72f ? 0.35f : 0.015f, _ => 0.12f };
+                if (off > 70 && look != "forest") trees = Coast ? (wood > 0.55f ? 0.26f : 0.05f) : Mathf.Lerp(trees, wood > 0.42f ? 0.6f : 0.1f, 0.7f);
                 if (off > 170) trees *= 0.55f;
-                if (dice > trees + 0.09f) continue;
+                float scrub = Coast ? look switch { "coast" => 0.44f, "olive" => 0.10f, "inland" => 0.12f, _ => 0.16f } : 0.09f;
+                if (dice > trees + scrub) continue;
                 float y = Land.Height(x, z, i, d), slope = Mathf.Abs(Land.Height(x + 2, z) - y) + Mathf.Abs(Land.Height(x, z + 2) - y);
-                if (Land.Rivers.Any(r => { var (dr, u) = r.To(x, z); return dr < r.HalfWidth + 3; })) continue;
+                if (Wet(y) || Land.Rivers.Any(r => { var (dr, u) = r.To(x, z); return dr < r.HalfWidth + 3; })) continue;
                 var at = new Vector3(x, off < 16 ? GroundHeight(x, z) : y, z);
                 if (dice < trees)
                 {
                     if (slope > 3.4f) continue;
                     if (off > 170) { distant.Add(Stand(at, turn, size * 1.15f)); continue; }
+                    if (Coast)
+                    {
+                        if (look == "olive" && kind < 0.86f && off < 110) olives[rng.Next(2)].Add(Stand(at, turn, size));
+                        else if (kind > 0.80f) cypresses.Add(Stand(at, turn, size * (0.9f + 0.4f * R())));
+                        else umbrellas[rng.Next(2)].Add(Stand(at, turn, size));
+                        if (off < 40) Block(new Transform3D(Basis.Identity, at + Vector3.Up * 2), new CylinderShape3D { Radius = 0.26f * size, Height = 5 });
+                        continue;
+                    }
                     bool conifer = look is "forest" or "rock" or "pasture" ? kind < 0.86f : kind < 0.25f;
                     if (conifer) pines[rng.Next(3)].Add(Stand(at, turn, size)); else leafy[rng.Next(2)].Add(Stand(at, turn, size));
                     if (off < 40) Block(new Transform3D(Basis.Identity, at + Vector3.Up * 2), new CylinderShape3D { Radius = 0.24f * size, Height = 5 });
                 }
                 else if (off < 120)
                 {
-                    if (look is "rock" or "pasture" && kind < 0.6f)
+                    if (look is "rock" or "pasture" && kind < 0.6f || look == "coast" && kind < 0.16f)
                     {
                         rocks.Add(Stand(at - Vector3.Up * 0.2f, turn, size * (0.5f + R())));
                         if (off < 30) Block(new Transform3D(Basis.Identity, at + Vector3.Up * 0.3f), new SphereShape3D { Radius = 0.8f * size });
@@ -128,18 +206,19 @@ public partial class StageWorld
             string look = Route.Piece[i].Look;
             foreach (int s in new[] { -1, 1 })
             {
-                int n = look switch { "village" => 1, "rock" => 3, _ => 7 };
+                int n = look switch { "village" or "harbour" => 1, "rock" => 3, _ => 7 };
                 for (int k = 0; k < n; k++)
                 {
                     float off = 1.0f + 8.5f * R() * R() + 0.3f, side = s * (Half(i) + off);
                     if (Land.Edge(i, s) == "ditch" && off is > 1.3f and < 2.7f && R() < 0.7f) continue;
                     if (Land.Edge(i, s) == "wall" && off < 1.8f) continue;
                     var at = Foot(i, side); var c = Route.Pos[i]; at.X += (R() - 0.5f) * 1.6f; at.Z += (R() - 0.5f) * 1.6f;
-                    if (Steep(at)) continue;
+                    if (Steep(at) || Wet(GroundHeight(at.X, at.Z))) continue;
                     var t = Stand(at with { Y = GroundHeight(at.X, at.Z) - 0.03f }, R() * 6, 0.6f + 0.7f * R()); float kind = R();
+                    if (Coast) { if (kind < 0.05f && off > 2.2f) agaves.Add(t); else if (kind < (look is "inland" or "harbour" ? 0.10f : 0.07f) && off > 2) oleanders.Add(t); else tufts.Add(t); continue; }
                     if (look == "forest" ? kind < 0.55f : kind < 0.08f) ferns.Add(t); else if (look is "meadow" or "pasture" && kind > 0.84f) flowers.Add(t); else tufts.Add(t);
                 }
-                if (R() < (look switch { "meadow" => 0.10f, "forest" => 0.16f, "village" => 0.05f, _ => 0.04f }))
+                if (R() < (look switch { "meadow" => 0.10f, "forest" => 0.16f, "village" or "harbour" => 0.05f, "coast" => 0.34f, "olive" => 0.14f, _ => 0.04f }))
                 {
                     var at = Foot(i, s * (Half(i) + 4.4f + 3 * R()));
                     if (!Steep(at) && !_taken.Any(t => t.at.DistanceSquaredTo(new(at.X, at.Z)) < t.radius * t.radius)) bushes.Add(Stand(at, R() * 6, 0.6f + 0.6f * R()));
@@ -151,17 +230,22 @@ public partial class StageWorld
         foreach (var l in new[] { tufts, flowers, ferns, bushes }) Planted.AddRange(l.Select(t => t.Origin));
         for (int k = 0; k < 3; k++) Scatter(Pine(k), pines[k], 460, Tones(pines[k], 0.45f));
         for (int k = 0; k < 2; k++) Scatter(Leafy(k * 7 + 1), leafy[k], 420, Tones(leafy[k], 0.4f));
-        Scatter(Lump(3, new(1.0f, 0.75f, 1.0f), new("31542a"), new("6f9440"), white), bushes, 210, Tones(bushes, 0.45f));
-        Scatter(Lump(5, new(1.1f, 0.8f, 0.9f), new("7d7a78"), new("bdb8b0"), Textures.Named("rock")), rocks, 300, Tones(rocks, 0.3f));
-        var far = new MeshBuffer(); far.Cone(Transform3D.Identity, 0.4f, 9.6f, 2.5f, 0, 5, new("28522f"), new("3a6a3c")); Scatter(far.Mesh(white), distant, 1500, Tones(distant, 0.4f), false);
-        Scatter(Cross("tuft", 0.75f, 0.55f), tufts, 75, Tones(tufts, 0.35f), false);
+        Scatter(Lump(3, new(1.0f, 0.75f, 1.0f), Coast ? new("4b5a30") : new("31542a"), Coast ? new("8a9450") : new("6f9440"), white), bushes, 210, Tones(bushes, 0.45f));
+        Scatter(Lump(5, new(1.1f, 0.8f, 0.9f), new("7d7a78"), new("bdb8b0"), Textures.Named(RockTexture)), rocks, 300, Tones(rocks, 0.3f));
+        for (int k = 0; k < 2; k++) { Scatter(Olive(k + 1), olives[k], 380, Tones(olives[k], 0.35f)); Scatter(Umbrella(k * 4 + 2), umbrellas[k], 520, Tones(umbrellas[k], 0.35f)); }
+        Scatter(Cypress(4), cypresses, 520, Tones(cypresses, 0.3f)); Scatter(Cross("agave", 1.5f, 1.15f), agaves, 110, null, false); Scatter(Cross("oleander", 1.7f, 1.5f), oleanders, 150, null, false);
+        var far = new MeshBuffer();
+        if (Coast) { far.Cone(Transform3D.Identity, -0.4f, 5.6f, 0.3f, 0.2f, 4, new("6e4a36"), new("7e5640")); far.Blob(Transform3D.Identity.Translated(new(0, 6.6f, 0)), new(3.0f, 1.3f, 3.0f), 6, 3, 0.3f, 3, new("35552f"), new("5f8242")); }
+        else far.Cone(Transform3D.Identity, 0.4f, 9.6f, 2.5f, 0, 5, new("28522f"), new("3a6a3c")); Scatter(far.Mesh(white), distant, 1500, Tones(distant, 0.4f), false);
+        Scatter(Cross(Coast ? "tuft_dry" : "tuft", 0.75f, 0.55f), tufts, 75, Tones(tufts, 0.35f), false);
         Scatter(Cross("flowers", 0.7f, 0.6f), flowers, 75, null, false);
         Scatter(Cross("fern", 1.0f, 0.75f), ferns, 80, Tones(ferns, 0.35f), false);
     }
 
     void BuildVillage()
     {
-        var walls = new[] { new MeshBuffer(), new(), new() }; var roofs = new MeshBuffer(); var trim = new MeshBuffer(); var rng = new Random(5); float R() => (float)rng.NextDouble();
+        int styles = Coast ? 4 : 3; string house = Coast ? "coast_house" : "house"; bool Homes(int i) => Route.Piece[i].Look is "village" or "harbour";
+        var walls = Enumerable.Range(0, styles).Select(_ => new MeshBuffer()).ToArray(); var roofs = new MeshBuffer(); var trim = new MeshBuffer(); var rng = new Random(5); float R() => (float)rng.NextDouble();
         void House(int i, int s, float w, float depth, float h, int style, float gap)
         {
             var centre = Foot(i, s * (Half(i) + gap + depth / 2)); float reach = Mathf.Max(w, depth) / 2 + 0.6f;
@@ -171,9 +255,10 @@ public partial class StageWorld
             _taken.Add((new(centre.X, centre.Z), reach + 1.5f));
             // Local axes: X along the road, Z away from it.
             Vector3 along = new(Route.Dir[i].X, 0, Route.Dir[i].Y), outward = Out(i, s); var b = new Basis(along, Vector3.Up, outward);
+            if (Land.HasSea && Land.Height(centre.X, centre.Z) < Land.Sea + 2.5f) return;
             float ground = P(i, s * Half(i)).Y - 0.1f; var t = new Transform3D(b, centre with { Y = ground }); var m = walls[style];
             void Wall(Vector3 a, Vector3 c, float tiles, Vector3 face) { Vector3 u = Vector3.Up * h, low = Vector3.Down * 2.5f; m.Quad(t * a, t * c, t * (a + u), t * (c + u), new(0, h / 6), new(tiles, h / 6), new(0, 0), new(tiles, 0), Colors.White, b * face); m.Quad(t * (a + low), t * (c + low), t * a, t * c, new(0, 0.99f), new(0.1f, 0.99f), new(0, 0.9f), new(0.1f, 0.9f), new Color(0.75f, 0.75f, 0.75f), b * face); }
-            float x = w / 2, z = depth / 2, tw = Mathf.Max(1, Mathf.Round(w / 6)), td = Mathf.Max(1, Mathf.Round(depth / 6)), ridge = depth * 0.32f;
+            float x = w / 2, z = depth / 2, tw = Mathf.Max(1, Mathf.Round(w / 6)), td = Mathf.Max(1, Mathf.Round(depth / 6)), ridge = depth * (Coast ? 0.16f : 0.32f);
             Wall(new(-x, 0, -z), new(x, 0, -z), tw, Vector3.Forward); Wall(new(-x, 0, z), new(x, 0, z), tw, Vector3.Back); Wall(new(-x, 0, -z), new(-x, 0, z), td, Vector3.Left); Wall(new(x, 0, -z), new(x, 0, z), td, Vector3.Right);
             foreach (int e in new[] { -1, 1 })
             {
@@ -189,11 +274,11 @@ public partial class StageWorld
         }
         for (int i = 4; i < Route.Count - 4; i++)
         {
-            if (Route.Piece[i].Look != "village") continue;
-            foreach (int s in new[] { -1, 1 }) if ((i + (s > 0 ? 4 : 0)) % 7 == 0 && R() < 0.92f) House(i, s, 8 + 5 * R(), 7.5f + 3 * R(), 5.6f + (R() < 0.45f ? 2.8f : 0), rng.Next(3), 1.9f + 2.2f * R() * R());
+            if (!Homes(i)) continue; // the harbour front stays open toward the water
+            foreach (int s in new[] { -1, 1 }) if ((i + (s > 0 ? 4 : 0)) % 7 == 0 && R() < 0.92f && !(Land.HasSea && s == Land.SeaSign && Land.Shore(i) < 48)) House(i, s, 8 + 5 * R(), 7.5f + 3 * R(), 5.6f + (R() < 0.45f ? 2.8f : 0), rng.Next(styles), 1.9f + 2.2f * R() * R());
         }
         // Church with a tower, set back behind the first houses.
-        int c = Enumerable.Range(0, Route.Count).FirstOrDefault(i => Route.Piece[i].Look == "village" && MathF.Abs(Route.Curve[i]) > 0.03f);
+        int c = Enumerable.Range(0, Route.Count).FirstOrDefault(i => Homes(i) && MathF.Abs(Route.Curve[i]) > 0.03f);
         if (c > 0)
         {
             var at = Foot(c, -(Half(c) + 21)); var b = Along(c);
@@ -205,7 +290,7 @@ public partial class StageWorld
                 foreach (int e in new[] { -1, 1 }) roofs.Quad(t * new Vector3(e * 4.2f, 7.6f, 1.6f), t * new Vector3(e * 4.2f, 7.6f, 14.4f), t * new Vector3(0, 11, 1.6f), t * new Vector3(0, 11, 14.4f), Colors.White, b * new Vector3(e, 1, 0), 3, 1);
             }
         }
-        for (int k = 0; k < 3; k++) if (walls[k].Count > 0) AddChild(new MeshInstance3D { Mesh = walls[k].Mesh(Textures.Named($"house{k}")) });
+        for (int k = 0; k < styles; k++) if (walls[k].Count > 0) AddChild(new MeshInstance3D { Mesh = walls[k].Mesh(Textures.Named($"{house}{k}")) });
         if (roofs.Count > 0) AddChild(new MeshInstance3D { Mesh = roofs.Mesh(Textures.Named("roof")) });
         if (trim.Count > 0) AddChild(new MeshInstance3D { Mesh = trim.Mesh(Textures.Plain) });
     }
@@ -264,7 +349,7 @@ public partial class StageWorld
         foreach (var note in Route.Notes)
         {
             int from = Route.IndexAt(note.At), to = Route.IndexAt(note.At + note.Length), s = note.Right ? -1 : 1; // boards stand on the outside
-            if (note.Severity <= 3 && Route.Piece[(from + to) / 2].Look != "village")
+            if (note.Severity <= 3 && Route.Piece[(from + to) / 2].Look is not ("village" or "harbour"))
                 for (int i = from + (to - from) / 4; i < to - 2; i += note.Severity == 0 ? 5 : 7)
                 {
                     float off = Half(i) + (Land.Edge(i, s) == "ditch" ? 3.6f : 1.5f); var foot = Foot(i, s * off); foot.Y = Mathf.Max(foot.Y, P(i, s * Half(i)).Y - 0.4f);
@@ -273,9 +358,9 @@ public partial class StageWorld
             int warn = Math.Max(4, from - 32);
             if (note.Severity <= 2 && Route.Bridge[warn] == 0) Board("sign_bend", Foot(warn, Half(warn) + Clear(warn, 1, 1.6f)), Toward(warn), 0.8f, 0.8f, 1.5f, !note.Right);
         }
-        int village = Enumerable.Range(0, Route.Count).FirstOrDefault(i => Route.Piece[i].Look == "village");
-        if (village > 20) Board("sign_town", Foot(village - 10, Half(village - 10) + Clear(village - 10, 1, 1.7f)), Toward(village - 10), 1.9f, 0.6f, 1.6f);
-        int top = Enumerable.Range(0, Route.FinishIndex).MaxBy(i => Route.Pos[i].Y); if (top > 20) Board("sign_pass", Foot(top, Half(top) + Clear(top, 1, 2.4f)), Toward(top), 2.6f, 1.1f, 1.4f);
+        int village = Enumerable.Range(0, Route.Count).FirstOrDefault(i => Route.Piece[i].Look is "village" or "harbour");
+        if (village > 20) Board(Route.File.TownSign, Foot(village - 10, Half(village - 10) + Clear(village - 10, 1, 1.7f)), Toward(village - 10), 1.9f, 0.6f, 1.6f);
+        int top = Enumerable.Range(0, Route.FinishIndex).MaxBy(i => Route.Pos[i].Y); if (top > 20 && Route.File.TopSign != "") Board(Route.File.TopSign, Foot(top, Half(top) + Clear(top, 1, 2.4f)), Toward(top), 2.6f, 1.1f, 1.4f);
 
         void Gantry(int i, string tex, Color col)
         {
@@ -289,26 +374,5 @@ public partial class StageWorld
 
         AddChild(new MeshInstance3D { Mesh = legs.Mesh(Textures.Plain) });
         foreach (var (tex, m) in pictures) AddChild(new MeshInstance3D { Mesh = m.Mesh(tex == "sign_bend" ? Textures.Cutout(tex) : Textures.Named(tex)) });
-    }
-
-    void BuildPeople()
-    {
-        var body = new MeshBuffer(); var t = Transform3D.Identity; // white parts take the colour of each person's jacket
-        body.Box(t.Translated(new(0, 1.12f, 0)), new(0.44f, 0.62f, 0.26f), Colors.White); body.Box(t.Translated(new(-0.28f, 1.12f, 0)), new(0.12f, 0.6f, 0.16f), new(0.85f, 0.85f, 0.85f)); body.Box(t.Translated(new(0.28f, 1.12f, 0)), new(0.12f, 0.6f, 0.16f), new(0.85f, 0.85f, 0.85f));
-        var skin = new MeshBuffer(); skin.Box(t.Translated(new(0, 1.60f, 0)), new(0.22f, 0.26f, 0.22f), new("d9a983")); skin.Box(t.Translated(new(0, 1.74f, 0.01f)), new(0.25f, 0.10f, 0.25f), new("3c2a1e")); skin.Box(t.Translated(new(-0.11f, 0.41f, 0)), new(0.17f, 0.84f, 0.2f), new("2d3850")); skin.Box(t.Translated(new(0.11f, 0.41f, 0)), new(0.17f, 0.84f, 0.2f), new("2d3850"));
-        var at = new List<Transform3D>(); var colours = new List<Color>(); var rng = new Random(33); float R() => (float)rng.NextDouble();
-        Color[] jackets = [.. new Color[] {new("c8322c"), new("2f62b5"), new("e8c23a"), new("e9e6da"), new("3a8a4c"), new("d9742b"), new("7a4a90") }.Select(c => c.SrgbToLinear())];
-        void Group(int i, int s, int n, float off)
-        {
-            for (int k = 0; k < n; k++)
-            {
-                int j = Math.Clamp(i + rng.Next(-5, 6), 2, Route.Count - 3); float side = s * (Half(j) + off + 2.2f * R()); var p = Foot(j, side);
-                if (Mathf.Abs(p.Y - P(j, s * Half(j)).Y) > 1.8f || Route.Bridge[j] > 0 || Land.Nearest(p.X, p.Z).distance < Half(j) + off - 0.6f || _taken.Any(q => q.at.DistanceTo(new(p.X, p.Z)) < q.radius - 1.4f)) continue;
-                at.Add(new Transform3D(Basis.LookingAt(-Out(j, s), Vector3.Up).Rotated(Vector3.Up, (R() - 0.5f) * 0.8f).Scaled(Vector3.One * (0.92f + 0.14f * R())), p)); colours.Add(jackets[rng.Next(jackets.Length)]);
-            }
-        }
-        foreach (int i in new[] { Route.StartIndex, Route.FinishIndex }) foreach (int s in new[] { -1, 1 }) Group(i + 3, s, 11, 3.4f);
-        foreach (var note in Route.Notes.Where(n => n.Severity <= 2)) Group(Route.IndexAt(note.At + note.Length * 0.3f), note.Right ? 1 : -1, 7, 4.2f); // the inside is the safer place to stand
-        Scatter(body.Mesh(Textures.Plain), at, 260, colours); Scatter(skin.Mesh(Textures.Plain), at, 260);
     }
 }

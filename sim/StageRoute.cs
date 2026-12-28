@@ -7,6 +7,10 @@ public sealed class StagePiece
 {
     public float Len { get; set; }
     public float Turn { get; set; }
+    /// <summary>How the bend changes: 0.5 starts wide and ends tight, -0.5 the other way round, 0 is one even arc.</summary>
+    public float Tighten { get; set; }
+    /// <summary>Distance from the road to the shore on the sea side, metres. Only used on coastal stages.</summary>
+    public float Shore { get; set; } = 60;
     public float Grade { get; set; }
     public float Width { get; set; } = 6;
     public float Rough { get; set; } = 0.3f;
@@ -19,6 +23,8 @@ public sealed class StagePiece
     public string Poles { get; set; } = "none";
     public float Bridge { get; set; }
     public string River { get; set; } = "none";
+    /// <summary>"lighthouse" puts one between the road and the sea here.</summary>
+    public string Landmark { get; set; } = "none";
 }
 
 public sealed class StageFile
@@ -26,12 +32,26 @@ public sealed class StageFile
     public string Name { get; set; } = "";
     public string Surface { get; set; } = "tarmac";
     public float StartAltitude { get; set; }
+    /// <summary>"alps" or "coast": decides ground, plants, houses and what is on the horizon.</summary>
+    public string Theme { get; set; } = "alps";
+    /// <summary>Which side the sea is on, R or L, and its height below the start line in metres.</summary>
+    public string SeaSide { get; set; } = "none";
+    public float SeaBelow { get; set; }
+    /// <summary>Irregularity of old roads: 0 is drawn with a ruler, 1 never holds a line. Rolling adds dips and crests.</summary>
+    public float Wander { get; set; }
+    public float Rolling { get; set; }
+    /// <summary>Metres a road takes to ease into a bend. Small values allow small, quick bends.</summary>
+    public float Ease { get; set; } = 8;
+    public string TownSign { get; set; } = "sign_town";
+    public string TopSign { get; set; } = "";
     public float[] Splits { get; set; } = [];
     public StagePiece[] Pieces { get; set; } = [];
 }
 
 public readonly record struct PaceNote(float At, float Length, int Severity, bool Right, string Extra)
 {
+    /// <summary>The next bend follows without a real straight: the co-driver says "into".</summary>
+    public bool Into { get; init; }
     /// <summary>0 is a hairpin, 1 the tightest bend, 6 nearly flat out.</summary>
     public string Text => Severity == 0 ? "HAIRPIN" : Severity.ToString();
 }
@@ -76,12 +96,12 @@ public sealed class StageRoute
             int n = Math.Max(1, (int)MathF.Round(len / Step));
             for (int i = 0; i < n; i++)
             {
-                pieces.Add(p); curve.Add(p.Turn * MathF.PI / 180 / (n * Step)); grade.Add(p.Grade / 100); width.Add(p.Width); rough.Add(p.Rough);
+                pieces.Add(p); curve.Add(p.Turn * MathF.PI / 180 / (n * Step) * (1 + p.Tighten * (n > 1 ? 2f * i / (n - 1) - 1 : 0))); grade.Add(p.Grade / 100); width.Add(p.Width); rough.Add(p.Rough);
                 float fromMiddle = MathF.Abs((i + 0.5f) * Step - n * Step / 2);
                 bridge.Add(p.Bridge > 0 && fromMiddle < p.Bridge / 2 ? 1 : 0);
             }
         }
-        StagePiece Straight(StagePiece like) => new() { Grade = 0, Width = like.Width, Rough = 0.2f, Look = like.Look, Paint = like.Paint };
+        StagePiece Straight(StagePiece like) => new() { Grade = 0, Width = like.Width, Rough = 0.2f, Look = like.Look, Paint = like.Paint, Rise = like.Rise, Shore = like.Shore };
         Lay(Straight(file.Pieces[0]), RunIn);
         foreach (var p in file.Pieces) Lay(p, p.Len);
         Lay(Straight(file.Pieces[^1]), RunOut);
@@ -90,8 +110,22 @@ public sealed class StageRoute
         Count = pieces.Count;
         Piece = [.. pieces];
         // Real roads ease into bends, gradients and width changes.
-        Curve = Smooth([.. curve], 8);
+        Curve = Smooth([.. curve], file.Ease);
         var g = Smooth([.. grade], 22);
+        if (file.Wander > 0 || file.Rolling > 0)
+        {
+            // Nothing on an old road is quite straight or level. Slow waves of different length, calm near start, finish and bridges.
+            var calm = new float[Count];
+            for (int i = 0; i < Count; i++) calm[i] = bridge[i] > 0 ? 0 : Math.Clamp(MathF.Min(i * Step - RunIn, (Count - 1 - i) * Step - RunOut) / 60, 0, 1);
+            calm = Smooth(calm, 12);
+            for (int i = 0; i < Count; i++)
+            {
+                float s = i * Step;
+                float bend = (Noise(s / 31, 1.5f) - 0.5f) / 75 + (Noise(s / 74, 7.5f) - 0.5f) / 110;
+                Curve[i] += file.Wander * calm[i] * bend / (1 + 40 * MathF.Abs(Curve[i]));     // hardly any inside real bends
+                g[i] += file.Rolling * calm[i] * ((Noise(s / 44, 13.5f) - 0.5f) * 0.075f + (Noise(s / 17, 21.5f) - 0.5f) * 0.022f);
+            }
+        }
         Width = Smooth([.. width], 9);
         Rough = Smooth([.. rough], 8);
         Bridge = [.. bridge];
@@ -129,12 +163,13 @@ public sealed class StageRoute
 
     void WriteNotes()
     {
+        var file = File;
         for (int i = StartIndex; i < FinishIndex;)
         {
             if (MathF.Abs(Curve[i]) < 1 / 330f) { i++; continue; }
             int from = i; float sign = MathF.Sign(Curve[i]), sharpest = 0, angle = 0;
             while (i < FinishIndex && Curve[i] * sign > 1 / 330f) { sharpest = MathF.Max(sharpest, MathF.Abs(Curve[i])); angle += MathF.Abs(Curve[i]) * Step; i++; }
-            if (angle < 0.14f) continue; // too slight to call
+            if (angle < (file.Wander > 0 ? 0.20f : 0.14f)) continue; // too slight to call
             float radius = 1 / sharpest;
             int severity = angle > 2.3f && radius < 24 ? 0 : radius < 26 ? 1 : radius < 42 ? 2 : radius < 65 ? 3 : radius < 100 ? 4 : radius < 160 ? 5 : 6;
             int mid = (from + i) / 2; string extra = "";
@@ -142,9 +177,12 @@ public sealed class StageRoute
             if (Enumerable.Range(from, i - from).Any(k => Bridge[k] > 0)) extra = "bridge";
             else if (w1 < w0 - 0.5f) extra = "narrows";
             else if (severity > 0 && MathF.Abs(Curve[from + (i - from) * 3 / 4]) > 1.3f * MathF.Abs(Curve[from + (i - from) / 4])) extra = "tightens";
+            else if (file.Wander > 0 && severity > 0 && MathF.Abs(Curve[from + (i - from) / 4]) > 1.4f * MathF.Abs(Curve[from + (i - from) * 3 / 4])) extra = "opens";
             else if ((i - from) * Step > 110) extra = "long";
             Notes.Add(new(At(from), (i - from) * Step, severity, sign > 0, extra));
         }
+        for (int k = 0; k + 1 < Notes.Count; k++)
+            if (Notes[k + 1].At - Notes[k].At - Notes[k].Length < 22) Notes[k] = Notes[k] with { Into = true };
     }
 
     // --- Shape of the surface ---

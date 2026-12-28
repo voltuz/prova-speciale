@@ -87,6 +87,12 @@ public partial class Hud : Control
             Text(new(x, 10 + h - 5 * s), n.Severity == 0 ? "H" : n.Severity.ToString(), (int)(17 * s), Colors.White, HorizontalAlignment.Center, w);
             float to = n.At - run.Distance; string below = k == 0 && to > 5 ? $"{Mathf.Round(to / 10) * 10:F0} m" : "";
             if (n.Extra != "") below += (below == "" ? "" : "  ") + n.Extra;
+            if (n.Into && k + 1 < next.Length)
+            {
+                // Linked bends: a bar joins the two boxes, and the call says so.
+                below += (below == "" ? "" : "  ") + "into";
+                DrawRect(new Rect2(x + w - 1, 10 + h * 0.36f, 8, 5 * s), new Color("ffd54a"));
+            }
             if (k == 0) Text(new(x - 60, 10 + h + 15), below, 12, Colors.White, HorizontalAlignment.Center, w + 120);
             x += w + 6;
         }

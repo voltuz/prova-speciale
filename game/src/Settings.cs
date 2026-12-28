@@ -37,6 +37,9 @@ public sealed class Settings
     /// <summary>Speed, gear and revs on screen while in the driver's seat, on top of the real gauges.</summary>
     public bool CockpitReadout { get; set; } = true;
 
+    /// <summary>Spectators along the stages: 0 none, 1 few, 2 normal, 3 many, 4 huge.</summary>
+    public int Crowd { get; set; } = 2;
+
     /// <summary>Which gamepad buttons to draw: Auto, PlayStation or Xbox.</summary>
     public string Icons { get; set; } = "Auto";
 

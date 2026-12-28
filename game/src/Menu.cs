@@ -36,7 +36,7 @@ public partial class Menu : PanelContainer
         root.AddChild(_tabs);
 
         var stage = Page("Stage");
-        foreach (var (track, title) in new[] { ("passo_del_falco", "Passo del Falco   3.9 km, tarmac, Alpine pass"), ("test", "Test area   tarmac and gravel loop with a skidpad") })
+        foreach (var (track, title) in new[] { ("passo_del_falco", "Passo del Falco   3.9 km, tarmac, Alpine pass"), ("costa_dei_corvi", "Costa dei Corvi   4.0 km, tarmac, old coast road, very twisty"), ("test", "Test area   tarmac and gravel loop with a skidpad") })
             Row(stage, new ButtonRow((Settings.Track == track ? "Restart:  " : "") + title, () => Go(track)));
         Note(stage, "The clock starts after a five second countdown. {Reset car} puts you back on the road; the clock keeps running. Your best run is saved and drives along as a blue ghost.");
 
@@ -73,6 +73,7 @@ public partial class Menu : PanelContainer
         string[] icons = ["Auto", "PlayStation", "Xbox"];
         Row(picture, new ChoiceRow("Button icons", icons, Array.IndexOf(icons, Settings.Icons), i => { Settings.Icons = icons[i]; Changed0(); }));
         Toggle(picture, "Speed and revs on screen in the driver's view", Settings.CockpitReadout, v => Settings.CockpitReadout = v);
+        Row(picture, new ChoiceRow("Spectators", StageWorld.CrowdLevels, Settings.Crowd, i => { Settings.Crowd = i; Changed(); }));
         Slider(picture, "Vertex wobble", 0, 1, Settings.Wobble, v => Settings.Wobble = v);
         Slider(picture, "Texture warping", 0, 1, Settings.Warp, v => Settings.Warp = v);
         Slider(picture, "Dithering", 0, 1, Settings.Dither, v => Settings.Dither = v);

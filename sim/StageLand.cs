@@ -23,6 +23,10 @@ public sealed class StageLand
     public readonly List<River> Rivers = [];
     readonly float[] _rise, _cliff, _wild;       // hillside direction (+ = mountain on the left), cliff strength, how mountainous
     readonly int[] _coarse;
+    readonly float[] _shore; readonly float _seaward;
+    public readonly bool HasSea;
+    /// <summary>Height of the water.</summary>
+    public readonly float Sea;
 
     /// <summary>Sideways distances from the road edge: verge, ditch bottom, ditch far side, and where the road strip ends.</summary>
     public const float Verge = 0.9f, DitchLow = 2.1f, DitchEnd = 3.1f, Strip = 9f;
@@ -38,7 +42,9 @@ public sealed class StageLand
         }
         _rise = Make(p => p.Rise == "L" ? 1 : p.Rise == "R" ? -1 : 0, 14);
         _cliff = Make(p => p.Cliff ? 1 : 0, 8);
-        _wild = Make(p => p.Look switch { "meadow" => 0.25f, "village" => 0.25f, "forest" => 0.8f, "rock" => 1f, _ => 0.55f }, 30);
+        _wild = Make(p => p.Look switch { "meadow" => 0.25f, "village" => 0.25f, "forest" => 0.8f, "rock" => 1f, "coast" => 0.42f, "harbour" => 0.38f, "olive" => 0.5f, "inland" => 0.3f, _ => 0.55f }, 30);
+        HasSea = route.File.SeaSide != "none"; _seaward = route.File.SeaSide == "L" ? -1 : 1; Sea = -route.File.SeaBelow;
+        _shore = Make(p => p.Shore, 16);
         _coarse = Enumerable.Range(0, n).Where(i => i % 6 == 0).ToArray();
         for (int i = 1; i < n; i++)
         {
@@ -81,15 +87,15 @@ public sealed class StageLand
     public float Height(float x, float z, int i, float d)
     {
         // Every bit of road tilts the land around it; together they give smooth hillsides, even between hairpins.
-        float sum = 0, total = 0, wild = 0, other = 1e9f;
+        float sum = 0, total = 0, wild = 0, shore = 0, rocky = 0, other = 1e9f;
         foreach (int j in _coarse)
         {
             var p = Route.Pos[j]; float dx = x - p.X, dz = z - p.Z, r2 = dx * dx + dz * dz + 120, w = 1 / (r2 * MathF.Sqrt(r2));
             if (Math.Abs(j - i) > 60) other = MathF.Min(other, r2 - 120);
             float side = Math.Clamp(-dx * Route.Dir[j].Y + dz * Route.Dir[j].X, -110, 110);
-            sum += w * (p.Y - _rise[j] * 0.42f * side); wild += w * _wild[j]; total += w;
+            sum += w * (p.Y - _rise[j] * 0.42f * side); wild += w * _wild[j]; shore += w * _shore[j]; rocky += w * _cliff[j]; total += w;
         }
-        float land = sum / total; wild /= total;
+        float land = sum / total; wild /= total; shore /= total; rocky /= total;
         land += (Noise(x / 38, z / 38) - 0.45f) * 5 * Ease(14, 70, d) * (0.4f + wild);
         float ridge = 1 - MathF.Abs(2 * Noise(x / 260 + 7, z / 260) - 1); ridge = 0.65f * ridge * ridge + 0.35f * Noise(x / 90, z / 90);
         land += Ease(80, 430, d) * wild * (35 + 150 * ridge);
@@ -98,7 +104,8 @@ public sealed class StageLand
         float edge = RoadHeight(i, MathF.CopySign(half, sideways)) - 0.05f - 0.03f * Math.Clamp(off, 0, 4);
         // Halfway between two stretches of road neither may own the ground, or it would jump where they meet.
         float alone = Ease(0, 18, MathF.Sqrt(other) - d);
-        float cliff = _cliff[i] * Ease(0, 60, MathF.Sqrt(other) - d), start = DitchEnd + 0.4f;
+        // Right beside the road its own cliff counts; further out a blend of the whole neighbourhood, so bends full of twists don't tear.
+        float cliff = (HasSea ? _cliff[i] + (rocky - _cliff[i]) * Ease(half + 4, half + 20, d) : _cliff[i]) * Ease(0, 60, MathF.Sqrt(other) - d), start = DitchEnd + 0.4f;
         float t = 1 - alone * (1 - Ease(start, start + 34 - 20 * cliff, off));
         float y = edge + (land - edge) * t;
         if (cliff > 0.02f && off > start)
@@ -106,7 +113,14 @@ public sealed class StageLand
             // Rock wall on the mountain side, sheer drop on the other.
             bool up = sideways * _rise[i] < 0; float rock = (Noise(x * 0.21f, z * 0.21f) - 0.5f) * 3.2f * Ease(start, start + 4, off);
             float wall = up ? MathF.Min((off - start) * 2.7f, 13 + 9 * Noise(x / 17, z / 17)) : -MathF.Min((off - start) * 2.1f, 24);
+            if (HasSea) wall *= MathF.Min(1, MathF.Abs(_rise[i])) * Ease(0, 0.7f, MathF.Abs(sideways) / MathF.Max(d, 1)); // fades out where the hillside does and beyond the road's ends, instead of flipping sides
             y += cliff * (wall + rock) * (1 - Ease(45, 130, off));
+        }
+        if (HasSea && sideways * _seaward > 0)
+        {
+            // From the shore outward the land drops to the sea bed: steeply where the road runs high, gently where it is low.
+            float e = sideways * _seaward; e += (Noise(x / 48, z / 48) - 0.5f) * 26 * Ease(18, 60, e); float fall = MathF.Max(9, (y - Sea) * 0.75f);
+            y += (Sea - 9 - y) * Ease(shore, shore + fall, e); // shore from all of the road, so it never jumps
         }
         foreach (var r in Rivers)
         {
@@ -120,6 +134,10 @@ public sealed class StageLand
         }
         return y;
     }
+
+    /// <summary>Distance from the road at which the water starts, roughly.</summary>
+    public float Shore(int i) => _shore[i];
+    public int SeaSign => (int)_seaward;
 
     /// <summary>What kind of edge a side of the road has at a sample. side: -1 left, 1 right.</summary>
     public string Edge(int i, int side) => Route.Bridge[i] > 0 ? "bridge" : side < 0 ? Route.Piece[i].Left : Route.Piece[i].Right;

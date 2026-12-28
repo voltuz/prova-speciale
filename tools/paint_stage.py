@@ -64,13 +64,13 @@ def stones(name, base, mortar, seed, rows=8, n=128, rough=.5):
         for x in range(n): k = 1 + (rng.random() - .5) * .28; px[x, y] = tuple(clamp(v * k) for v in px[x, y])
     save(im, name)
 
-def rock(name, a, b, seed, n=128):
+def rock(name, a, b, seed, n=128, bold=.5):
     rng = random.Random(seed); im = Image.new("RGB", (n, n)); big, mid, fine = blotch(n, 4, rng), blotch(n, 11, rng), blotch(n, 27, rng); px = im.load()
     for y in range(n):
         for x in range(n):
             layer = (y + 22 * big(x, y)) * 7 / n; s = layer % 1                                   # tilted beds of stone, lit on top
             t = .30 * (1 - s) + .40 * mid(x, y) + .18 * fine(x, y) + .12 * rng.random(); c = mix(a, b, t)
-            if s > .90: c = mix(c, (52, 50, 52), .5)
+            if s > .90: c = mix(c, (52, 50, 52), bold)
             px[x, y] = c
     for _ in range(9):                                                                             # joints
         x, y = rng.randrange(n), rng.randrange(n); g = math.pi / 2 + rng.uniform(-.5, .5)
@@ -133,3 +133,35 @@ im = Image.new("RGB", (64, 64)); w1 = blotch(64, 7, rng); px = im.load()
 for y in range(64):
     for x in range(64): t = w1(x, y) * .7 + rng.random() * .3; px[x, y] = mix((44, 96, 112), (120, 172, 178), t * t * 1.5 if t > .3 else 0)
 save(im, "water")
+
+# --- Coast ---
+ground("grass_dry", ((168, 150, 84), (206, 186, 118)), 30, fleck=((120, 116, 60), .05)); ground("ground_macchia", ((118, 112, 66), (170, 150, 98)), 31, grain=.24, fleck=((206, 196, 170), .05))
+ground("ground_olive", ((140, 122, 74), (176, 156, 96)), 32, grain=.2, fleck=((104, 112, 54), .10)); ground("sand", ((206, 188, 146), (232, 216, 176)), 33, grain=.10, fleck=((170, 150, 116), .03))
+rock("rock_lime", (150, 134, 112), (222, 208, 182), 34, bold=.22); stones("wall_coast", (206, 194, 168), (138, 126, 106), 35)
+rng = random.Random(36)
+for k, plaster in enumerate(((236, 160, 140), (240, 206, 130), (244, 238, 224), (170, 200, 206))):   # pastel fishermen's houses
+    im = Image.new("RGB", (128, 128), plaster); d = ImageDraw.Draw(im); px = im.load(); wear = blotch(128, 6, rng)
+    for y in range(128):
+        for x in range(128): j = rng.uniform(.95, 1.04) - .16 * max(0, wear(x, y) - .62) - .10 * (y > 112); px[x, y] = tuple(clamp(v * j) for v in plaster)
+    s = ((60, 110, 96), (96, 70, 52), (52, 96, 140), (236, 236, 228))[k]
+    for cx in (34, 94):
+        for cy in (28, 90):
+            d.rectangle([cx - 10, cy - 15, cx + 10, cy + 15], fill=(52, 62, 72)); d.rectangle([cx - 11, cy - 16, cx + 11, cy + 16], outline=(240, 236, 226), width=2)
+            for x0 in (cx - 22, cx + 12): d.rectangle([x0, cy - 16, x0 + 10, cy + 16], fill=s); [d.line([x0 + 1, y, x0 + 9, y], fill=mix(s, (0, 0, 0), .25)) for y in range(cy - 14, cy + 16, 4)]
+    d.line([4, 58, 58, 58], fill=(110, 110, 112)); [d.rectangle([x, 58, x + 7, 72], fill=c) for x, c in ((8, (220, 70, 60)), (20, (240, 240, 236)), (32, (70, 120, 190)), (44, (240, 200, 80)))]   # washing line
+    save(im, f"coast_house{k}")
+def drytuft(d, w, h):
+    r = random.Random(37)
+    for i in range(44): x = r.uniform(.1, .9) * w; t = x + r.uniform(-.2, .2) * w; d.polygon([(x - w * .012, h), (x + w * .012, h), (t, r.uniform(.08, .62) * h)], fill=mix((168, 146, 78), (222, 204, 134), r.random()) + (255,))
+def agave(d, w, h):
+    r = random.Random(38)
+    for i in range(15): a = math.pi * (.06 + .88 * i / 14); l = r.uniform(.70, .96) * h; x, y = w / 2 + math.cos(a) * l * .52, h - math.sin(a) * l * .96; nx, ny = -math.sin(a) * w * .045, -math.cos(a) * w * .045; d.polygon([(w / 2 - nx, h - ny), (w / 2 + nx, h + ny), (x, y)], fill=mix((92, 126, 106), (146, 176, 146), r.random()) + (255,))
+def oleander(d, w, h):
+    fern(d, w, h); r = random.Random(39)
+    for _ in range(34): a = r.uniform(.2, math.pi - .2); l = r.uniform(.5, .92) * h; x, y = w / 2 + math.cos(a) * l * .5, h - math.sin(a) * l; s = w * .022; d.ellipse([x - s, y - s, x + s, y + s], fill=r.choice(((236, 96, 146), (248, 176, 200), (250, 240, 244))) + (255,))
+cutout("tuft_dry", drytuft); cutout("agave", agave); cutout("oleander", oleander)
+sign("sign_town_coast", (144, 40), lambda d, w, h: (d.rectangle([0, 0, w, h], fill=(238, 236, 228)), d.rectangle([2, 2, w - 3, h - 3], outline=(20, 20, 24), width=2), d.text((w / 2, h / 2), "PORTO CORVO", font=font("arialbd.ttf", 18), fill=(20, 20, 24), anchor="mm")))
+im = Image.new("RGB", (128, 128)); a1, a2 = blotch(128, 9, rng), blotch(128, 25, rng); px = im.load()
+for y in range(128):
+    for x in range(128): t = .6 * a1(x, y) + .4 * a2(x, y); px[x, y] = mix((18, 84, 128), (62, 152, 178), t) if t < .74 else mix((62, 152, 178), (222, 240, 244), min(1, (t - .74) * 7))
+save(im, "sea")
