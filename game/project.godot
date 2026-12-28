@@ -2,9 +2,18 @@ config_version=5
 
 [application]
 config/name="Rally Game"
-config/version="0.0.7"
+config/version="0.0.8"
+config/icon="res://branding/icon.png"
+config/windows_native_icon="res://branding/icon.ico"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Rally Game"
+boot_splash/bg_color=Color(0.0784, 0.0824, 0.098, 1)
+boot_splash/image="res://branding/splash.png"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.8", "C#", "Mobile")
+
+[debug]
+file_logging/log_path="user://logs/game.log"
 
 [display]
 window/size/viewport_width=854

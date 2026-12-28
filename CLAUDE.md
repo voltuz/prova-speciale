@@ -17,6 +17,8 @@ dotnet run -c Release --project tests          # physics tests only, under a sec
 dotnet run -c Release --project tests | grep "limiter"   # no test filter exists: all run, pick lines by name
 ```
 
+`play.bat` is what the player uses: it exports `build/Rally Game/Rally Game.exe` (recipe in `game/export_presets.cfg`) if anything in `game/` or `sim/` is newer, then starts it. Exporting needs `windows_release_x86_64.exe` from the official 4.8 .NET export templates in `%APPDATA%/Godot/export_templates/4.8.stable.mono`. New data files outside Godot's import system must match `include_filter` in the recipe, or they are missing from the exe. The exe accepts the same switches as below.
+
 Diagnostics in the test program (after `--`): `--brake`, `--assists`, `--trace` print handling measurements; `--map <stage> <csv>` dumps a route and its pace notes; `--wav <folder>` renders engine sounds.
 
 The game itself, `<godot console exe> --path game -- <switches>`. Add `--headless --fixed-fps 60` before `--` to run faster than real time:
@@ -36,7 +38,7 @@ Models and textures come from scripts; edit the script, not the output. After re
 ```sh
 blender -b --factory-startup -P tools/build_stratos.py -- [preview folder]   # body and wheel; also lists see-through holes
 blender -b --factory-startup -P tools/build_cockpit.py                       # cabin, wheel, lever and game/data/cockpit.json
-python tools/paint_livery.py   # also paint_dials.py, paint_stage.py; need Pillow and Windows fonts
+python tools/paint_livery.py   # also paint_dials.py, paint_stage.py, paint_icon.py; need Pillow and Windows fonts
 ```
 
 ## Architecture
@@ -65,6 +67,7 @@ A new stage also needs its button in `Menu` and its name in the stage tests in `
 
 ## Project rules
 
+- No visible engine branding: own icon, start screen, window title, exe details, and user data in `%APPDATA%/Rally Game`.
 - Every stage should have realistic road imperfections, changing road width and a varied mix of ditches, vegetation, rivers, bridges, poles, signs, mountains, cliffs and guard rails. Not all of them everywhere.
 - Current focus is tarmac stages and physics. Snow was removed on purpose.
 - Braking must visibly load the front and be usable to swing the tail into a bend; tests guard this.

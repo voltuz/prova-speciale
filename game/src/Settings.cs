@@ -46,8 +46,22 @@ public sealed class Settings
     public static string? FileOverride;
     static string FilePath => FileOverride ?? ProjectSettings.GlobalizePath("user://settings.json");
 
+    /// <summary>Up to 0.0.7 saved data lived in the engine's own folder. Copies it once; the old files stay where they are.</summary>
+    static void MoveIn()
+    {
+        string old = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "Godot", "app_userdata", "Rally Game"), now = ProjectSettings.GlobalizePath("user://");
+        if (File.Exists(FilePath) || !File.Exists(Path.Combine(old, "settings.json"))) return;
+        try
+        {
+            foreach (string f in Directory.GetFiles(old, "best_*.json").Append(Path.Combine(old, "settings.json"))) // settings last: they mark the move as done
+                File.Copy(f, Path.Combine(now, Path.GetFileName(f)), false);
+        }
+        catch (IOException e) { GD.PushWarning($"Saved data could not be moved: {e.Message}"); }
+    }
+
     public static Settings Load()
     {
+        if (FileOverride == null) MoveIn();
         Settings s = new();
         try
         {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.8 (2026-12-28)
+- The game is now its own program, `Rally Game.exe`, with its own icon, start screen and name in Windows.
+- Settings and best times moved to `AppData\Roaming\Rally Game`. Existing ones are copied over automatically.
+
 ## 0.0.7 (2026-12-28)
 - The game remembers the camera you used last and whether the window was maximized.
 

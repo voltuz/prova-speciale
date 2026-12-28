@@ -2,7 +2,7 @@
 
 A PS1-inspired simcade rally game with one car, the Lancia Stratos HF Group 4. Personal project.
 
-- **Play:** double-click `play.bat`
+- **Play:** double-click `play.bat`. It builds `build/Rally Game/Rally Game.exe` when something changed, then starts it. The exe also works on its own.
 - **Check everything:** `sh check.sh` in Git Bash. Add `shots <folder>` to save pictures too.
 
 ## Layout
@@ -15,10 +15,11 @@ A PS1-inspired simcade rally game with one car, the Lancia Stratos HF Group 4. P
 - `tools/build_stratos.py`: builds the car model. Rerun it in Blender after changing a shape (command at the top of the file).
 - `tools/build_cockpit.py` and `tools/paint_dials.py`: build the cabin and draw its gauges.
 - `tools/paint_livery.py`: draws the livery texture (needs Python with Pillow).
+- `tools/paint_icon.py`: draws the app icon and start screen.
 - `reference/`: photos and the FIA form. Local only, never committed or shipped.
 
 ## Versions
 The number lives in `game/project.godot` (`config/version`) and shows in the menu. Each version has an entry in `CHANGELOG.md` and a git tag such as `v0.0.1`.
 
 ## Before any public release
-The Lancia, Stratos and sponsor names and logos would need replacing or licensing.
+The Lancia, Stratos and sponsor names and logos would need replacing or licensing. The licence notices of the engine (Godot, MIT) and libraries must be included with the game; the game itself shows no engine branding.
