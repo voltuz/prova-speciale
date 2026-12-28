@@ -12,6 +12,8 @@ public sealed class Settings
     public float Abs { get; set; } = 0.5f;
     public float Traction { get; set; }
     public float Stability { get; set; }
+    /// <summary>Added to the front brake share. Negative = more rear.</summary>
+    public float BrakeShift { get; set; }
 
     public float WheelRotation { get; set; } = 900;  // degrees, lock to lock, as set in the wheel's driver
     public float WheelQuickness { get; set; } = 1.5f; // 1 = the real car's 3.3 turns

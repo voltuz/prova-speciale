@@ -9,6 +9,8 @@ public partial class Menu : PanelContainer
     public ForceFeedback Ffb = null!;
     public Action Changed = () => { };
     public Action Resume = () => { };
+    public Action<string> Fit = _ => { };
+    public string[] Setups = [];
 
     enum Slot { Keyboard, Gamepad, Wheel }
     (string action, Slot slot, Button button)? _capture;
@@ -37,6 +39,18 @@ public partial class Menu : PanelContainer
         Slider(driving, "Traction control", 0, 1, Settings.Traction, v => Settings.Traction = v);
         Slider(driving, "Stability help", 0, 1, Settings.Stability, v => Settings.Stability = v);
         Note(driving, "Set the four sliders to 0 for the full simulation.");
+
+        var setup = Page(tabs, "Setup");
+        Note(setup, "Tyres (this also changes springs, ride height and brakes). The car is set down again on the road.");
+        var row = new HBoxContainer();
+        setup.AddChild(row);
+        foreach (string name in Setups)
+        {
+            var b = new Button { Text = name.Capitalize(), CustomMinimumSize = new(110, 28) };
+            b.Pressed += () => { Fit(name); Resume(); };
+            row.AddChild(b);
+        }
+        Slider(setup, "Brake balance (left = rear, swings the tail; right = front, safer)", -0.15f, 0.15f, Settings.BrakeShift, v => Settings.BrakeShift = v, 0.01f);
 
         BuildBindings(Page(tabs, "Controls"));
 

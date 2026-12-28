@@ -45,7 +45,7 @@ public sealed class Controls(Settings settings)
     public static readonly string[] Actions =
     [
         "Throttle", "Brake", "Steer left", "Steer right", Wheel, "Handbrake", "Clutch", "Shift up", "Shift down",
-        "Gear 1", "Gear 2", "Gear 3", "Gear 4", "Gear 5", "Gear R", "Camera", "Look back", "Reset car", "Telemetry",
+        "Gear 1", "Gear 2", "Gear 3", "Gear 4", "Gear 5", "Gear R", "Camera", "Look back", "Reset car", "Change tyres", "Next surface", "Telemetry",
     ];
 
     public static Dictionary<string, List<Binding>> Defaults()
@@ -66,6 +66,8 @@ public sealed class Controls(Settings settings)
             ["Camera"] = [K(Key.C), B(JoyButton.Y)],
             ["Look back"] = [K(Key.B), B(JoyButton.X)],
             ["Reset car"] = [K(Key.R), B(JoyButton.Back)],
+            ["Change tyres"] = [K(Key.F), B(JoyButton.DpadRight)],
+            ["Next surface"] = [K(Key.N), B(JoyButton.DpadUp)],
             ["Telemetry"] = [K(Key.T)],
         };
         foreach (string a in Actions) d.TryAdd(a, []);
@@ -98,7 +100,17 @@ public sealed class Controls(Settings settings)
         return now && !before;
     }
 
-    public void ResetSteering() => _filter.Reset();
+    public void ResetSteering() { _filter.Reset(); _gas = _brake = 0; }
+
+    float _gas, _brake;
+    /// <summary>Keys are all or nothing, so they press the pedal over a short time. Tapping gives part pressure.</summary>
+    float Pedal(string action, ref float state, float dt, float pressTime)
+    {
+        float v = Value(action);
+        bool key = v > 0 && settings.Bindings[action].Any(b => b.IsKey && b.Read() > 0);
+        state = !key || v < state ? (v < state ? Mathf.MoveToward(state, v, dt / 0.08f) : v) : Mathf.MoveToward(state, v, dt / pressTime);
+        return state;
+    }
 
     public CarInput Read(float dt, Vehicle car)
     {
@@ -107,6 +119,7 @@ public sealed class Controls(Settings settings)
         car.Assists.Abs = settings.Abs;
         car.Assists.Traction = settings.Traction;
         car.Assists.Stability = settings.Stability;
+        car.Assists.BrakeShift = settings.BrakeShift;
         _filter.Help = settings.SteeringHelp;
         if (AutoDriver != null) return AutoDriver(car);
 
@@ -116,7 +129,7 @@ public sealed class Controls(Settings settings)
 
         var input = new CarInput
         {
-            Throttle = Value("Throttle"), Brake = Value("Brake"), Handbrake = Value("Handbrake"), ClutchPedal = Value("Clutch"),
+            Throttle = Pedal("Throttle", ref _gas, dt, 0.15f), Brake = Pedal("Brake", ref _brake, dt, 0.35f), Handbrake = Value("Handbrake"), ClutchPedal = Value("Clutch"),
         };
 
         float left = Value("Steer left"), right = Value("Steer right");

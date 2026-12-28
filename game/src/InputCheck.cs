@@ -42,6 +42,36 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         await Tap(Godot.Key.C);
         Expect(camera.View == (view + 1) % 3, "C changes the camera once");
 
+        string tyres = car.Setup;
+        await Tap(Godot.Key.F);
+        await Wait(1.5);
+        Expect(car.Setup != tyres && car.Sim.GroundedWheels == 4 && Mathf.Abs(car.Sim.ForwardSpeed) < 1, $"F changes {tyres} tyres to {car.Setup}");
+        await Tap(Godot.Key.N);
+        await Wait(1.5);
+        Expect(car.Sim.Wheels[2].Surface.ToString().ToLowerInvariant() == car.Setup, $"N moves to {car.Sim.Wheels[2].Surface} with {car.Setup} tyres");
+
+        // Brake while turning, on gravel: the nose must dive, load must move forward and the tail must step out.
+        car.Teleport(area.StartPose(area.Road.Points.Length * 42 / 100), 21);
+        Key(Godot.Key.Up, true);
+        await Wait(0.9);
+        Key(Godot.Key.Up, false);
+        await Wait(0.1);
+        float Front() => car.Sim.Wheels[0].Load + car.Sim.Wheels[1].Load;
+        float before = Front(), most = 0, dive = 0, slide = 0, kmh = car.Sim.ForwardSpeed * 3.6f;
+        Key(Godot.Key.Right, true);
+        await Wait(0.25);
+        Key(Godot.Key.Down, true);
+        for (int i = 0; i < 9; i++)
+        {
+            await Wait(0.1);
+            most = Mathf.Max(most, Front());
+            dive = Mathf.Max(dive, Mathf.RadToDeg(Mathf.Asin(car.GlobalBasis.Z.Y)) );
+            slide = Mathf.Max(slide, Mathf.Abs(Mathf.RadToDeg(car.Sim.SlipAngle)));
+        }
+        Key(Godot.Key.Down, false);
+        Key(Godot.Key.Right, false);
+        Expect(most > before * 1.2f && slide > 15, $"brake and turn from {kmh:F0} km/h: front load {before / 9.81f:F0} to {most / 9.81f:F0} kg, nose down {dive:F1} deg, slide {slide:F0} deg");
+
         await Tap(Godot.Key.Escape);
         var at = car.GlobalPosition;
         await Wait(0.3);

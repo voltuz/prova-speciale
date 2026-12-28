@@ -19,7 +19,7 @@ public static class GreyBox
         [
             (0.12f, 0.70f, 0.66f, 0.72f, 0.76f), (0.85f, 0.76f, 0.52f, 0.78f, 1.09f), (1.55f, 0.76f, 0.52f, 0.82f, 1.10f), (2.45f, 0.70f, 0.62f, 0.80f, 0.85f),
         ];
-        float a = spec.Wheelbase * (1 - spec.FrontWeight), ground = -spec.CgHeight;
+        float a = spec.Wheelbase * (1 - spec.FrontWeight), ground = -(spec.CgHeight - spec.RideHeight); // the body keeps its place around the centre of gravity
         var root = new Node3D();
         root.AddChild(Loft(low, a, ground, new Color("b9bdc4")));
         var top = Loft(cabin, a, ground, new Color("5b626d"));
@@ -63,7 +63,9 @@ public static class GreyBox
     public static Node3D Wheel(CarSpec spec, float width)
     {
         var spin = new Node3D();
-        var tyre = new CylinderMesh { TopRadius = spec.WheelRadius, BottomRadius = spec.WheelRadius, Height = width, RadialSegments = 12, Rings = 1, Material = Textures.Material(new Color("26262a")) };
+        // Rubber colour tells the tyres apart: slick black, dusty brown, studded grey.
+        var rubber = spec.Tyre switch { "Gravel" => new Color("3a3029"), "Snow" => new Color("3d434c"), _ => new Color("1d1d20") };
+        var tyre = new CylinderMesh { TopRadius = spec.WheelRadius, BottomRadius = spec.WheelRadius, Height = width, RadialSegments = 12, Rings = 1, Material = Textures.Material(rubber) };
         spin.AddChild(new MeshInstance3D { Mesh = tyre, RotationDegrees = new(0, 0, 90) });
         for (int k = 0; k < 5; k++) // five spokes, so rotation is visible
         {

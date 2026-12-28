@@ -9,7 +9,7 @@ namespace RallyGame;
 /// </summary>
 public partial class CheckRun(PlayerCar car, TestArea area, Controls controls, CarCamera camera, Hud hud, Menu menu) : Node
 {
-    const float MaxTime = 110;
+    const float MaxTime = 150;
     readonly Dictionary<Surface, float> _top = [];
     readonly SteeringFilter _filter = new();
     float _time, _air, _maxAir, _worstTilt = 1, _maxOff, _slowest = 99;
@@ -25,6 +25,8 @@ public partial class CheckRun(PlayerCar car, TestArea area, Controls controls, C
         if (i >= 0 && i + 1 < args.Length) _shots = args[i + 1];
         _trace = args.Contains("--trace");
         hud.Telemetry = true;
+        int fit = Array.IndexOf(args, "--tyres");
+        if (fit >= 0 && fit + 1 < args.Length) { car.Fit(args[fit + 1]); car.Teleport(area.StartPose(4)); }
         controls.AutoDriver = Drive;
         // Headless there is nothing to look at, so run faster than real time.
         if (DisplayServer.GetName() == "headless") Engine.TimeScale = 1;
@@ -58,7 +60,7 @@ public partial class CheckRun(PlayerCar car, TestArea area, Controls controls, C
         {
             int j = (i + k) % n;
             float turn = Mathf.Abs(road.Dirs[(j - 3 + n) % n].AngleTo(road.Dirs[(j + 3) % n])) / (6 * road.Spacing);
-            float mu = SurfaceProps.Of(area.SurfaceAt(j)).Mu * 0.68f;
+            float mu = v.Spec.On(area.SurfaceAt(j)).Mu * 0.66f;
             float corner = Mathf.Sqrt(mu * 9.81f / Mathf.Max(turn, 0.001f));
             target = Mathf.Min(target, Mathf.Sqrt(corner * corner + 2 * mu * 0.7f * 9.81f * k * road.Spacing));
         }
@@ -98,7 +100,7 @@ public partial class CheckRun(PlayerCar car, TestArea area, Controls controls, C
     {
         string tops = string.Join(", ", _top.Select(t => $"{t.Key} {t.Value:F0}"));
         bool ok = lap && _worstTilt > 0.8f && _maxOff < 6 && _maxAir > 0.1f && _maxAir < 1.5f;
-        GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / area.Road.Points.Length}%")}, length {area.Road.Length:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps");
+        GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: {car.Setup} tyres, lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / area.Road.Points.Length}%")}, length {area.Road.Length:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps");
         if (_shots != null)
         {
             var tabs = menu.FindChildren("*", "TabContainer", true, false)[0] as TabContainer;

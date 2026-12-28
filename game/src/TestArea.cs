@@ -25,6 +25,12 @@ public partial class TestArea : Node3D
         return t < 0.30f ? Surface.Tarmac : t < 0.72f ? Surface.Gravel : Surface.Snow;
     }
 
+    public int SectionStart(Surface s)
+    {
+        for (int i = 0; i < Road.Points.Length; i++) if (SurfaceAt(i) == s) return i + 4;
+        return 0;
+    }
+
     float RoadHeight(int i)
     {
         Vector2 p = Road.Points[i];

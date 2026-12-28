@@ -57,11 +57,11 @@ public partial class Main : Node3D
         rect.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _hud = new Hud { Car = _car };
         ui.AddChild(_hud);
-        _menu = new Menu { Settings = _settings, Ffb = _ffb, Changed = Apply, Resume = () => Pause(false), Visible = false };
+        _menu = new Menu { Settings = _settings, Ffb = _ffb, Changed = Apply, Resume = () => Pause(false), Fit = Fit, Setups = _car.Setups, Visible = false };
         ui.AddChild(_menu);
 
         Apply();
-        _hud.Say("Arrows or WASD drive, Space handbrake\nC camera, R reset, T telemetry, Esc menu", 8);
+        _hud.Say("Arrows or WASD drive, Space handbrake\nF change tyres, N next surface, C camera, R reset\nT telemetry, Esc menu", 8);
         if (lap) AddChild(new CheckRun(_car, _area, _controls, _camera, _hud, _menu));
         if (keys) AddChild(new InputCheck(_car, _camera, _menu, _settings, _ffb, _area));
     }
@@ -98,6 +98,25 @@ public partial class Main : Node3D
         if (GetTree().Paused) return;
         if (_controls.Pressed("Telemetry")) _hud.Telemetry = !_hud.Telemetry;
         if (_controls.Pressed("Reset car") || _car.GlobalPosition.Y < -40) ResetToRoad();
+        if (_controls.Pressed("Change tyres"))
+            Fit(_car.Setups[(Array.IndexOf(_car.Setups, _car.Setup) + 1) % _car.Setups.Length]);
+        if (_controls.Pressed("Next surface"))
+        {
+            // Jump to the next stretch of the loop with the right tyres for it.
+            var p = _car.GlobalPosition;
+            var next = (Surface)(((int)_area.SurfaceAt(_area.Road.Nearest(new(p.X, p.Z)).index) + 1) % 3);
+            Fit(next.ToString().ToLowerInvariant(), _area.SectionStart(next));
+        }
+    }
+
+    void Fit(string setup) { var p = _car.GlobalPosition; Fit(setup, _area.Road.Nearest(new(p.X, p.Z)).index); }
+
+    void Fit(string setup, int roadIndex)
+    {
+        _car.Fit(setup);
+        _car.Teleport(_area.StartPose(roadIndex));
+        _camera.CallDeferred(CarCamera.MethodName.Snap);
+        _hud.Say($"{setup.Capitalize()} tyres fitted");
     }
 
     void ResetToRoad()

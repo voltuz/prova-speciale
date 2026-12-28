@@ -41,6 +41,8 @@ public sealed class Assists
     public float Abs = 0.5f;
     public float Traction;
     public float Stability;
+    /// <summary>Moves brake effort between the axles. -0.1 sends 10% more to the rear.</summary>
+    public float BrakeShift;
 }
 
 public sealed class Wheel
@@ -71,7 +73,6 @@ public sealed class Wheel
 public sealed class Vehicle
 {
     const int Substeps = 8;
-    const float RelaxX = 0.15f, RelaxY = 0.35f; // tyre relaxation lengths, m
     const float RpmPerRad = 60f / (2f * MathF.PI);
     const float Gravity = 9.81f;
 
@@ -163,7 +164,7 @@ public sealed class Vehicle
         {
             w.Angle = (w.Angle + w.Omega * dt) % (2 * MathF.PI);
             if (!w.Grounded) continue;
-            float roll = SurfaceProps.Of(w.Surface).Rolling * w.Load * Math.Clamp(w.Vx / 0.5f, -1, 1);
+            float roll = w.Surface.Rolling() * w.Load * Math.Clamp(w.Vx / 0.5f, -1, 1);
             Add(s, w.Fwd * (w.ForceX - roll), w.ContactPoint, ref force, ref torque);
             float rc = w.Front ? Spec.RollCentreFront : Spec.RollCentreRear;
             Add(s, w.Right * w.ForceY, w.ContactPoint + w.ContactNormal * rc, ref force, ref torque);
@@ -184,7 +185,7 @@ public sealed class Vehicle
 
         if (Assists.Stability > 0 && GroundedWheels >= 3 && ForwardSpeed > 4)
         {
-            float mu = SurfaceProps.Of(Wheels[2].Surface).Mu;
+            float mu = Spec.On(Wheels[2].Surface).Mu;
             float limit = mu * Gravity / ForwardSpeed;
             float want = Math.Clamp(ForwardSpeed * MathF.Tan(input.Steer) / Spec.Wheelbase, -limit, limit);
             float m = Math.Clamp((want - YawRate) * 3500f, -2500f, 2500f) * Assists.Stability;
@@ -329,17 +330,21 @@ public sealed class Vehicle
         foreach (var w in Wheels)
         {
             w.ForceX = w.ForceY = 0;
-            // ABS assist: ease off a wheel that is locking.
-            float locking = w.Grounded && ForwardSpeed > 3 ? Math.Clamp((-w.SlipX - 1f) / 1.0f, 0, 1) : 0;
-            float target = 1 - Assists.Abs * locking;
-            w.AbsGain += (target - w.AbsGain) * MathF.Min(1, dt / 0.02f);
+            // ABS assist: hold a locking wheel near its grip peak. The rear is allowed a little more slip than
+            // the front, so braking into a corner still loosens the tail.
+            float limit = w.Front ? 0.85f : 1.15f;
+            bool locking = w.Grounded && ForwardSpeed > 3 && -w.SlipX > limit;
+            w.AbsGain = Math.Clamp(w.AbsGain + (locking ? -14f : 5f) * dt, MathF.Max(0.1f, 1 - 1.6f * Assists.Abs), 1);
         }
+
+        float brakes = Spec.BrakeFront + Spec.BrakeRear;
+        float share = Math.Clamp(Spec.BrakeFront / brakes + Assists.BrakeShift, 0.2f, 0.9f);
 
         for (int n = 0; n < Substeps; n++)
         {
             // Engine
             float rpm = Rpm;
-            float drag = (18 + rpm * 0.0055f) * (1 - Throttle);
+            float drag = (20 + rpm * 0.0070f) * (1 - Throttle);
             float te = rpm > Spec.LimiterRpm ? -drag - 20 : Spec.TorqueAt(rpm) * Throttle - drag;
             if (rpm < Spec.IdleRpm) te += (Spec.IdleRpm - rpm) * 0.25f + drag;
             EngineOmega = MathF.Max(0, EngineOmega + te / ie * h);
@@ -375,7 +380,7 @@ public sealed class Vehicle
 
             foreach (var w in Wheels)
             {
-                float tb = input.Brake * (w.Front ? Spec.BrakeFront : Spec.BrakeRear) * w.AbsGain;
+                float tb = input.Brake * brakes * (w.Front ? share : 1 - share) * w.AbsGain;
                 if (!w.Front) tb += input.Handbrake * Spec.Handbrake;
                 float dw = tb / iw * h;
                 w.Omega = MathF.Abs(w.Omega) <= dw ? 0 : w.Omega - MathF.Sign(w.Omega) * dw;
@@ -387,8 +392,8 @@ public sealed class Vehicle
     /// <summary>Combined-slip tyre with relaxation, so it behaves like a spring at a standstill.</summary>
     void Tyre(Wheel w, float h)
     {
-        var p = SurfaceProps.Of(w.Surface);
-        float r = Spec.WheelRadius;
+        var p = Spec.On(w.Surface);
+        float r = Spec.WheelRadius, RelaxX = Spec.RelaxX, RelaxY = Spec.RelaxY;
         float vr = w.Omega * r, sx = vr - w.Vx, sy = -w.Vy;
         float vref = MathF.Max(MathF.Abs(w.Vx), MathF.Abs(vr));
         w.Ux = (w.Ux + sx * h) / (1 + vref * h / RelaxX);

@@ -41,6 +41,7 @@ public partial class Hud : Control
         DrawRect(new Rect2(x, y - 14, 160 * rev, 10), rev > red ? new Color("ff4030") : new Color("6fd0ff"));
         DrawRect(new Rect2(x + 160 * red, y - 16, 2, 14), new Color("ff4030"));
         Text(new(x, y + 12), $"{car.Rpm:F0} rpm", 12, Colors.White);
+        Text(new(x, y + 12), $"{car.Spec.Tyre} tyres", 12, new Color("ffd54a"), HorizontalAlignment.Right, 160);
 
         if (_messageTime > 0)
         {

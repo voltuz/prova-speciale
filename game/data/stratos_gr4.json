@@ -7,39 +7,21 @@
 
   "mass": 1060,              // [S p2] 880 kg without fuel, + [E] crew 150 kg and 30 kg fuel
   "frontWeight": 0.40,       // [E] no published split found
-  "cgHeight": 0.43,          // [E]
+  "cgHeight": 0.42,          // [E] above ground on the tarmac setup; rideHeight in each setup adds to it
   "inertiaPitch": 1050,      // [E]
-  "inertiaYaw": 1120,        // [E]
+  "inertiaYaw": 1000,        // [E] low, the engine sits between the axles
   "inertiaRoll": 330,        // [E]
 
   "wheelbase": 2.18,         // [S p2]
   "trackFront": 1.43,        // [S p2]
   "trackRear": 1.46,         // [S p2]
-  "wheelRadius": 0.31,       // [E] 15 inch rally wheel; the p2 drawing scales to about 0.32
-  "wheelInertia": 1.1,       // [E]
 
-  "bumpTravel": 0.12,        // [E] long-travel gravel setup
-  "droopTravel": 0.11,       // [E]
-  "springFront": 21000,      // [E] about 1.6 Hz
-  "springRear": 33000,       // [E] about 1.6 Hz
-  "bumpFront": 1700,         // [E]
-  "bumpRear": 2600,          // [E]
-  "reboundFront": 2900,      // [E]
-  "reboundRear": 4400,       // [E]
-  "antirollFront": 9000,     // [S p4] bar fitted, [E] rate
-  "antirollRear": 5000,      // [S p4] bar fitted, [E] rate
   "rollCentreFront": 0.05,   // [E]
   "rollCentreRear": 0.09,    // [E]
-
-  "gripFront": 1.0,          // [E]
-  "gripRear": 1.05,          // [E] wider rear tyres
-  "stiffRear": 1.25,         // [E] same reason
 
   "maxSteerDeg": 33,         // [E]
   "steerTurns": 3.3,         // [S p3] lock to lock
 
-  "brakeFront": 1500,        // [E] Nm per wheel
-  "brakeRear": 850,          // [E] Nm per wheel
   "handbrake": 2200,         // [S p34] acts on the rear discs, [E] torque
 
   // [W] 265 bhp at 7800 rpm; other sources say 275 to 280. Shape of the curve is [E].
@@ -60,5 +42,50 @@
 
   "dragArea": 0.75,          // [E] m2, with light pod and spoilers
   "downforceFront": 0.03,    // [E]
-  "downforceRear": 0.12      // [E]
+  "downforceRear": 0.12,     // [E]
+
+  // One complete setup per surface: tyres, wheels, springs and brakes change together, as on a real rally car.
+  // grip = for each surface: [peak friction, slip at peak, tangent of slip angle at peak, share left when sliding]
+  // All grip, spring, damper and brake values are [E].
+  "setups": {
+    "tarmac": {
+      "tyre": "Tarmac",
+      "widthFront": 0.225, "widthRear": 0.285,   // [W] Pirelli P7 225/50-15 and 285/40-15
+      "wheelRadius": 0.304,                      // [W] from those sizes
+      "wheelInertia": 1.2, "relaxX": 0.10, "relaxY": 0.25,
+      "gripFront": 1.0, "gripRear": 1.06, "stiffRear": 1.35,
+      "grip": { "tarmac": [1.25, 0.10, 0.13, 0.78], "gravel": [0.58, 0.20, 0.22, 0.86], "snow": [0.20, 0.16, 0.18, 0.80], "grass": [0.38, 0.20, 0.22, 0.85] },
+      "rideHeight": 0.0, "bumpTravel": 0.08, "droopTravel": 0.08,
+      "springFront": 26000, "springRear": 39000,
+      "bumpFront": 1900, "bumpRear": 2900, "reboundFront": 3100, "reboundRear": 4700,
+      "antirollFront": 12000, "antirollRear": 8000,
+      "brakeFront": 1450, "brakeRear": 1350
+    },
+    "gravel": {
+      "tyre": "Gravel",
+      "widthFront": 0.195, "widthRear": 0.205,   // [E] tall, narrower block tread
+      "wheelRadius": 0.325,                      // [E]
+      "wheelInertia": 1.5, "relaxX": 0.18, "relaxY": 0.38,
+      "gripFront": 1.0, "gripRear": 1.0, "stiffRear": 1.12,
+      "grip": { "tarmac": [0.95, 0.13, 0.17, 0.84], "gravel": [0.80, 0.22, 0.24, 0.94], "snow": [0.32, 0.20, 0.22, 0.86], "grass": [0.55, 0.22, 0.25, 0.90] },
+      "rideHeight": 0.07, "bumpTravel": 0.15, "droopTravel": 0.13,
+      "springFront": 15000, "springRear": 23000,
+      "bumpFront": 1250, "bumpRear": 1900, "reboundFront": 2100, "reboundRear": 3200,
+      "antirollFront": 4000, "antirollRear": 3000,
+      "brakeFront": 1150, "brakeRear": 1000
+    },
+    "snow": {
+      "tyre": "Snow",
+      "widthFront": 0.145, "widthRear": 0.155,   // [E] very narrow and studded, to cut down through the snow
+      "wheelRadius": 0.315,                      // [E]
+      "wheelInertia": 1.2, "relaxX": 0.16, "relaxY": 0.34,
+      "gripFront": 1.0, "gripRear": 1.0, "stiffRear": 1.12,
+      "grip": { "tarmac": [0.72, 0.13, 0.18, 0.80], "gravel": [0.66, 0.22, 0.25, 0.92], "snow": [0.52, 0.20, 0.24, 0.90], "grass": [0.50, 0.22, 0.25, 0.90] },
+      "rideHeight": 0.05, "bumpTravel": 0.13, "droopTravel": 0.13,
+      "springFront": 15500, "springRear": 23500,
+      "bumpFront": 1250, "bumpRear": 1900, "reboundFront": 2100, "reboundRear": 3200,
+      "antirollFront": 4000, "antirollRear": 3000,
+      "brakeFront": 720, "brakeRear": 560
+    }
+  }
 }

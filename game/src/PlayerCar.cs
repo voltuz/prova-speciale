@@ -19,6 +19,11 @@ public partial class PlayerCar : RigidBody3D, IGround
     PhysicsDirectSpaceState3D _space = null!;
     PhysicsRayQueryParameters3D _ray = null!;
     Transform3D? _teleport;
+    string _json = "";
+    public string[] Setups { get; private set; } = [];
+    public string Setup { get; private set; } = "gravel";
+    /// <summary>Smoothed acceleration in g: X = to the right, Y = forward. Cameras use it to show weight moving.</summary>
+    public Vector2 Push { get; private set; }
     float _teleportSpeed;
 
     static N.Vector3 V(Vector3 v) => new(v.X, v.Y, v.Z);
@@ -26,7 +31,9 @@ public partial class PlayerCar : RigidBody3D, IGround
 
     public override void _Ready()
     {
-        var spec = CarSpec.Parse(Godot.FileAccess.GetFileAsString("res://data/stratos_gr4.json"));
+        _json = Godot.FileAccess.GetFileAsString("res://data/stratos_gr4.json");
+        Setups = CarSpec.SetupNames(_json);
+        var spec = CarSpec.Parse(_json, Setup);
         Sim = new Vehicle(spec);
         Mass = spec.Mass;
         Inertia = new Vector3(spec.InertiaPitch, spec.InertiaYaw, spec.InertiaRoll);
@@ -36,7 +43,7 @@ public partial class PlayerCar : RigidBody3D, IGround
         PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.35f, Bounce = 0.05f };
 
         // Two boxes: the low wedge body and the cabin. Body origin is the centre of gravity.
-        float ground = -spec.CgHeight;
+        float ground = -(spec.CgHeight - spec.RideHeight);
         AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.70f, 0.46f, 3.6f) }, Position = new(0, ground + 0.46f, 0.0f) });
         AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.15f, 0.42f, 1.4f) }, Position = new(0, ground + 0.88f, 0.05f) });
 
@@ -47,10 +54,27 @@ public partial class PlayerCar : RigidBody3D, IGround
         for (int i = 0; i < 4; i++)
         {
             _hubs[i] = new Node3D { PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
-            _spin[i] = GreyBox.Wheel(spec, i < 2 ? 0.21f : 0.27f);
-            _hubs[i].AddChild(_spin[i]);
             AddChild(_hubs[i]);
         }
+        FitWheels();
+    }
+
+    void FitWheels()
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            _spin[i]?.QueueFree();
+            _spin[i] = GreyBox.Wheel(Sim.Spec, i < 2 ? Sim.Spec.WidthFront : Sim.Spec.WidthRear);
+            _hubs[i].AddChild(_spin[i]);
+        }
+    }
+
+    /// <summary>Fits another setup: tyres, springs, ride height and brakes. Follow with Teleport to set the car down again.</summary>
+    public void Fit(string setup)
+    {
+        Setup = setup;
+        Sim = new Vehicle(CarSpec.Parse(_json, setup));
+        FitWheels();
     }
 
     public void Teleport(Transform3D to, float speed = 0) { _teleport = to; _teleportSpeed = speed; }
@@ -97,6 +121,9 @@ public partial class PlayerCar : RigidBody3D, IGround
         var input = Controls.Read(dt, Sim);
         LastInput = input;
         Sim.Step(dt, body, input, this, out var force, out var torque);
+
+        var flat = state.Transform.Basis.Inverse() * V(force) / Mass / 9.81f;
+        Push = Push.Lerp(new Vector2(flat.X, -flat.Z), 1 - Mathf.Exp(-dt / 0.09f));
 
         state.LinearVelocity += (V(force) / Mass + Vector3.Down * 9.81f) * dt;
         Vector3 local = state.Transform.Basis.Inverse() * V(torque) / Inertia;

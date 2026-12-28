@@ -9,13 +9,14 @@ GODOT="${GODOT:-$(find "$LOCALAPPDATA/Microsoft/WinGet/Packages" -iname 'Godot*c
 OUT=$(mktemp -d)
 (tests/bin/Release/net10.0/RallyTests.exe > "$OUT/physics.txt" 2>&1; echo $? > "$OUT/a") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --trace > "$OUT/lap.txt" 2>&1; echo $? > "$OUT/b") &
+(timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --tyres snow > "$OUT/lap2.txt" 2>&1; echo $? > "$OUT/d") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check-input > "$OUT/keys.txt" 2>&1; echo $? > "$OUT/c") &
 [ "$1" = shots ] && (timeout 60 "$GODOT" --fixed-fps 60 --disable-vsync --path game -- --check --shots "$2" > "$OUT/shots.txt" 2>&1) &
 wait
 grep -E 'FAIL|passed' "$OUT/physics.txt"
-grep -E 'CHECK|ERROR|Exception' "$OUT/lap.txt" | sort -u | head -20
+grep -E 'CHECK|ERROR|Exception' "$OUT/lap.txt" "$OUT/lap2.txt" -h | sort -u | head -20
 grep -E 'INPUT|ERROR|Exception' "$OUT/keys.txt" | sort -u | head -20
 [ -f "$OUT/shots.txt" ] && grep -E 'ERROR|WARNING|Exception' "$OUT/shots.txt" | sort -u | head
 cp "$OUT/lap.txt" "${TMPDIR:-/tmp}/rally_lap.txt"
-[ "$(cat "$OUT/a")$(cat "$OUT/b")$(cat "$OUT/c")" = 000 ]
+[ "$(cat "$OUT/a")$(cat "$OUT/b")$(cat "$OUT/c")$(cat "$OUT/d")" = 0000 ]
 R=$?; rm -rf "$OUT"; exit $R
