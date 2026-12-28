@@ -392,6 +392,13 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         var (calm, _) = Ride(0); var (shake, tilt) = Ride(0.8f);
         return (shake > calm + 0.04f && shake < 0.6f && tilt < 4, $"vertical shaking {calm:F2} g on smooth road, {shake:F2} g on broken road, worst tilt {tilt:F1} deg");
     }),
+    ("braking to a stop in gear with a manual clutch does not kill the engine", () =>
+    {
+        var r = new Rig(G4(Surface.Tarmac), Flat(Surface.Tarmac), 15); r.Car.Assists.AutoGears = r.Car.Assists.AutoClutch = false; r.Car.RequestGear(2); float low = 1e9f;
+        r.Run(6, q => { if (q.Time > 0.5f) low = MathF.Min(low, q.Car.Rpm); return new CarInput { Brake = 1 }; });
+        float stopped = r.Speed; r.Car.RequestGear(1); r.Run(3, _ => new CarInput { Throttle = 0.8f });
+        return (low > 400 && stopped < 0.3f && r.Kmh > 20, $"lowest {low:F0} rpm, stopped at {stopped * 3.6f:F1} km/h, then drives off to {r.Kmh:F0} km/h");
+    }),
     ("same inputs give the same result", () =>
     {
         Vector3 Go() { var r = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel), 15); r.Run(6, q => new CarInput { Throttle = 0.8f, Steer = 0.2f * MathF.Sin(q.Time * 2) }); return r.S.Position; }

@@ -121,7 +121,7 @@ public sealed class Controls(Settings settings)
     public CarInput Read(float dt, Vehicle car)
     {
         var input = ReadFree(dt, car);
-        if (Held) { input.Handbrake = 1; input.Brake = 1; }
+        if (Held) { input.Handbrake = 1; input.Brake = 1; input.ClutchPedal = 1; } // clutch down, so the engine can idle or be revved
         return input;
     }
 

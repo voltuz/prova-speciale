@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.0.6 (2026-12-28)
+- **Fixed:** with a manual clutch, the engine was dragged almost to a stall on the start line and when braking to a stop in gear.
+
 ## 0.0.5 (2026-12-28)
 - **Menu for controllers:** every row now reacts to the accept button (Cross or A), left and right change values, L1 and R1 switch tabs, Circle or B goes back, Triangle or Y clears a control. Holding a direction repeats.
 - **Button icons:** hints show PlayStation, Xbox or keyboard icons for your own controls and follow the device you used last. The style can also be set by hand under Picture.

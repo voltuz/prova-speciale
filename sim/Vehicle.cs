@@ -374,7 +374,12 @@ public sealed class Vehicle
         }
         Throttle += (throttle - Throttle) * (1 - MathF.Exp(-dt / 0.04f));
 
-        if (!Assists.AutoClutch) { ClutchGrip = 1 - Math.Clamp(input.ClutchPedal, 0, 1); return; }
+        if (!Assists.AutoClutch)
+        {
+            // With the player's own clutch the engine may bog down, but the last bit of slip keeps it from dying.
+            ClutchGrip = (1 - Math.Clamp(input.ClutchPedal, 0, 1)) * Math.Clamp((Rpm - 450) / 350, 0, 1);
+            return;
+        }
         if (_shiftTimer > 0 || Gear == 0 || input.Handbrake > 0.5f) { ClutchGrip = 0; return; }
         float shaft = wheelRpm * MathF.Abs(Spec.Ratio(Gear));
         float hi = 2600 + 2600 * Throttle;
