@@ -7,7 +7,7 @@
   "wheelbase": 2.18, "trackFront": 1.43, "trackRear": 1.46,
   "wheelRadius": 0.318, "wheelInertia": 1.1,
   "tyre": "Road", "widthFront": 0.205, "widthRear": 0.205, "relaxX": 0.15, "relaxY": 0.35, "rideHeight": 0,
-  "grip": { "tarmac": [1.12, 0.11, 0.14, 0.80], "gravel": [0.6, 0.2, 0.22, 0.9], "snow": [0.25, 0.18, 0.2, 0.85], "grass": [0.45, 0.2, 0.22, 0.88] },
+  "grip": { "tarmac": [1.12, 0.11, 0.14, 0.80], "gravel": [0.6, 0.2, 0.22, 0.9], "grass": [0.45, 0.2, 0.22, 0.88] },
   "bumpTravel": 0.10, "droopTravel": 0.09,
   "springFront": 21000, "springRear": 33000,
   "bumpFront": 1700, "bumpRear": 2600, "reboundFront": 2900, "reboundRear": 4400,

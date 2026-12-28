@@ -1,10 +1,10 @@
 namespace RallySim;
 
-public enum Surface { Tarmac, Gravel, Snow, Grass }
+public enum Surface { Tarmac, Gravel, Grass }
 
 public static class SurfaceInfo
 {
-    static readonly float[] RollingTable = [0.014f, 0.032f, 0.040f, 0.070f];
+    static readonly float[] RollingTable = [0.014f, 0.032f, 0.070f];
     /// <summary>Rolling resistance coefficient of the ground itself.</summary>
     public static float Rolling(this Surface s) => RollingTable[(int)s];
 }

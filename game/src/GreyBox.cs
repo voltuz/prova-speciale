@@ -63,8 +63,8 @@ public static class GreyBox
     public static Node3D Wheel(CarSpec spec, float width)
     {
         var spin = new Node3D();
-        // Rubber colour tells the tyres apart: slick black, dusty brown, studded grey.
-        var rubber = spec.Tyre switch { "Gravel" => new Color("3a3029"), "Snow" => new Color("3d434c"), _ => new Color("1d1d20") };
+        // Rubber colour tells the tyres apart: slick black, dusty brown.
+        var rubber = spec.Tyre switch { "Gravel" => new Color("3a3029"), _ => new Color("1d1d20") };
         var tyre = new CylinderMesh { TopRadius = spec.WheelRadius, BottomRadius = spec.WheelRadius, Height = width, RadialSegments = 12, Rings = 1, Material = Textures.Material(rubber) };
         spin.AddChild(new MeshInstance3D { Mesh = tyre, RotationDegrees = new(0, 0, 90) });
         for (int k = 0; k < 5; k++) // five spokes, so rotation is visible

@@ -54,7 +54,7 @@
       "wheelRadius": 0.304,                      // [W] from those sizes
       "wheelInertia": 1.2, "relaxX": 0.10, "relaxY": 0.25,
       "gripFront": 1.0, "gripRear": 1.06, "stiffRear": 1.35,
-      "grip": { "tarmac": [1.25, 0.10, 0.13, 0.78], "gravel": [0.58, 0.20, 0.22, 0.86], "snow": [0.20, 0.16, 0.18, 0.80], "grass": [0.38, 0.20, 0.22, 0.85] },
+      "grip": { "tarmac": [1.25, 0.10, 0.13, 0.78], "gravel": [0.58, 0.20, 0.22, 0.86], "grass": [0.38, 0.20, 0.22, 0.85] },
       "rideHeight": 0.0, "bumpTravel": 0.08, "droopTravel": 0.08,
       "springFront": 26000, "springRear": 39000,
       "bumpFront": 1900, "bumpRear": 2900, "reboundFront": 3100, "reboundRear": 4700,
@@ -67,25 +67,12 @@
       "wheelRadius": 0.325,                      // [E]
       "wheelInertia": 1.5, "relaxX": 0.18, "relaxY": 0.38,
       "gripFront": 1.0, "gripRear": 1.0, "stiffRear": 1.12,
-      "grip": { "tarmac": [0.95, 0.13, 0.17, 0.84], "gravel": [0.80, 0.22, 0.24, 0.94], "snow": [0.32, 0.20, 0.22, 0.86], "grass": [0.55, 0.22, 0.25, 0.90] },
+      "grip": { "tarmac": [0.95, 0.13, 0.17, 0.84], "gravel": [0.80, 0.22, 0.24, 0.94], "grass": [0.55, 0.22, 0.25, 0.90] },
       "rideHeight": 0.07, "bumpTravel": 0.15, "droopTravel": 0.13,
       "springFront": 15000, "springRear": 23000,
       "bumpFront": 1250, "bumpRear": 1900, "reboundFront": 2100, "reboundRear": 3200,
       "antirollFront": 4000, "antirollRear": 3000,
       "brakeFront": 1150, "brakeRear": 1000
-    },
-    "snow": {
-      "tyre": "Snow",
-      "widthFront": 0.145, "widthRear": 0.155,   // [E] very narrow and studded, to cut down through the snow
-      "wheelRadius": 0.315,                      // [E]
-      "wheelInertia": 1.2, "relaxX": 0.16, "relaxY": 0.34,
-      "gripFront": 1.0, "gripRear": 1.0, "stiffRear": 1.12,
-      "grip": { "tarmac": [0.72, 0.13, 0.18, 0.80], "gravel": [0.66, 0.22, 0.25, 0.92], "snow": [0.52, 0.20, 0.24, 0.90], "grass": [0.50, 0.22, 0.25, 0.90] },
-      "rideHeight": 0.05, "bumpTravel": 0.13, "droopTravel": 0.13,
-      "springFront": 15500, "springRear": 23500,
-      "bumpFront": 1250, "bumpRear": 1900, "reboundFront": 2100, "reboundRear": 3200,
-      "antirollFront": 4000, "antirollRear": 3000,
-      "brakeFront": 720, "brakeRear": 560
     }
   }
 }

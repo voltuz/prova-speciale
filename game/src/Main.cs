@@ -104,7 +104,7 @@ public partial class Main : Node3D
         {
             // Jump to the next stretch of the loop with the right tyres for it.
             var p = _car.GlobalPosition;
-            var next = (Surface)(((int)_area.SurfaceAt(_area.Road.Nearest(new(p.X, p.Z)).index) + 1) % 3);
+            var next = (Surface)(((int)_area.SurfaceAt(_area.Road.Nearest(new(p.X, p.Z)).index) + 1) % 2);
             Fit(next.ToString().ToLowerInvariant(), _area.SectionStart(next));
         }
     }

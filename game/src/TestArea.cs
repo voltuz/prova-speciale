@@ -22,7 +22,7 @@ public partial class TestArea : Node3D
     public Surface SurfaceAt(int i)
     {
         float t = (float)i / Road.Points.Length;
-        return t < 0.30f ? Surface.Tarmac : t < 0.72f ? Surface.Gravel : Surface.Snow;
+        return t is < 0.30f or > 0.80f ? Surface.Tarmac : Surface.Gravel;
     }
 
     public int SectionStart(Surface s)
@@ -136,14 +136,13 @@ public partial class TestArea : Node3D
 
     void BuildRoad()
     {
-        // Two wheel tracks darken gravel and snow, so the road reads at speed.
+        // Two wheel tracks darken gravel, so the road reads at speed.
         static Color Tracks(int x, int y, Color c) => x is > 12 and < 24 or > 40 and < 52 ? c.Darkened(0.14f) : c;
         static Color Lines(int x, int y, Color c) => x is 3 or 60 || (x is 31 or 32 && y < 32) ? new Color("e8e4d4") : c;
         var mats = new Dictionary<Surface, Material>
         {
             [Surface.Tarmac] = Textures.Material(Colors.White, Textures.Speckle(new Color("54545c"), new Color("6a6a70"), 0.1f, 2, Lines)),
             [Surface.Gravel] = Textures.Material(Colors.White, Textures.Speckle(new Color("a9875a"), new Color("c9a873"), 0.15f, 3, Tracks)),
-            [Surface.Snow] = Textures.Material(Colors.White, Textures.Speckle(new Color("d5e0ec"), new Color("f4f8ff"), 0.05f, 4, Tracks)),
         };
         int n = Road.Points.Length;
         const int Chunk = 40;

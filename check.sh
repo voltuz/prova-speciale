@@ -9,7 +9,7 @@ GODOT="${GODOT:-$(find "$LOCALAPPDATA/Microsoft/WinGet/Packages" -iname 'Godot*c
 OUT=$(mktemp -d)
 (tests/bin/Release/net10.0/RallyTests.exe > "$OUT/physics.txt" 2>&1; echo $? > "$OUT/a") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --trace > "$OUT/lap.txt" 2>&1; echo $? > "$OUT/b") &
-(timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --tyres snow > "$OUT/lap2.txt" 2>&1; echo $? > "$OUT/d") &
+(timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --tyres tarmac > "$OUT/lap2.txt" 2>&1; echo $? > "$OUT/d") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check-input > "$OUT/keys.txt" 2>&1; echo $? > "$OUT/c") &
 [ "$1" = shots ] && (timeout 60 "$GODOT" --fixed-fps 60 --disable-vsync --path game -- --check --shots "$2" > "$OUT/shots.txt" 2>&1) &
 wait

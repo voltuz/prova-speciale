@@ -70,7 +70,7 @@ float BrakeDistance(Surface s, float abs, string? setup = null)
 if (args.Contains("--brake"))
 {
     // How the car reacts to the brake: pitch, load on the rear axle, and whether it turns the car in.
-    foreach (var surf in new[] { Surface.Tarmac, Surface.Gravel, Surface.Snow })
+    foreach (var surf in new[] { Surface.Tarmac, Surface.Gravel })
     {
         var r = new Rig(G4(surf), Flat(surf), 25); r.Car.RequestGear(3); r.Run(1, q => Straight(q, 0.2f));
         float rear0 = r.Car.Wheels[2].Load + r.Car.Wheels[3].Load, pitch = 0, rear = 1e9f;
@@ -79,7 +79,7 @@ if (args.Contains("--brake"))
         foreach (var (name, thr, brk) in new[] { ("steady throttle", 0.25f, 0f), ("lift", 0f, 0f), ("brake 35%", 0f, 0.35f), ("brake 70%", 0f, 0.7f) })
             foreach (float help in new[] { 0f, 0.6f })
             {
-                var q0 = new Rig(G4(surf), Flat(surf), surf == Surface.Snow ? 16 : 22); q0.Car.RequestGear(3); var f = new SteeringFilter { Help = help };
+                var q0 = new Rig(G4(surf), Flat(surf), 22); q0.Car.RequestGear(3); var f = new SteeringFilter { Help = help };
                 float beta = 0, yaw = 0, at = 0;
                 q0.Run(3f, q => { bool on = q.Time > 1.3f; if (on && MathF.Abs(q.Car.SlipAngle) * 57.3f > beta) { beta = MathF.Abs(q.Car.SlipAngle) * 57.3f; at = q.Time - 1.3f; } if (on) yaw = MathF.Max(yaw, q.YawRate);
                     return new CarInput { Throttle = on ? thr : 0.25f, Brake = on ? brk : 0, Steer = f.Update(Rig.Dt, q.Time > 0.5f ? 0.55f : 0, false, q.Car) }; });
@@ -106,11 +106,9 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
     ("road car top speed over 230 km/h (published 143 mph)", () => { var r = new Rig(Road(), Flat(Surface.Tarmac), 45); r.Car.RequestGear(5); r.Run(50, q => Straight(q, 1)); return (r.Kmh is > 224 and < 242, $"{r.Kmh:F0} km/h, gear {r.Car.Gear}, {r.Car.Rpm:F0} rpm"); }),
     ("Gr.4 0-100 km/h on tarmac", () => { float t = TimeTo(new Rig(G4(Surface.Tarmac), Flat(Surface.Tarmac)), 100); return (t is > 3.8f and < 5.8f, $"{t:F2} s"); }),
     ("Gr.4 0-100 km/h on gravel is slower", () => { float t = TimeTo(new Rig(G4(Surface.Gravel), Flat(Surface.Gravel)), 100); return (t is > 5f and < 8f, $"{t:F2} s"); }),
-    ("Gr.4 0-60 km/h on snow is slowest", () => { float t = TimeTo(new Rig(G4(Surface.Snow), Flat(Surface.Snow)), 60); return (t is > 4f and < 9f, $"{t:F2} s"); }),
     ("Gr.4 top speed fits the rally gearing", () => { var r = new Rig(G4(Surface.Tarmac), Flat(Surface.Tarmac), 40); r.Car.RequestGear(4); r.Run(25, q => Straight(q, 1)); return (r.Kmh is > 180 and < 205, $"{r.Kmh:F0} km/h, gear {r.Car.Gear}, {r.Car.Rpm:F0} rpm"); }),
     ("braking 100-0 tarmac", () => { float d = BrakeDistance(Surface.Tarmac, 0.5f); return (d is > 29 and < 42, $"{d:F1} m"); }),
     ("braking 100-0 gravel", () => { float d = BrakeDistance(Surface.Gravel, 0.5f); return (d is > 48 and < 75, $"{d:F1} m"); }),
-    ("braking 100-0 snow", () => { float d = BrakeDistance(Surface.Snow, 0.5f); return (d is > 60 and < 95, $"{d:F1} m"); }),
     ("cornering grip tarmac", () => { var (g, b) = Skidpad(Surface.Tarmac); return (g is > 0.85f and < 1.2f, $"{g:F2} g, front minus rear slip {b:F2}"); }),
     ("cornering grip gravel", () => { var (g, b) = Skidpad(Surface.Gravel); return (g is > 0.55f and < 0.85f, $"{g:F2} g, front minus rear slip {b:F2}"); }),
     ("parked car stays put on a 15% slope", () =>
@@ -148,10 +146,8 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
     }),
     ("braking swings the tail and it can be caught, tarmac", () => TailOut(Surface.Tarmac, 24, 0.35f)),
     ("braking swings the tail and it can be caught, gravel", () => TailOut(Surface.Gravel, 22)),
-    ("braking swings the tail and it can be caught, snow", () => TailOut(Surface.Snow, 18)),
     ("full braking stays straight, tarmac", () => StraightStop(Surface.Tarmac, 0.5f)),
     ("full braking stays straight, gravel", () => StraightStop(Surface.Gravel, 0.5f)),
-    ("full braking stays straight, snow", () => StraightStop(Surface.Snow, 0.5f)),
     ("nose dives clearly under braking on gravel", () =>
     {
         var r = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel), 25); r.Car.RequestGear(3); r.Run(1, q => Straight(q, 0.2f)); float dive = 0;
@@ -161,9 +157,9 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
     ("each tyre stops shortest on its own surface", () =>
     {
         bool ok = true; var text = new List<string>();
-        foreach (var s in new[] { Surface.Tarmac, Surface.Gravel, Surface.Snow })
+        foreach (var s in new[] { Surface.Tarmac, Surface.Gravel })
         {
-            var d = new[] { "tarmac", "gravel", "snow" }.ToDictionary(t => t, t => BrakeDistance(s, 0.5f, t));
+            var d = new[] { "tarmac", "gravel" }.ToDictionary(t => t, t => BrakeDistance(s, 0.5f, t));
             ok &= d.MinBy(p => p.Value).Key == s.ToString().ToLowerInvariant();
             text.Add($"on {s}: " + string.Join(" ", d.Select(p => $"{p.Key} {p.Value:F0} m")));
         }
