@@ -12,6 +12,9 @@ for /f "delims=" %%G in ('dir /s /b "%LOCALAPPDATA%\Microsoft\WinGet\Packages\Go
 if not defined GODOT echo The build tool is missing. Install it with: winget install GodotEngine.GodotEngine.Mono & pause & exit /b 1
 if not exist "build\Prova Speciale" mkdir "build\Prova Speciale"
 "%ProgramFiles%\dotnet\dotnet.exe" build -v q game\RallyGame.sln || (pause & exit /b 1)
+rem The console version of Godot closes only when everything it started has closed too. Compiler helpers stay for ten minutes, so do without them.
+set "UseSharedCompilation=false"
+set "MSBUILDDISABLENODEREUSE=1"
 "%GODOT%" --headless --import --path game >nul 2>&1
 "%GODOT%" --headless --path game --export-release Windows "../build/Prova Speciale/Prova Speciale.exe" >build\export.log 2>&1
 if errorlevel 1 echo The build failed, is the game still running? Details are in build\export.log & pause & exit /b 1

@@ -39,6 +39,19 @@ public partial class StageRun : Node
     public float GhostShown => _ghostStrength;
     public float GhostGap { get; private set; }
     int _index;
+    /// <summary>The whole drive, for the replay.</summary>
+    public ReplayTape Tape { get; private set; } = new();
+    /// <summary>Tape time at which the finish was crossed.</summary>
+    public float FinishedAt { get; private set; }
+    int _tick; float _stood;
+
+    /// <summary>Records from before the start until the car has stopped after the finish.</summary>
+    void Film(float dt)
+    {
+        if (_stood > 1.5f || Tape.Length > 1800) return;
+        if (State == Phase.Finished) _stood = Car.LinearVelocity.Length() < 0.3f ? _stood + dt : 0;
+        if (_tick++ % (Engine.PhysicsTicksPerSecond / ReplayTape.Rate) == 0) Tape.Add(Car.Moment(Clock));
+    }
 
     /// <summary>The leaderboard of this stage, the run just finished and its place there, 0 when it was too slow.</summary>
     public Leaderboard Board { get; private set; } = null!;
@@ -78,7 +91,7 @@ public partial class StageRun : Node
         Clock = 0;
         NewBest = false;
         Splits.Clear();
-        _track.Clear();
+        _track.Clear(); Tape.Clear(); _tick = 0; _stood = 0;
         _index = World.Route.StartIndex;
         Car.Teleport(World.StartPose);
         World.Daring?.Restart();
@@ -108,16 +121,25 @@ public partial class StageRun : Node
         Restart();
     }
 
+    /// <summary>Goes straight to the finish of a drive recorded before. For the automatic check.</summary>
+    public void Finished(ReplayTape tape)
+    {
+        Tape = tape; _stood = 9; Clock = tape[tape.Count - 1].Clock; Controls.Held = false; State = Phase.Running;
+        foreach (float s in World.Route.File.Splits) for (int i = 0; i < tape.Count; i++) if (World.Route.At(World.Route.Nearest(tape[i].Position.X, tape[i].Position.Z)) >= s) { Splits.Add(tape[i].Clock); break; }
+        Car.DriveOn(tape[tape.Count - 1]); Finish();
+    }
+
     /// <summary>Time gained or lost against the best run at the last split, if there is one.</summary>
     public float? LastSplitGap => Splits.Count > 0 && Best is { } b && b.Splits.Length >= Splits.Count ? Splits[^1] - b.Splits[Splits.Count - 1] : null;
 
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
+        Film(dt);
         if (State == Phase.Countdown)
         {
             CountdownLeft -= dt;
-            if (CountdownLeft <= 0) { State = Phase.Running; Controls.Held = false; }
+            if (CountdownLeft <= 0) { State = Phase.Running; Controls.Held = false; Tape.Start(3.5f); }
             return;
         }
         var p = Car.GlobalPosition;
@@ -144,7 +166,7 @@ public partial class StageRun : Node
 
     void Finish()
     {
-        State = Phase.Finished;
+        State = Phase.Finished; FinishedAt = Tape.Length;
         NewBest = !_records.TryGetValue(Car.Info, out var own) || Clock < own.Time;
         PreviousBest = Best?.Time;
         Last = new Result { Time = Clock, Splits = [.. Splits], Date = DateTime.Now, Car = Car.Sim.Spec.Name, Tyres = Car.Setup, Abs = _abs, Traction = _traction, Stability = _stability, AutoGears = _auto };

@@ -12,7 +12,7 @@ public partial class FinishPanel : MenuBase
     public int RallyPlace;
     public Leaderboard? RallyBoard;
     public string[] Setups = [];
-    public Action Again = () => { }, Home = () => { }, Pause = () => { };
+    public Action Again = () => { }, Home = () => { }, Pause = () => { }, Watch = () => { };
     public Action<string> Next = _ => { };
 
     readonly List<MenuRow> _rows = [];
@@ -57,12 +57,14 @@ public partial class FinishPanel : MenuBase
         {
             _tyres = Run.Car.Setup;
             Add(new ButtonRow($"Next stage: {next.Title}", () => Next(_tyres)));
+            Add(new ButtonRow("Watch the replay", () => Watch()));
             Add(new ChoiceRow("Tyres", [.. Setups.Select(s => s.Capitalize())], Array.IndexOf(Setups, _tyres), i => _tyres = Setups[i], 60));
             Add(new ButtonRow("Abandon the rally", () => Home(), confirm: "Really abandon it? Press again"));
         }
         else
         {
             Add(new ButtonRow(over ? "Drive the rally again" : "Drive it again", () => Again()));
+            Add(new ButtonRow("Watch the replay", () => Watch()));
             Add(new ButtonRow("Main menu", () => Home()));
         }
         void Add(MenuRow row) { _rows.Add(row); left.AddChild(row); }
@@ -75,6 +77,9 @@ public partial class FinishPanel : MenuBase
         VisibilityChanged += () => { LetGo(); if (Visible) FocusFirst(); };
         FocusFirst();
     }
+
+    /// <summary>Puts the focus on the row that starts with this text.</summary>
+    public void Pick(string text) => _rows.FirstOrDefault(r => r.State.StartsWith(text))?.GrabFocus();
 
     protected override void Back() => Pause();
     public override void _Process(double delta) { base._Process(delta); _help.Content = (Focused?.Help ?? "{Accept} select") + "   {Menu} menu"; }

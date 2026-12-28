@@ -26,6 +26,8 @@ public partial class RoadCrowd(StageWorld world, int level, bool summer) : Node3
         public float Jump;
         public float At_m;
         public Vector3 Where => At;
+        /// <summary>Where they stand once the car is coming.</summary>
+        public Vector3 Rest => Refuge;
     }
 
     public readonly List<Runner> Runners = [];

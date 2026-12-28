@@ -1,4 +1,5 @@
 using Godot;
+using RallySim;
 
 namespace RallyGame;
 
@@ -6,11 +7,14 @@ public partial class CarCamera : Camera3D
 {
     public PlayerCar Car = null!;
     public Controls Controls = null!;
-    public int View; // 0 near chase, 1 far chase, 2 driver's eye
+    public int View; // 0 near chase, 1 far chase, 2 driver's eye, 3 television, only in a replay
+    /// <summary>In a replay: the picture of the TV camera that is on air. Adds the fourth view.</summary>
+    public Func<CameraPose>? Tv;
     public Action<int> ViewChanged = _ => { };
     Vector3 _dir = Vector3.Forward;
     float _height;
     Vector2 _push, _look, _mouse;
+    bool _onAir;
 
     public override void _Ready()
     {
@@ -35,15 +39,16 @@ public partial class CarCamera : Camera3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        if (Controls.Pressed("Camera")) ViewChanged(View = (View + 1) % 3);
+        if (Controls.Pressed("Camera")) ViewChanged(View = (View + 1) % (Tv != null ? 4 : 3));
         bool back = Controls.Value("Look back") > 0.5f;
         var t = Car.GetGlobalTransformInterpolated();
-        float speed = Car.LinearVelocity.Length();
+        float speed = Car.Motion.Length();
+        if (_onAir && View != 3) { _onAir = false; Fov = 60; }
         Fov = Mathf.Lerp(Fov, View == 2 ? 58 + Mathf.Min(speed * 0.12f, 6) : 62 + Mathf.Min(speed * 0.22f, 12), 1 - Mathf.Exp(-4 * dt));
 
         // Follow a mix of where the car points and where it is going, so slides stay in view.
         // Keep following in every view, so switching back never starts from an old position.
-        Vector3 fwd = -t.Basis.Z, vel = Car.LinearVelocity;
+        Vector3 fwd = -t.Basis.Z, vel = Car.Motion;
         fwd.Y = vel.Y = 0;
         Vector3 want = fwd.Normalized();
         if (vel.Length() > 4 && Car.Sim.ForwardSpeed > 0) want = (want * 0.45f + vel.Normalized() * 0.55f).Normalized();
@@ -53,6 +58,12 @@ public partial class CarCamera : Camera3D
 
         _push = _push.Lerp(Car.Push, 1 - Mathf.Exp(-10 * dt));
         Car.Cockpit.Visible = View == 2;
+        if (View == 3 && Tv != null)
+        {
+            var p = Tv(); _onAir = true; Fov = p.Fov;
+            GlobalTransform = new Transform3D(Basis.FromEuler(new Vector3(p.Pitch, p.Yaw, p.Roll)), new(p.Eye.X, p.Eye.Y, p.Eye.Z));
+            return;
+        }
         if (!Input.IsMouseButtonPressed(MouseButton.Right)) _mouse = Vector2.Zero;
         if (View == 2)
         {

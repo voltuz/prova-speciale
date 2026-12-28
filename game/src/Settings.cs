@@ -21,6 +21,8 @@ public sealed class Settings
 
     /// <summary>Camera used last: 0 near, 1 far, 2 driver's seat.</summary>
     public int View { get; set; }
+    /// <summary>The same for replays, where 3 is television.</summary>
+    public int ReplayView { get; set; } = 3;
     public bool Maximized { get; set; }
 
     public bool AutoGears { get; set; } = true;

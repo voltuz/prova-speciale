@@ -9,6 +9,8 @@ public partial class Hud : Control
     public bool Telemetry;
     public CarCamera Camera = null!;
     public StageRun? Run;
+    /// <summary>During a replay only speed, gear and revs are shown, and nothing over a TV picture.</summary>
+    public bool Replaying;
     public Settings Settings = null!;
     public string Message = "";
     double _messageTime;
@@ -34,7 +36,9 @@ public partial class Hud : Control
     {
         var car = Car.Sim; Vector2 size = Size;
         float x = size.X - 176, y = size.Y - 24;
+        if (Replaying && Camera.View == Replay.TvView) return;
         if (Camera.View != 2 || Settings.CockpitReadout) DrawReadout(car, x, y);
+        if (Replaying) return;
 
         if (_messageTime > 0)
         {
@@ -102,7 +106,7 @@ public partial class Hud : Control
     {
         string gear = car.Gear switch { -1 => "R", 0 => "N", _ => car.Gear.ToString() };
         Text(new(x, y - 26), gear, 44, new Color("ffd54a"));
-        Text(new(x + 40, y - 26), $"{Car.LinearVelocity.Length() * 3.6f:F0}", 44, Colors.White, HorizontalAlignment.Right, 84);
+        Text(new(x + 40, y - 26), $"{Car.Motion.Length() * 3.6f:F0}", 44, Colors.White, HorizontalAlignment.Right, 84);
         Text(new(x + 128, y - 26), "km/h", 14, Colors.White);
 
         // Driving helps: hidden when off, white when on, orange while stepping in.

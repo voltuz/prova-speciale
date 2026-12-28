@@ -29,6 +29,13 @@ public partial class PlayerCar : RigidBody3D, IGround
     /// <summary>Smoothed acceleration in g: X = to the right, Y = forward. Cameras use it to show weight moving.</summary>
     public Vector2 Push { get; private set; }
     float _teleportSpeed;
+    /// <summary>A recorded moment is shown instead of driving.</summary>
+    public bool Replaying { get; private set; }
+    Vector3 _motion;
+    /// <summary>Velocity of the car as it is seen, in a drive and in a replay.</summary>
+    public Vector3 Motion => Replaying ? _motion : LinearVelocity;
+    /// <summary>Angle of the steering wheel in the cabin, radians.</summary>
+    float _hands;
 
     static N.Vector3 V(Vector3 v) => new(v.X, v.Y, v.Z);
     static Vector3 V(N.Vector3 v) => new(v.X, v.Y, v.Z);
@@ -100,8 +107,33 @@ public partial class PlayerCar : RigidBody3D, IGround
         return true;
     }
 
+    /// <summary>This moment, for a replay.</summary>
+    public CarMoment Moment(float clock)
+    {
+        var q = GlobalBasis.GetRotationQuaternion(); var i = LastInput;
+        var m = new CarMoment { Position = V(GlobalPosition), Rotation = new(q.X, q.Y, q.Z, q.W), Velocity = V(LinearVelocity), Push = new(Push.X, Push.Y), Clock = clock, Brake = i.Brake, Handbrake = i.Handbrake, Steer = i.Steer, Hands = _hands };
+        Sim.Write(ref m); return m;
+    }
+
+    /// <summary>Puts the car into a recorded moment. It stays there until the next one, or until DriveOn.</summary>
+    public void Show(in CarMoment m)
+    {
+        if (!Replaying) { Replaying = true; Freeze = true; PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; }
+        GlobalTransform = new Transform3D(new Basis(new Quaternion(m.Rotation.X, m.Rotation.Y, m.Rotation.Z, m.Rotation.W).Normalized()), V(m.Position));
+        _motion = V(m.Velocity); Push = new(m.Push.X, m.Push.Y); _hands = m.Hands; LastInput = new CarInput { Brake = m.Brake, Handbrake = m.Handbrake, Steer = m.Steer, Throttle = m.Throttle };
+        Sim.Show(m);
+    }
+
+    /// <summary>Ends a replay: the car stands where the recording ended.</summary>
+    public void DriveOn(in CarMoment last)
+    {
+        Show(last); Replaying = false; PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Inherit; Freeze = false; Push = Vector2.Zero;
+        Teleport(GlobalTransform);
+    }
+
     public override void _IntegrateForces(PhysicsDirectBodyState3D state)
     {
+        if (Replaying) return;
         if (_teleport is { } to)
         {
             state.Transform = to;
@@ -144,9 +176,12 @@ public partial class PlayerCar : RigidBody3D, IGround
     {
         Model.BrakeLights(LastInput.Brake > 0.05f);
         // The wheel in the cabin: exact with a real steering wheel, calm hands with a gamepad or keyboard.
-        _handWheel.Update((float)delta, LastInput.Steer / Sim.Spec.MaxSteer);
-        float hands = Controls.RealWheel ? LastInput.Steer * Sim.Spec.SteerTurns * 180 / Sim.Spec.MaxSteerDeg / Settings.WheelQuickness : Mathf.DegToRad(_handWheel.Angle);
-        if (Cockpit.Visible) Cockpit.Update((float)delta, Sim, LinearVelocity.Length(), hands);
+        if (!Replaying)
+        {
+            _handWheel.Update((float)delta, LastInput.Steer / Sim.Spec.MaxSteer);
+            _hands = Controls.RealWheel ? LastInput.Steer * Sim.Spec.SteerTurns * 180 / Sim.Spec.MaxSteerDeg / Settings.WheelQuickness : Mathf.DegToRad(_handWheel.Angle);
+        }
+        if (Cockpit.Visible) Cockpit.Update((float)delta, Sim, Motion.Length(), _hands);
         for (int i = 0; i < 4; i++)
         {
             var w = Sim.Wheels[i];

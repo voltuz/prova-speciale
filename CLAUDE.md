@@ -24,6 +24,7 @@ Diagnostics in the test program (after `--`; put `--car delta_gra` first to meas
 The game itself, `<godot console exe> --path game -- <switches>`. Add `--headless --fixed-fps 60` before `--` to run faster than real time:
 
 - `--check [--track <stage>] [--tyres gravel|tarmac] [--trace] [--shots <folder>] [--portraits]`: a scripted driver does a lap or stage. `--portraits` skips the lap and photographs the car and cabin.
+- `--check --track <stage> --replay [--shots <folder>] [--wav <file>] [--tape <file>]`: after the drive, watches the whole TV replay and measures it (car in the picture, bends shown, clear views, smooth panning). `--shots` photographs every shot, `--wav` writes its soundtrack. `--tape` keeps the drive in that file and, once it exists, skips the drive: use it to tune cameras or sound in seconds. Delete the file after changing `CarMoment`.
 - `--check-pad [--shots <folder>]` walks the whole menu with a pretend gamepad; with `--shots` it photographs every tab in each icon style.
 - `--check-input` presses real keys and clicks the menu; `--check-switch` changes between stage and test area.
 - `--check-menu <empty folder> [--shots <folder>]`: plays through the main menu, every mode, a finished stage and rally with a pretend gamepad. All saved files go to that folder.
@@ -74,6 +75,12 @@ A new stage also needs a line in `Stages.All` (`Session.cs`; the order is the ra
 **Spectators** (`StageCrowd`): each person is built from random choices and merged into one mesh per 40 m tile. `BuildCrowd(level)` can be called again at any time; the stage check tests every level. `RoadCrowd` are the ones who stand in the road and run off one to two seconds before the car comes; `LookOut` also moves anyone the car heads for. Hard rules: nobody can ever be hit, and nobody may teleport (`Runner.Jump`). The stage check sends a car aiming at them at four speeds up to 198 km/h and fails on any contact or sudden move.
 
 **Sound.** `EngineSound` synthesises everything sample by sample with pipe models, no recordings: "V6" or "I4 turbo", named in the car file. `CarAudio` fills the buffer from its own thread; the game thread only sets the volatile inputs through `Vehicle.Feed`.
+
+**Replay.** `StageRun` records a `CarMoment` 60 times a second onto a `ReplayTape` (memory only, never saved). `Replay` plays it through the real car: `PlayerCar.Show` freezes the body and `Vehicle.Show` sets the state, so wheels, gauges, brake lights and sound need no code of their own. Use `PlayerCar.Motion`, not `LinearVelocity`, for anything that is drawn or heard. Whatever new thing the car shows or sounds must go into `CarMoment`.
+
+**TV cameras.** Three steps: `StageWorld.Crew` (`StageTv.cs`) finds places to stand and what can be seen from them, once per stage and crowd size, spread over frames while the results are up; `Editor` (`sim/Broadcast.cs`) picks the best order of shots for this drive; `Cameraman` turns and zooms the camera like a person. All three are deterministic, so skipping gives the same picture as playing. Anything that hides the view but has no collision shape must be added to `_screens`, or cameramen will stand behind it.
+
+**Roadside sound.** In the TV view `CarAudio` sends the engine sound through `TrackSound`: delay line (Doppler comes from it by itself), distance, echo, and synthesised surroundings chosen by `StageWorld.Sounds`. `EngineSound.Away` and `Behind` are 0 while driving, which leaves the driving sound exactly as it was.
 
 **Rendering.** The picture is 480 lines, scaled up. All materials go through `Textures`, whose shader wobbles vertices and warps textures. Vertex colours are the actual paint on `Textures.Plain` meshes (`MeshBuffer` converts them to linear) but only shading on textured ones. Faces are single-sided.
 

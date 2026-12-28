@@ -120,6 +120,8 @@ public partial class MenuCheck : Node
         for (int i = 0; i < 900 && Current.Car.LinearVelocity.Length() > 0.3f; i++) await Frames(1);
         var spot = Current.Car.GlobalPosition; var (_, off) = run.World.NearestRoad(new(spot.X, spot.Z)); int last = run.World.Route.Nearest(spot.X, spot.Z);
         Expect(Current.Car.LinearVelocity.Length() < 0.3f && off < 2.5f && last < run.World.Count - 5, $"the car stops by itself on the road, {(last - run.World.Route.FinishIndex) * StageRoute.Step:F0} m after the finish, {off:F1} m from the middle");
+        await Pick("Watch the replay"); bool watching = Current.Replaying is { Tv: not null } && !end!.Visible && Current.Camera.View == Replay.TvView && !GetTree().Paused; await Key(Godot.Key.C); int other = Current.Camera.View; await Tap(JoyButton.A); bool waits = Current.Replaying!.Paused; await Tap(JoyButton.B);
+        Expect(watching && other == 0 && waits && Current.Replaying == null && end!.Visible && Focused?.State == "Watch the replay" && Settings.Load() is { ReplayView: 0, View: 0 }, "the replay opens from the results, its camera changes and is remembered apart from the driving one, the pad pauses it, and Circle leads back to the same row");
         await Tap(JoyButton.Start); bool paused = GetTree().Paused && Current.Menu.Visible && !end!.Visible; await Tap(JoyButton.B);
         Expect(paused && end!.Visible && !GetTree().Paused, "the pause menu opens over the result and closes again");
         await Pick("Drive it again"); await Frames(4);
@@ -141,7 +143,7 @@ public partial class MenuCheck : Node
         await Tap(JoyButton.Start); bool restart = Current.Menu.Rows.Any(r => r.State.StartsWith("Restart")); await Pick("Abandon"); var asked = Current;
         Expect(!restart && Current.Rallying != null && Focused!.State.StartsWith("Really") && Current.Menu.Visible, "no restart in a rally, and abandoning asks first"); await Tap(JoyButton.B); await Frames(5);
         await DriveToFinish(); bool half = Current.Finish != null && Current.Rallying is { Done.Count: 1 } && Boards.Rally().List.Count == 0;
-        await Leave("Next stage");
+        await Pick("Watch the replay"); half &= Current.Replaying != null; await Tap(JoyButton.B); await Leave("Next stage");
         Expect(half && Current.Driving?.Track == Stages.All[1].Id && Current.Rallying is { Done.Count: 1 } && Current.Run != null, $"the next stage follows: {Current.Driving?.Track}");
         await DriveToFinish(); var sum = Boards.Rally().List; var done = Current.Rallying!.Done;
         Expect(sum.Count == 1 && done.Count == 2 && Mathf.Abs(sum[0].Time - done.Sum(r => r.Time)) < 0.01f && sum[0].Splits.Length == 2 && Current.Finish!.RallyPlace == 1, $"the rally total {StageRun.Format(sum.FirstOrDefault()?.Time ?? 0)} is saved");

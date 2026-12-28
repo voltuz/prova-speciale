@@ -226,6 +226,12 @@ public partial class StageWorld
             }
         }
 
+        // What cameramen can't see through, metres at normal size: how wide, from what height, up to what height.
+        foreach (var l in pines) { Hides(l, 2.6f, 1.2f, 3.4f); Hides(l, 1.9f, 3.4f, 5.6f); Hides(l, 1.1f, 5.6f, 10); }
+        foreach (var l in leafy) Hides(l, 2.7f, 2.2f, 6.9f); foreach (var l in olives) Hides(l, 2.0f, 1.8f, 3.8f); foreach (var l in umbrellas) Hides(l, 3.2f, 6.5f, 8.8f);
+        _grass.AddRange(tufts.Concat(flowers).Concat(ferns).Select(t => t.Origin));
+        Hides(cypresses, 0.8f, 0.4f, 8.2f); Hides(bushes, 1.0f, -0.2f, 1.2f); Hides(agaves, 0.6f, 0, 1.0f); Hides(oleanders, 0.7f, 0, 1.4f);
+
         List<Color> Tones(List<Transform3D> l, float spread) => [.. l.Select(t => { float k = 1 - spread / 2 + spread * StageLand.Noise(t.Origin.X * 0.7f, t.Origin.Z * 0.7f); return new Color(k * (0.95f + 0.1f * StageLand.Noise(t.Origin.X, 5)), k, k * 0.95f); })];
         foreach (var l in new[] { tufts, flowers, ferns, bushes }) Planted.AddRange(l.Select(t => t.Origin));
         for (int k = 0; k < 3; k++) Scatter(Pine(k), pines[k], 460, Tones(pines[k], 0.45f));
@@ -338,10 +344,15 @@ public partial class StageWorld
         void Board(string tex, Vector3 foot, Vector3 face, float w, float h, float up, bool mirror = false)
         {
             face = (face with { Y = 0 }).Normalized(); Vector3 right = Vector3.Up.Cross(face); if (!pictures.TryGetValue(tex, out var m)) pictures[tex] = m = new MeshBuffer();
+            _screens.Add(new(foot, w / 2, up, up + h));
             Vector3 a = foot + right * -w / 2 + Vector3.Up * up, b = foot + right * w / 2 + Vector3.Up * up, u = Vector3.Up * h; float l = mirror ? 1 : 0, r = 1 - l; Vector3 o = face * 0.04f;
             m.Quad(a + o, b + o, a + u + o, b + u + o, new(l, 1), new(r, 1), new(l, 0), new(r, 0), Colors.White, face);
             legs.Quad(a, b, a + u, b + u, new Color("8a9098"), -face);
-            foreach (float x in w > 0.9f ? new[] { -w * 0.35f, w * 0.35f } : [0f]) legs.Box(new Transform3D(Basis.Identity, foot + right * x + Vector3.Up * (up / 2 - 0.15f) - face * 0.03f), new(0.06f, up + 0.5f, 0.06f), new Color("8a9098"));
+            foreach (float x in w > 0.9f ? new[] { -w * 0.35f, w * 0.35f } : [0f])
+            {
+                legs.Box(new Transform3D(Basis.Identity, foot + right * x + Vector3.Up * (up / 2 - 0.15f) - face * 0.03f), new(0.06f, up + 0.5f, 0.06f), new Color("8a9098"));
+                _screens.Add(new(foot + right * x, 0.06f, -0.2f, up));
+            }
         }
         float Clear(int i, int s, float off) => Land.Edge(i, s) == "ditch" ? Mathf.Max(off, 3.6f) : off; // beyond the ditch, not in it
         Vector3 Toward(int i) => -new Vector3(Route.Dir[i].X, 0, Route.Dir[i].Y); // facing the oncoming driver
@@ -367,7 +378,7 @@ public partial class StageWorld
             float w = Half(i) + 1.1f; Vector3 a = Foot(i, -w), b = Foot(i, w); float y = P(i, 0).Y + 4.6f;
             foreach (var p in new[] { a, b }) { legs.Box(new Transform3D(Along(i), p with { Y = (p.Y + y) / 2 }), new(0.22f, y - p.Y + 1, 0.22f), col); Block(new Transform3D(Along(i), p + Vector3.Up * 2), new BoxShape3D { Size = new(0.25f, 5, 0.25f) }); }
             if (!pictures.TryGetValue(tex, out var m)) pictures[tex] = m = new MeshBuffer();
-            Vector3 l = a with { Y = y - 0.5f }, r = b with { Y = y - 0.5f }, u = Vector3.Up * 1.0f; m.Quad(l, r, l + u, r + u, Colors.White, Toward(i)); m.Quad(r, l, r + u, l + u, Colors.White, -Toward(i));
+            Vector3 l = a with { Y = y - 0.5f }, r = b with { Y = y - 0.5f }, u = Vector3.Up * 1.0f; for (int k = 0; k <= 12; k++) _screens.Add(new(l.Lerp(r, k / 12f), 0.4f, -0.1f, 1.1f)); m.Quad(l, r, l + u, r + u, Colors.White, Toward(i)); m.Quad(r, l, r + u, l + u, Colors.White, -Toward(i));
         }
         Gantry(Route.StartIndex, "banner_start", new("1c6e3c")); Gantry(Route.FinishIndex, "banner_finish", new("be2222"));
         foreach (float split in Route.File.Splits) Gantry(Route.IndexAt(split), "banner_split", new("224e96"));

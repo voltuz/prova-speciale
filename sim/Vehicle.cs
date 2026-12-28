@@ -217,6 +217,32 @@ public sealed class Vehicle
         }
     }
 
+    /// <summary>Notes everything about this moment that a replay needs. Position, motion and input are the caller's part.</summary>
+    public void Write(ref CarMoment m)
+    {
+        m.Rpm = Rpm; m.Throttle = Throttle; m.Boost = Boost; m.Gear = Gear; m.Shifting = Shifting; m.IgnitionCut = IgnitionCut;
+        m.ForwardSpeed = ForwardSpeed; m.SlipAngle = SlipAngle; m.YawRate = YawRate; m.Abs = AbsActing; m.Traction = TractionActing; m.Stability = StabilityActing;
+        for (int i = 0; i < 4; i++)
+        {
+            var w = Wheels[i];
+            m.Wheels[i] = new WheelMoment { Compression = w.Compression, Angle = w.Angle, Omega = w.Omega, Steer = w.Steer, SlipX = w.SlipX, SlipY = w.SlipY, SlideSpeed = w.SlideSpeed, Load = w.Load, Grounded = w.Grounded, Surface = w.Surface };
+        }
+    }
+
+    /// <summary>Takes on a recorded moment, for drawing, gauges and sound. Nothing is simulated; Reset before driving on.</summary>
+    public void Show(in CarMoment m)
+    {
+        EngineOmega = m.Rpm / RpmPerRad; Throttle = m.Throttle; Boost = m.Boost; Gear = _nextGear = m.Gear; _shiftTimer = m.Shifting ? 1 : 0; IgnitionCut = m.IgnitionCut;
+        ForwardSpeed = m.ForwardSpeed; SlipAngle = m.SlipAngle; YawRate = m.YawRate; AbsActing = m.Abs; TractionActing = m.Traction; StabilityActing = m.Stability;
+        GroundedWheels = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            var w = Wheels[i]; var r = m.Wheels[i];
+            w.Compression = r.Compression; w.Angle = r.Angle; w.Omega = r.Omega; w.Steer = r.Steer; w.SlipX = r.SlipX; w.SlipY = r.SlipY; w.SlideSpeed = r.SlideSpeed; w.Load = r.Load; w.Grounded = r.Grounded; w.Surface = r.Surface;
+            if (r.Grounded) GroundedWheels++;
+        }
+    }
+
     /// <summary>Hands the sound everything it needs to know about this moment.</summary>
     public void Feed(EngineSound sound, float speed, float cabin)
     {

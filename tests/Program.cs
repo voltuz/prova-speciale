@@ -521,6 +521,80 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         }
         finally { File.Delete(file); File.Delete(file + ".bad"); }
     }),
+    ("a replay shows, moves and sounds the car as it was driven", () =>
+    {
+        var r = new Rig(G4(Surface.Tarmac), Flat(Surface.Tarmac), 10); var tape = new ReplayTape(); var truth = new List<(float t, Vector3 p, float rpm, float angle)>(); int n = 0;
+        r.Run(8, q =>
+        {
+            if (n++ % 4 == 0) { var m = new CarMoment { Position = q.S.Position, Velocity = q.S.Velocity, Rotation = q.S.Rotation }; q.Car.Write(ref m); tape.Add(m); }
+            truth.Add(((n - 1) / 240f, q.S.Position, q.Car.Rpm, q.Car.Wheels[2].Angle));
+            return new CarInput { Throttle = q.Time < 5 ? 1 : 0, Brake = q.Time > 6 ? 0.8f : 0, Steer = 0.06f * MathF.Sin(q.Time * 2) };
+        });
+        float off = 0, rpm = 0, wheel = 0; var shown = new Vehicle(G4(Surface.Tarmac));
+        foreach (var (t, p, v, a) in truth.Where(x => x.t < tape.Length))
+        {
+            shown.Show(tape.At(t)); off = MathF.Max(off, Vector3.Distance(tape.At(t).Position, p)); rpm = MathF.Max(rpm, MathF.Abs(shown.Rpm - v));
+            float d = shown.Wheels[2].Angle - a; wheel = MathF.Max(wheel, MathF.Abs(d - MathF.Tau * MathF.Round(d / MathF.Tau)));
+        }
+        string file = Path.GetTempFileName(); tape.Save(file); bool same = ReplayTape.Load(file).At(3.21f).Position == tape.At(3.21f).Position; File.Delete(file);
+        var jump = tape[tape.Count - 1]; jump.Position += new Vector3(30, 0, 0); tape.Add(jump);
+        return (off < 0.01f && rpm < 260 && wheel < 0.3f && same && tape.Breaks.Count == 1, $"within {off * 1000:F1} mm, {rpm:F0} rpm and {wheel * 57.3f:F0} deg of wheel turn between the recorded moments; being put back on the road is noticed");
+    }),
+    ("cameramen keep a passing car near the middle, but not perfectly, and hold a long lens still", () =>
+    {
+        // Past a camera 6 m from the road at 100 km/h, from 90 m before to 60 m after.
+        (float worst, float lag, float fastest, float zoom) Pass(Mount mount, int seed)
+        {
+            var spot = new CameraSpot(new(6, 1.6f, 0), mount, 0, 1, 0.33f, 46, mount == Mount.Tripod ? 5 : 12, seed); var man = new Cameraman(spot); Vector3 At(float t) => new(0, 0.45f, 90 - 27.8f * t); man.Begin(At(0));
+            float out0 = 0, lag = 0, fast = 0, near = 0, before = man.Pose.Yaw;
+            for (int i = 1; i < 324; i++)
+            {
+                float t = i / 60f; man.Step(At(t), new(0, 0, -27.8f), true, false); var p = man.Pose; float o = p.OffCentre(At(t));
+                if (i > 20) { if (o > 1) out0 += 1 / 60f; if (MathF.Abs(At(t).Z) < 25) lag = MathF.Max(lag, o); else if (At(t).Z > 25) near = MathF.Max(near, o); }
+                fast = MathF.Max(fast, MathF.Abs(p.Yaw - before) * 60); before = p.Yaw;
+            }
+            return (out0, lag, fast, near);
+        }
+        var all = Enumerable.Range(1, 20).SelectMany(s => new[] { Pass(Mount.Shoulder, s), Pass(Mount.Tripod, s) }).ToArray();
+        float lost = all.Max(a => a.worst), lagged = all.Average(a => a.lag), aim = all.Max(a => a.zoom);
+        // Aiming at something that stands still through a long lens.
+        var still = new Cameraman(new(new(0, 1.6f, 0), Mount.Tripod, 0, 1, 0.3f, 46, 5, 3)); var there = new Vector3(0, 0.5f, -100); still.Begin(there); float shake = 0, y0 = still.Pose.Yaw; for (int i = 0; i < 600; i++) { still.Step(there, Vector3.Zero, true, false); shake = MathF.Max(shake, MathF.Abs(still.Pose.Yaw - y0) / (still.Pose.Fov * MathF.PI / 180)); y0 = still.Pose.Yaw; }
+        return (lost == 0 && all.Max(a => a.lag) < 0.5f && lagged is > 0.06f and < 0.35f && aim < 0.25f && all.Max(a => a.fastest) < 7 && shake < 0.01f, $"coming closer it stays within {aim:P0} of the picture's half; going past it slips {lagged:P0} off centre on average, {all.Max(a => a.lag):P0} at worst; at rest the picture moves {shake:P2} a frame");
+    }),
+    ("the editor covers a whole drive without gaps or repeats", () =>
+    {
+        // A road with a cameraman every 25 m, alternating sides, who see 60 m each way; the car is put back once.
+        var tape = new ReplayTape(); float z = 0; for (int i = 0; i < 60 * 60; i++) { z -= 20 / 60f; if (i == 1500) z += 25; tape.Add(new CarMoment { Position = new(0, 0.5f, z), Velocity = new(0, 0, -20), Rotation = Quaternion.Identity }); }
+        var crew = Enumerable.Range(0, 48).Select(k => new CameraSpot(new((k % 2 * 2 - 1) * (6 + k % 5 * 3), 1.6f, -k * 25), k % 3 == 0 ? Mount.Shoulder : Mount.Tripod, k, k % 2 * 2 - 1, 0.3f, 46, 6, k)).ToArray();
+        var tv = Broadcast.Make(tape, crew, (s, p) => MathF.Abs(s.Eye.Z - p.Z) < 60); var shots = tv.Shots;
+        bool whole = shots[0].From == 0 && shots[^1].To > tape.Length && shots.Zip(shots.Skip(1)).All(p => p.First.To == p.Second.From && p.First.Take != p.Second.Take), cut = shots.Any(s => MathF.Abs(s.From - 25) < 0.001f);
+        var a = tv.At(37.3f, out _); tv.At(12, out _); for (float t = 12; t < 37; t += 0.0173f) tv.At(t, out _); var b = tv.At(37.3f, out _);
+        return (whole && cut && a == b, $"{shots.Count} shots, {shots.Average(s => MathF.Min(s.To, tape.Length) - s.From):F1} s on average, a cut exactly where the car was put back, and the same picture whether played or skipped to");
+    }),
+    ("beside the road the note drops as a car goes past, and a cut makes no click", () =>
+    {
+        // A steady 1000 Hz note at 30 m/s: 1096 Hz coming, 920 Hz going.
+        const int Fs = 44100, Block = 735; var ear = new TrackSound(Fs); var l = new float[Block]; var r = new float[Block]; var heard = new List<float>(); int n = 0;
+        var watch = Stopwatch.StartNew();
+        for (int i = 0; i < 480; i++)
+        {
+            float x = -120 + 30 * i / 60f, d = MathF.Sqrt(x * x + 25);
+            ear.Hear(new Surroundings { Distance = d, Leaving = 30 * x / d, Speed = 0, Shot = 0 });
+            for (int k = 0; k < Block; k++) l[k] = r[k] = 0.3f * MathF.Sin(MathF.Tau * 1000 * (n++ % Fs) / Fs);
+            ear.Process(l, r); heard.AddRange(l);
+        }
+        double load = watch.Elapsed.TotalSeconds / 8;
+        float Pitch(float from) { int c = 0, a = (int)(from * Fs); float low = 0, was = 0; for (int i = a; i < a + Fs / 2; i++) { low += (heard[i] - low) * 0.5f; if (was <= 0 && low > 0) c++; was = low; } return c * 2; }
+        float come = Pitch(1.5f), go = Pitch(6);
+        // The same note at rest, then a camera twice as far away: no step bigger than the note itself makes.
+        var two = new TrackSound(Fs); float jump = 0, usual = 0, last = 0; n = 0;
+        for (int i = 0; i < 120; i++)
+        {
+            two.Hear(new Surroundings { Distance = i < 60 ? 10 : 23.4f, Shot = i < 60 ? 0 : 1 }); for (int k = 0; k < Block; k++) l[k] = r[k] = 0.3f * MathF.Sin(MathF.Tau * 200 * (n++ % Fs) / Fs);
+            two.Process(l, r); foreach (float s in l) { if (i is > 40 and < 59) usual = MathF.Max(usual, MathF.Abs(s - last)); if (i is 60 or 61) jump = MathF.Max(jump, MathF.Abs(s - last)); last = s; }
+        }
+        return (MathF.Abs(come - 1096) < 14 && MathF.Abs(go - 920) < 14 && jump < usual * 1.6f && load < 0.1, $"{come:F0} Hz coming, {go:F0} Hz going; largest step at a cut {jump / usual:F1} times the usual; takes {load:P1} of one core");
+    }),
     ("same inputs give the same result", () =>
     {
         Vector3 Go() { var r = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel), 15); r.Run(6, q => new CarInput { Throttle = 0.8f, Steer = 0.2f * MathF.Sin(q.Time * 2) }); return r.S.Position; }

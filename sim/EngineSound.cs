@@ -19,6 +19,8 @@ public sealed class EngineSound
     public volatile float Boost;
     /// <summary>Strength of overrun burble and pops, 0 to 1.</summary>
     public volatile float Pops = 0.5f;
+    /// <summary>Heard from the roadside, 0 to 1: tyres instead of the wind around your own ears. Behind: -1 in front of the car, 1 behind its exhausts.</summary>
+    public volatile float Away, Behind;
     volatile float _thump;
     /// <summary>A landing or knock, 0 to 1.</summary>
     public void Thump(float strength) => _thump = MathF.Max(_thump, strength);
@@ -30,7 +32,7 @@ public sealed class EngineSound
     readonly Intake[] _intakes;
     readonly float[] _cycle, _gain, _weak;
     uint _seed = 12345;
-    float _rpm = 1100, _throttle, _load, _speed, _slide, _cabin, _lift, _whineA, _whineB;
+    float _rpm = 1100, _throttle, _load, _speed, _slide, _cabin, _lift, _whineA, _whineB, _away, _behind;
     float _mech1, _mech2, _wind, _road, _stone, _stoneV, _thumpAge = 1, _thumpAmp, _squeal, _sq1, _sq2;
     float _lpL, _lpR, _dcL, _dcR, _hiss, _popWait, _popAge = 1, _popSize, _popRise = 0.001f;
     int _popSide;
@@ -66,6 +68,7 @@ public sealed class EngineSound
         {
             _rpm += (Rpm - _rpm) * k; _throttle += (Throttle - _throttle) * k; _load += (Load - _load) * k;
             _speed += (Speed - _speed) * slow; _slide += (Slide - _slide) * slow; _cabin += (Cabin - _cabin) * slow;
+            _away += (Away - _away) * slow; _behind += (Behind * Away - _behind) * slow;
             float rpm = MathF.Max(_rpm, 200), step = rpm * 6 / _fs, revs = rpm / 8000;
             float power = 0.24f + 0.76f * _load;
 
@@ -158,7 +161,8 @@ public sealed class EngineSound
 
             // Outside you hear the pipes; inside, the carburettors and gears behind your head, with the pipes muffled.
             float cut = 0.62f - 0.40f * _cabin, ex = 5.2f - 2.3f * _cabin, air = 2.8f + 3.4f * _cabin, near = 0.45f + 1.3f * _cabin;
-            float common = (mech + whine) * near + blower * (0.60f + 0.50f * _cabin) + wind * (1 - 0.3f * _cabin) + road + tyre + bang;
+            ex *= 1 + 0.35f * _behind; air *= 1 - 0.45f * _behind; // you hear a car's carburettors come and its exhausts go
+            float common = (mech + whine) * near + blower * (0.60f + 0.50f * _cabin) + wind * (1 - 0.3f * _cabin) * (1 - 0.85f * _away) + (road + tyre) * (1 + 1.1f * _away) + bang;
             _lpL += (exL - _lpL) * cut; _lpR += (exR - _lpR) * cut;
             float l = (_lpL * 0.78f + _lpR * 0.42f) * ex + (airL * 0.7f + airR * 0.4f) * air + common;
             float r = (_lpR * 0.78f + _lpL * 0.42f) * ex + (airR * 0.7f + airL * 0.4f) * air + common;

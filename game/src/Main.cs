@@ -16,10 +16,14 @@ public partial class Main : Node3D
     Session? _session;        // what is being driven now; null in the main menu
     FrontEnd? _front;
     FinishPanel? _finish;
+    Replay? _replay;
+    DirectionalLight3D _sun = null!;
+    CarAudio _audio = null!;
     bool _leaving;
     public FrontEnd? Front => _front;
     public Menu Menu => _menu;
     public FinishPanel? Finish => _finish;
+    public Replay? Replaying => _replay;
     public StageRun? Run => _run;
     public Session? Driving => _session;
     public Rally? Rallying => _rally;
@@ -81,7 +85,7 @@ public partial class Main : Node3D
             FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Depth, FogLightColor = sky, FogDepthBegin = 60,
         };
         AddChild(new WorldEnvironment { Environment = _env });
-        AddChild(new DirectionalLight3D { RotationDegrees = new(-48, 35, 0), LightEnergy = 1.1f, LightColor = new Color("fff2d8"), ShadowEnabled = true, DirectionalShadowMaxDistance = 95 });
+        AddChild(_sun = new DirectionalLight3D { RotationDegrees = new(-48, 35, 0), LightEnergy = 1.1f, LightColor = new Color("fff2d8"), ShadowEnabled = true, DirectionalShadowMaxDistance = 95 });
 
         var world = new Node3D { ProcessMode = ProcessModeEnum.Pausable };
         AddChild(world);
@@ -91,16 +95,16 @@ public partial class Main : Node3D
         world.AddChild(_car);
         _car.Fit(_session.Tyres is { } tyres && _car.Setups.Contains(tyres) ? tyres : _world.BestSetup);
         _car.GlobalTransform = _world.StartPose;
-        _camera = new CarCamera { Car = _car, Controls = _controls, View = Math.Clamp(_settings.View, 0, 2), ViewChanged = v => { _settings.View = v; if (!_checking) _settings.Save(); } };
+        _camera = new CarCamera { Car = _car, Controls = _controls, View = Math.Clamp(_settings.View, 0, 2), ViewChanged = v => { if (_replay != null) _settings.ReplayView = v; else _settings.View = v; if (!_checking) _settings.Save(); } };
         world.AddChild(_camera);
         _camera.MakeCurrent();
-        AddChild(new CarAudio { Car = _car, Camera = _camera, Settings = _settings, Name = "CarAudio" });
+        AddChild(_audio = new CarAudio { Car = _car, Camera = _camera, Settings = _settings, Name = "CarAudio" });
 
         _hud = new Hud { Car = _car, Camera = _camera, Settings = _settings };
         ui.AddChild(_hud);
         if (_world is StageWorld stage)
         {
-            stage.CarNow = () => { var t = _car.GetGlobalTransformInterpolated(); return (t.Origin, t.Basis.Orthonormalized(), _car.LinearVelocity); };
+            stage.CarNow = () => { var t = _car.GetGlobalTransformInterpolated(); return (t.Origin, t.Basis.Orthonormalized(), _car.Motion); };
             if (_session.Mode != Mode.Free)
             {
                 _run = new StageRun { Car = _car, World = stage, Controls = _controls, Hud = _hud, Settings = _settings, Saving = !_checking, Done = Finished };
@@ -130,7 +134,7 @@ public partial class Main : Node3D
             SwitchCheck.Current = this;
         }
         if (ghost && _run != null) AddChild(new GhostCheck(_run, _car, _camera));
-        if (lap) AddChild(new CheckRun(_car, _world, _controls, _camera, _hud, _menu, _run));
+        if (lap) AddChild(new CheckRun(this, _car, _world, _controls, _camera, _hud, _menu, _run));
         if (pad) AddChild(new PadCheck(_menu, _settings, _hud));
         if (keys) AddChild(new InputCheck(_car, _camera, _menu, _settings, _ffb, (TestArea)_world));
     }
@@ -185,7 +189,7 @@ public partial class Main : Node3D
         if (e is InputEventJoypadButton && !Prompts.IsGamepad(e.Device)) return;
         bool menu = e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape }
                     or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start };
-        if (menu && _session != null && !_leaving && !_menu.Capturing) Pause(!GetTree().Paused);
+        if (menu && _session != null && _replay == null && !_leaving && !_menu.Capturing) Pause(!GetTree().Paused);
     }
 
     public override void _Process(double delta)
@@ -197,7 +201,8 @@ public partial class Main : Node3D
             _settings.Maximized = !_settings.Maximized;
             _settings.Save();
         }
-        if (GetTree().Paused || _session == null || _leaving) return;
+        if (_finish is { Visible: true } && _world is StageWorld place) place.FindCrew(_car.GetRid(), 4); // cameramen for a replay
+        if (GetTree().Paused || _session == null || _replay != null || _leaving) return;
         if (_controls.Pressed("Telemetry")) _hud.Telemetry = !_hud.Telemetry;
         if (_controls.Pressed("Reset car") || _car.GlobalPosition.Y < -60) ResetToRoad();
         if (_controls.Pressed("Change tyres"))
@@ -257,13 +262,31 @@ public partial class Main : Node3D
         if (_leaving || run.State != StageRun.Phase.Finished || _finish != null) return; // already driving again
         _finish = new FinishPanel
         {
-            Run = run, Rally = rally, RallyPlace = place, RallyBoard = board, Setups = _car.Setups, Home = Home, Pause = () => Pause(true),
+            Run = run, Rally = rally, RallyPlace = place, RallyBoard = board, Setups = _car.Setups, Home = Home, Pause = () => Pause(true), Watch = Watch,
             Again = () => { if (rally != null) { _rally = new Rally(); Load(_session! with { Track = _rally.Route[0].Id, Tyres = _car.Setup }); } else Restart(); },
             Next = tyres => Load(new(Mode.Rally, rally!.Next!.Id, tyres, _car.Info.Id)),
         };
         _hud.Visible = false; // the panel says it all
         _hud.GetParent().AddChild(_finish);
         _hud.GetParent().MoveChild(_finish, _hud.GetIndex() + 1); // under the pause menu
+    }
+
+    /// <summary>Shows the run just finished. The results wait behind it.</summary>
+    void Watch()
+    {
+        if (_replay != null || _leaving || _run is not { Tape.Count: > 30 } run || _finish == null) return;
+        _finish.Visible = false; _ffb.Force = 0; int view = _camera.View; _camera.View = Math.Clamp(_settings.ReplayView, 0, Replay.TvView);
+        run.ProcessMode = ProcessModeEnum.Disabled; _hud.Replaying = _hud.Visible = true;
+        _replay = new Replay { Run = run, Car = _car, World = run.World, Camera = _camera, Audio = _audio, Sun = _sun, Close = End };
+        _hud.GetParent().AddChild(_replay); _hud.GetParent().MoveChild(_replay, _hud.GetIndex() + 1);
+        if (_replay.Tv == null && _camera.View == Replay.TvView) _camera.View = 1;
+
+        void End()
+        {
+            var old = _replay; _replay = null; old!.End(); old.GetParent().RemoveChild(old); old.QueueFree();
+            run.ProcessMode = ProcessModeEnum.Inherit; _hud.Replaying = _hud.Visible = false; _camera.View = view; _camera.CallDeferred(CarCamera.MethodName.Snap);
+            _controls.Settle(); _finish!.Visible = true; _finish.Pick("Watch");
+        }
     }
 
     /// <summary>Back to the start line: a new run on a stage, or simply the start of a free drive.</summary>

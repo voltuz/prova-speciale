@@ -7,7 +7,7 @@ namespace RallyGame;
 /// Automatic check, started with "-- --check". Drives a lap of the loop inside the real engine and reports problems.
 /// With "--shots folder" it also saves pictures.
 /// </summary>
-public partial class CheckRun(PlayerCar car, World area, Controls controls, CarCamera camera, Hud hud, Menu menu, StageRun? run) : Node
+public partial class CheckRun(Main main, PlayerCar car, World area, Controls controls, CarCamera camera, Hud hud, Menu menu, StageRun? run) : Node
 {
     float MaxTime => run == null ? 150 : 330;
     int Goal => run == null ? area.Count : ((StageWorld)area).Route.FinishIndex - _start;
@@ -27,10 +27,17 @@ public partial class CheckRun(PlayerCar car, World area, Controls controls, CarC
         int i = Array.IndexOf(args, "--shots");
         if (i >= 0 && i + 1 < args.Length) _shots = args[i + 1];
         _trace = args.Contains("--trace");
+        if (args.Contains("--replay")) RenderingServer.RenderLoopEnabled = false; // only the replay is worth looking at
         hud.Telemetry = true;
         int fit = Array.IndexOf(args, "--tyres");
         if (fit >= 0 && fit + 1 < args.Length) { car.Fit(args[fit + 1]); car.Teleport(area.StartPose); }
         controls.AutoDriver = Drive;
+        // "--tape file" keeps the drive, and once the file is there goes straight to the replay.
+        if (Array.IndexOf(args, "--tape") is var tape and >= 0 && run != null && File.Exists(args[tape + 1]))
+        {
+            SetProcess(false); controls.AutoDriver = null;
+            Callable.From((Action)(async () => { for (int k = 0; k < 10; k++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); run.Finished(ReplayTape.Load(args[tape + 1])); GetTree().Quit(await new ReplayCheck(main, _shots, _trace).Run() ? 0 : 1); })).CallDeferred();
+        }
         // Headless there is nothing to look at, so run faster than real time.
         if (DisplayServer.GetName() == "headless") Engine.TimeScale = 1;
     }
@@ -146,7 +153,7 @@ public partial class CheckRun(PlayerCar car, World area, Controls controls, CarC
         if (_shots != null && area is not StageWorld && _shot < 9 && _time > 3 + _shot * 7) { camera.View = _shot % 3; Capture($"drive{_shot++}"); }
         int n = _start < 0 ? int.MaxValue : Goal;
         // Pictures of people running, two of each: just starting and nearly clear.
-        if (_shots != null && _runs < 10 && _time > 3 && area is StageWorld { Daring: { } daring })
+        if (_shots != null && _runs < 10 && !OS.GetCmdlineUserArgs().Contains("--replay") && _time > 3 && area is StageWorld { Daring: { } daring })
         {
             var near = daring.Runners.FirstOrDefault(r => r.Ran && !r.Passed && r.Where.DistanceTo(car.GlobalPosition) is > 5 and < 17);
             if (near != null && _time - _lastRun > (_runs % 2 == 1 ? 0.18f : 4)) { camera.View = 0; _lastRun = _time; Capture($"run{_runs++}"); }
@@ -169,7 +176,7 @@ public partial class CheckRun(PlayerCar car, World area, Controls controls, CarC
         string tops = string.Join(", ", _top.Select(t => $"{t.Key} {t.Value:F0}"));
         bool ok = lap && !_plantsBad && _worstTilt > 0.8f && _maxOff < 6 && (run != null || _maxAir > 0.1f) && _maxAir < 1.5f && (run == null || run.State == StageRun.Phase.Finished && run.Splits.Count == 2);
         if (!OS.GetCmdlineUserArgs().Contains("--portraits")) GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: {car.Info.Name}, {car.Setup} tyres, lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / Goal}%")}, length {Goal * area.Spacing:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps{_plants}");
-        if (_shots != null)
+        if (_shots != null && !OS.GetCmdlineUserArgs().Contains("--replay"))
         {
             // Portraits of the car on the skidpad, from the same angles as the reference photos.
             controls.AutoDriver = _ => new CarInput { Brake = 0.04f };
@@ -214,6 +221,11 @@ public partial class CheckRun(PlayerCar car, World area, Controls controls, CarC
             // How it went in the real drive.
             var ran = daring.Runners.Where(r => r.Ran).ToArray(); var spare = ran.Where(r => r.Spare < 50).Select(r => r.Spare).Order().ToArray(); bool fine = ran.Length >= daring.Runners.Count - 1 && daring.Runners.All(r => r.Closest > 0.25f) && spare.Length > 5 && spare[0] > 0.6f && spare[spare.Length / 2] is > 0.9f and < 2.2f && daring.Runners.All(r => !r.Leapt && r.Jump < 0.25f);
             ok &= fine; GD.Print($"CHECK {(fine ? "PASS" : "FAIL")}: {ran.Length} of {daring.Runners.Count} ran from the road, clear of it {spare.FirstOrDefault():F2} to {spare.LastOrDefault():F2} s before the car, typically {(spare.Length > 0 ? spare[spare.Length / 2] : 0):F2} s; {daring.Runners.Count(r => r.Leapt)} had to leap, nearest {daring.Runners.Min(r => r.Closest):F2} m");
+        }
+        if (run != null && OS.GetCmdlineUserArgs().Contains("--replay")) 
+        {
+            var args = OS.GetCmdlineUserArgs(); if (Array.IndexOf(args, "--tape") is var tape and >= 0) run.Tape.Save(args[tape + 1]);
+            controls.AutoDriver = null; ok &= await new ReplayCheck(main, _shots, _trace).Run();
         }
         GetTree().Quit(ok ? 0 : 1);
     }

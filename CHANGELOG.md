@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 (2026-12-28)
+- **Replay:** after every stage, also in a rally, "Watch the replay" shows the whole run again, with the near, far and driver's cameras. You can pause it and skip five seconds back or forward.
+- **TV cameras:** a fourth view, on by default, shows the run like a rally broadcast. Cameramen stand at almost every bend: on the verge, on banks and cliffs, between the spectators, some with a camera left on the ground. Every run is cut together anew.
+- **Camera work:** they keep the car near the middle, slip a little when it shoots past, and zoom in separate moves. Shoulder cameras sway and tilt, tripods are calm, and a car close by shakes them all.
+- **Sound at the roadside:** the engine arrives with the delay of real sound, so its note drops as the car goes past. Hills echo, walls ring, and something in between muffles it. Around it birds, cicadas, cowbells, the sea, rivers, and spectators who shout, clap and whistle when the car comes.
+- **Fixed:** `play.bat` sometimes kept saying it was building for minutes after the game was ready.
+
 ## 0.4.0 (2026-12-28)
 - **The game has a name: Prova Speciale,** Italian for special stage. It is on the start screen, the main menu, the icon, the window and the program, now `Prova Speciale.exe`.
 - **Stages are numbered** as in Italian rallies: PS1 Passo del Falco, PS2 Costa dei Corvi.

@@ -10,7 +10,14 @@ public partial class CarAudio : AudioStreamPlayer
     public PlayerCar Car = null!;
     public CarCamera Camera = null!;
     public Settings Settings = null!;
+    /// <summary>In a TV replay: what the microphone of the camera on air hears. Null while the sound comes from beside the car.</summary>
+    public Surroundings? Roadside;
+    /// <summary>-1 with the car pointing at that microphone, 1 with its exhausts toward it.</summary>
+    public float Behind;
+    public bool Mute;
     EngineSound _sound = null!;
+    TrackSound _track = null!;
+    volatile bool _away;
     AudioStreamGeneratorPlayback? _out;
     Thread? _thread;
     volatile bool _run, _silent = true; // quiet until the game is really on screen
@@ -27,6 +34,7 @@ public partial class CarAudio : AudioStreamPlayer
     {
         ProcessMode = ProcessModeEnum.Always;
         _sound = new EngineSound(Rate, Car.Sim.Spec.Engine);
+        _track = new TrackSound(Rate);
         Stream = new AudioStreamGenerator { MixRate = Rate, BufferLength = 0.045f };
         Play();
         _out = GetStreamPlayback() as AudioStreamGeneratorPlayback;
@@ -38,21 +46,34 @@ public partial class CarAudio : AudioStreamPlayer
 
     void Loop()
     {
-        var l = new float[Block]; var r = new float[Block]; var frames = new Vector2[Block];
-        float gain = 0;
+        var frames = new Vector2[Block];
         while (_run)
         {
             if (_out!.GetFramesAvailable() < Block) { Thread.Sleep(2); continue; }
-            _sound.Fill(l, r);
-            float target = _silent ? 0 : 1, ease = _started ? 0.002f : 0.00005f; // the first time it fades in over about a second
-            if (gain > 0.95f) _started = true;
-            for (int i = 0; i < Block; i++)
-            {
-                gain += (target - gain) * ease;
-                frames[i] = new Vector2(l[i], r[i]) * gain;
-            }
+            Render(frames);
             _out.PushBuffer(frames);
             _level.Add(frames.Max(f => Mathf.Abs(f.X)));
+        }
+    }
+
+    float _gain, _mix; float[] _l = [], _r = [], _tl = [], _tr = [];
+
+    /// <summary>The check takes the sound from here at its own pace instead of from the loudspeaker.</summary>
+    public void ByHand() { _run = false; _thread?.Join(500); _thread = null; }
+
+    public void Render(Vector2[] frames)
+    {
+        int n = frames.Length; if (_l.Length != n) { _l = new float[n]; _r = new float[n]; _tl = new float[n]; _tr = new float[n]; }
+        _sound.Fill(_l, _r);
+        bool track = _away || _mix > 0.001f;
+        if (track) { _l.CopyTo(_tl, 0); _r.CopyTo(_tr, 0); _track.Process(_tl, _tr); }
+        float target = _silent ? 0 : 1, ease = _started ? 0.002f : 0.00005f; // the first time it fades in over about a second
+        if (_gain > 0.95f) _started = true;
+        for (int i = 0; i < n; i++)
+        {
+            _gain += (target - _gain) * ease;
+            _mix += ((_away ? 1 : 0) - _mix) * 0.002f;
+            frames[i] = (track ? new Vector2(Mathf.Lerp(_l[i], _tl[i], _mix), Mathf.Lerp(_r[i], _tr[i], _mix)) : new Vector2(_l[i], _r[i])) * _gain;
         }
     }
 
@@ -61,10 +82,12 @@ public partial class CarAudio : AudioStreamPlayer
         // While loading, the first pictures take long and the car is still being set down. Wait for smooth running.
         if (delta < 0.1) { _frames++; _shown += delta; }
         bool ready = _frames > 8 && _shown > 0.4;
-        _silent = GetTree().Paused || !ready;
+        _silent = GetTree().Paused || Mute || !ready;
         _sound.Pops = Settings.Pops;
         VolumeDb = Settings.Volume > 0.01f ? Mathf.LinearToDb(Settings.Volume) : -80;
-        Car.Sim.Feed(_sound, Car.LinearVelocity.Length(), Camera.View == 2 ? 1 : 0);
+        if (Roadside != null) _track.Hear(Roadside);
+        _away = Roadside != null; _sound.Away = _away ? 1 : 0; _sound.Behind = Behind;
+        Car.Sim.Feed(_sound, Car.Motion.Length(), Camera.View == 2 ? 1 : 0);
 
         // A thump when the car lands or bottoms out.
         float load = 0;

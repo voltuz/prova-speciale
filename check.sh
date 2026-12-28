@@ -11,8 +11,8 @@ OUT=$(mktemp -d)
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --trace > "$OUT/lap.txt" 2>&1; echo $? > "$OUT/b") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --tyres tarmac > "$OUT/lap2.txt" 2>&1; echo $? > "$OUT/d") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check-input > "$OUT/keys.txt" 2>&1; echo $? > "$OUT/c") &
-(timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --track passo_del_falco > "$OUT/stage.txt" 2>&1; echo $? > "$OUT/e") &
-(timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --track costa_dei_corvi > "$OUT/coast.txt" 2>&1; echo $? > "$OUT/i") &
+(timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --replay --track passo_del_falco > "$OUT/stage.txt" 2>&1; echo $? > "$OUT/e") &
+(timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --replay --track costa_dei_corvi > "$OUT/coast.txt" 2>&1; echo $? > "$OUT/i") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check-switch > "$OUT/switch.txt" 2>&1; echo $? > "$OUT/f") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check-pad > "$OUT/pad.txt" 2>&1; echo $? > "$OUT/g") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check-ghost --track passo_del_falco > "$OUT/ghost.txt" 2>&1; echo $? > "$OUT/h") &
@@ -24,7 +24,7 @@ OUT=$(mktemp -d)
 [ "$1" = shots ] && (timeout 40 "$GODOT" --path game -- --check-input --realtime > "$OUT/sound.txt" 2>&1) &
 wait
 grep -E 'FAIL|passed' "$OUT/physics.txt"
-grep -E 'CHECK|SWITCH|GHOST|ERROR|Exception' "$OUT/lap.txt" "$OUT/lap2.txt" "$OUT/stage.txt" "$OUT/switch.txt" "$OUT/ghost.txt" "$OUT/coast.txt" "$OUT"/delta?.txt -h | sort -u | head -20
+grep -E 'CHECK|SWITCH|GHOST|ERROR|Exception' "$OUT/lap.txt" "$OUT/lap2.txt" "$OUT/stage.txt" "$OUT/switch.txt" "$OUT/ghost.txt" "$OUT/coast.txt" "$OUT"/delta?.txt -h | sort -u | head -50
 grep -hE 'INPUT|PAD|ERROR|Exception' "$OUT/keys.txt" "$OUT/pad.txt" | sort -u | head -40
 grep -hE 'MENU|ERROR|Exception' "$OUT/menu.txt" | sort -u | head -45
 [ -f "$OUT/shots.txt" ] && grep -hE 'gaps in|starts silent' "$OUT/sound.txt"
