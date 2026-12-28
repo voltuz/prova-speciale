@@ -4,13 +4,12 @@ using RallySim;
 namespace RallyGame;
 
 /// <summary>Handling test area: a mixed-surface loop with jumps and bumps, and a tarmac skidpad in the middle.</summary>
-public partial class TestArea : Node3D
+public partial class TestArea : World
 {
     const float Size = 500, Cell = 2, HalfWidth = 3.6f, Shoulder = 1.6f, PadRadius = 48;
     static readonly Vector2 PadCentre = new(5, -5);
 
     public RoadPath Road { get; private set; } = null!;
-    public readonly Dictionary<Rid, Surface> Surfaces = [];
     float[] _roadY = [];
     float _padY;
 
@@ -19,7 +18,17 @@ public partial class TestArea : Node3D
 
     static float Smooth(float a, float b, float t) => Mathf.SmoothStep(a, b, t);
 
-    public Surface SurfaceAt(int i)
+    public override string BestSetup => "gravel";
+    public override Transform3D StartPose => PoseAt(4);
+    public override Transform3D ResetPose(Vector3 at) => PoseAt(Road.Nearest(new(at.X, at.Z)).index);
+    public override bool Closed => true;
+    public override int Count => Road.Points.Length;
+    public override float Spacing => Road.Spacing;
+    public override Vector2 Point(int i) => Road.Points[i];
+    public override Vector2 Heading(int i) => Road.Dirs[i];
+    public override (int, float) NearestRoad(Vector2 p) => Road.Nearest(p);
+
+    public override Surface SurfaceAt(int i)
     {
         float t = (float)i / Road.Points.Length;
         return t is < 0.30f or > 0.80f ? Surface.Tarmac : Surface.Gravel;
@@ -60,7 +69,7 @@ public partial class TestArea : Node3D
         BuildProps();
     }
 
-    public Transform3D StartPose(int i)
+    public Transform3D PoseAt(int i)
     {
         i = (i % Road.Points.Length + Road.Points.Length) % Road.Points.Length;
         Vector2 p = Road.Points[i], d = Road.Dirs[i];

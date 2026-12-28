@@ -75,7 +75,7 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         Expect(car.Sim.Wheels[2].Surface.ToString().ToLowerInvariant() == car.Setup, $"N moves to {car.Sim.Wheels[2].Surface} with {car.Setup} tyres");
 
         // Brake while turning, on gravel: the nose must dive, load must move forward and the tail must step out.
-        car.Teleport(area.StartPose(area.Road.Points.Length * 42 / 100), 21);
+        car.Teleport(area.PoseAt(area.Road.Points.Length * 42 / 100), 21);
         Key(Godot.Key.Up, true);
         await Wait(0.9);
         Key(Godot.Key.Up, false);
@@ -102,6 +102,9 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         Expect(menu.Visible && GetTree().Paused && car.GlobalPosition.IsEqualApprox(at), "Esc opens the menu and freezes the car");
 
         // Click every level of every driving help with the mouse; the car must get exactly that value.
+        var tabs = menu.FindChildren("*", "TabContainer", true, false).OfType<TabContainer>().First();
+        tabs.CurrentTab = Enumerable.Range(0, tabs.GetTabCount()).First(t => tabs.GetTabTitle(t) == "Driving");
+        await Wait(0.1);
         var levels = menu.FindChildren("*", "Button", true, false).OfType<Button>().Where(b => Menu.LevelNames.Contains(b.Text)).ToList();
         bool stuck = levels.Count != 12; string seen = "";
         for (int i = 0; i < levels.Count; i++)

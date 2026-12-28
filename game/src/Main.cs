@@ -9,7 +9,11 @@ public partial class Main : Node3D
     Settings _settings = null!;
     Controls _controls = null!;
     readonly ForceFeedback _ffb = new();
-    TestArea _area = null!;
+    World _world = null!;
+    static string? _next; // where to go after the scene reloads, for the checks, which don't save settings
+    public PlayerCar Car => _car;
+    public bool IsStage => _run != null;
+    StageRun? _run;
     PlayerCar _car = null!;
     CarCamera _camera = null!;
     Hud _hud = null!;
@@ -24,9 +28,10 @@ public partial class Main : Node3D
         ProcessMode = ProcessModeEnum.Always;
         var args = OS.GetCmdlineUserArgs();
         bool lap = args.Contains("--check"), keys = args.Contains("--check-input");
-        _checking = lap || keys; // checks never read or change the player's settings
+        bool switching = args.Contains("--check-switch");
+        _checking = lap || keys || switching || args.Contains("--tour"); // checks never read or change the player's settings
         _settings = _checking ? DefaultSettings() : Settings.Load();
-        if (_checking) _settings.Volume = 0; // checks stay silent
+        if (_checking) { _settings.Volume = 0; _settings.Track = _next ?? (Array.IndexOf(args, "--track") is var t and >= 0 ? args[t + 1] : "test"); } // checks stay silent
         _controls = new Controls(_settings);
 
         var sky = new Color("9cc8e8");
@@ -37,15 +42,16 @@ public partial class Main : Node3D
             FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Depth, FogLightColor = sky, FogDepthBegin = 60,
         };
         AddChild(new WorldEnvironment { Environment = _env });
-        AddChild(new DirectionalLight3D { RotationDegrees = new(-48, 35, 0), LightEnergy = 1.1f, LightColor = new Color("fff2d8"), ShadowEnabled = true, DirectionalShadowMaxDistance = 70 });
+        AddChild(new DirectionalLight3D { RotationDegrees = new(-48, 35, 0), LightEnergy = 1.1f, LightColor = new Color("fff2d8"), ShadowEnabled = true, DirectionalShadowMaxDistance = 95 });
 
         var world = new Node3D { ProcessMode = ProcessModeEnum.Pausable };
         AddChild(world);
-        _area = new TestArea();
-        world.AddChild(_area);
-        _car = new PlayerCar { Controls = _controls, Ffb = _ffb, Settings = _settings, Surfaces = _area.Surfaces };
+        _world = _settings.Track == "test" || !Godot.FileAccess.FileExists($"res://data/stages/{_settings.Track}.json") ? new TestArea() : new StageWorld(_settings.Track);
+        world.AddChild(_world);
+        _car = new PlayerCar { Controls = _controls, Ffb = _ffb, Settings = _settings, World = _world };
         world.AddChild(_car);
-        _car.GlobalTransform = _area.StartPose(4);
+        _car.Fit(_world.BestSetup);
+        _car.GlobalTransform = _world.StartPose;
         _camera = new CarCamera { Car = _car, Controls = _controls };
         world.AddChild(_camera);
         _camera.MakeCurrent();
@@ -59,13 +65,26 @@ public partial class Main : Node3D
         rect.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _hud = new Hud { Car = _car, Camera = _camera, Settings = _settings };
         ui.AddChild(_hud);
-        _menu = new Menu { Settings = _settings, Ffb = _ffb, Changed = Apply, Resume = () => Pause(false), Fit = Fit, Setups = _car.Setups, Visible = false };
+        _menu = new Menu { Settings = _settings, Ffb = _ffb, Changed = Apply, Resume = () => Pause(false), Fit = Fit, Setups = _car.Setups, Go = Go, Visible = false };
         ui.AddChild(_menu);
 
+        if (_world is StageWorld stage)
+        {
+            _run = new StageRun { Car = _car, World = stage, Controls = _controls, Hud = _hud, Saving = !_checking };
+            world.AddChild(_run);
+            _hud.Run = _run;
+        }
+
         Apply();
-        _hud.Say("Arrows or WASD drive, Space handbrake\nF change tyres, N next surface, C camera, R reset\nT telemetry, Esc menu", 8);
-        if (lap) AddChild(new CheckRun(_car, _area, _controls, _camera, _hud, _menu));
-        if (keys) AddChild(new InputCheck(_car, _camera, _menu, _settings, _ffb, _area));
+        if (_run == null) _hud.Say("Arrows or WASD drive, Space handbrake\nF change tyres, N next surface, C camera, R reset\nT telemetry, Esc menu", 8);
+        if (Array.IndexOf(args, "--tour") is var q and >= 0 && _world is StageWorld sw) AddChild(new StageTour(sw, _camera, _car, _hud, args[q + 1]));
+        if (switching)
+        {
+            if (SwitchCheck.Current == null) GetTree().Root.CallDeferred(Node.MethodName.AddChild, new SwitchCheck());
+            SwitchCheck.Current = this;
+        }
+        if (lap) AddChild(new CheckRun(_car, _world, _controls, _camera, _hud, _menu, _run));
+        if (keys) AddChild(new InputCheck(_car, _camera, _menu, _settings, _ffb, (TestArea)_world));
     }
 
     static Settings DefaultSettings() => new() { Bindings = Controls.Defaults() };
@@ -75,7 +94,7 @@ public partial class Main : Node3D
         RenderingServer.GlobalShaderParameterSet("ps1_wobble", _settings.Wobble);
         RenderingServer.GlobalShaderParameterSet("ps1_warp", _settings.Warp);
         _post.SetShaderParameter("strength", _settings.Dither);
-        _env.FogDepthEnd = Mathf.Lerp(900, 170, _settings.Fog);
+        _env.FogDepthEnd = Mathf.Lerp(900, 170, _settings.Fog) * _world.FogScale;
         _env.FogDepthBegin = _env.FogDepthEnd * 0.3f;
         _ffb.Use(_settings.ForceFeedback > 0 ? _controls.WheelDevice : null);
     }
@@ -99,32 +118,46 @@ public partial class Main : Node3D
     {
         if (GetTree().Paused) return;
         if (_controls.Pressed("Telemetry")) _hud.Telemetry = !_hud.Telemetry;
-        if (_controls.Pressed("Reset car") || _car.GlobalPosition.Y < -40) ResetToRoad();
+        if (_controls.Pressed("Reset car") || _car.GlobalPosition.Y < -60) ResetToRoad();
         if (_controls.Pressed("Change tyres"))
             Fit(_car.Setups[(Array.IndexOf(_car.Setups, _car.Setup) + 1) % _car.Setups.Length]);
-        if (_controls.Pressed("Next surface"))
+        if (_controls.Pressed("Next surface") && _world is TestArea area)
         {
             // Jump to the next stretch of the loop with the right tyres for it.
             var p = _car.GlobalPosition;
-            var next = (Surface)(((int)_area.SurfaceAt(_area.Road.Nearest(new(p.X, p.Z)).index) + 1) % 2);
-            Fit(next.ToString().ToLowerInvariant(), _area.SectionStart(next));
+            var next = (Surface)(((int)area.SurfaceAt(area.Road.Nearest(new(p.X, p.Z)).index) + 1) % 2);
+            Fit(next.ToString().ToLowerInvariant(), area.PoseAt(area.SectionStart(next)));
         }
     }
 
-    void Fit(string setup) { var p = _car.GlobalPosition; Fit(setup, _area.Road.Nearest(new(p.X, p.Z)).index); }
+    /// <summary>Loads another stage, or the test area.</summary>
+    public void Go(string track)
+    {
+        _settings.Track = _next = track;
+        if (!_checking) _settings.Save();
+        GetTree().Paused = false;
+        GetTree().ReloadCurrentScene();
+    }
 
-    void Fit(string setup, int roadIndex)
+    void Fit(string setup)
+    {
+        // New tyres mean a new start on a stage.
+        if (_run != null) { _car.Fit(setup); _run.Restart(); _camera.CallDeferred(CarCamera.MethodName.Snap); _hud.Say($"{setup.Capitalize()} tyres fitted"); }
+        else Fit(setup, _world.ResetPose(_car.GlobalPosition));
+    }
+
+    void Fit(string setup, Transform3D pose)
     {
         _car.Fit(setup);
-        _car.Teleport(_area.StartPose(roadIndex));
+        _car.Teleport(pose);
         _camera.CallDeferred(CarCamera.MethodName.Snap);
         _hud.Say($"{setup.Capitalize()} tyres fitted");
     }
 
     void ResetToRoad()
     {
-        var p = _car.GlobalPosition;
-        _car.Teleport(_area.StartPose(_area.Road.Nearest(new(p.X, p.Z)).index));
+        if (_run is { State: not StageRun.Phase.Running }) _run.Restart(); // at the finish, R starts again
+        else _car.Teleport(_world.ResetPose(_car.GlobalPosition));
         _camera.CallDeferred(CarCamera.MethodName.Snap);
     }
 

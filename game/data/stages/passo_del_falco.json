@@ -1,0 +1,58 @@
+{
+  // Stage 1: an invented Alpine pass. Each line is one piece of road, in driving order.
+  // len m, turn degrees (+ right), grade %, width m, rough 0 smooth to 1 broken.
+  // look: meadow, village, forest, rock, pasture. paint: lines, edge, none.
+  // left/right: ditch, rail, wall, blocks, none. rise: which side the mountain is on (L, R or none); drop is the other side.
+  "name": "Passo del Falco",
+  "surface": "tarmac",
+  "startAltitude": 640,
+  "splits": [1300, 2500],
+  "pieces": [
+    { "len": 110, "turn": 0,    "grade": 0.5, "width": 7.2, "rough": 0.20, "look": "meadow", "paint": "edge", "left": "ditch", "right": "ditch", "poles": "phone" },
+    { "len": 140, "turn": 35,   "grade": 1,   "width": 7.0, "rough": 0.25, "look": "meadow", "paint": "edge", "left": "ditch", "right": "ditch", "poles": "phone" },
+    { "len": 90,  "turn": -20,  "grade": 1.5, "width": 6.6, "rough": 0.35, "look": "meadow", "paint": "lines", "left": "ditch", "right": "none", "poles": "phone" },
+    { "len": 160, "turn": -50,  "grade": 1,   "width": 6.8, "rough": 0.30, "look": "meadow", "paint": "lines", "left": "none", "right": "rail" },
+    { "len": 100, "turn": 0,    "grade": -1,  "width": 6.4, "rough": 0.45, "look": "meadow", "paint": "lines", "left": "ditch", "right": "ditch" },
+    { "len": 70,  "turn": 40,   "grade": 0,   "width": 6.2, "rough": 0.35, "look": "meadow", "paint": "lines", "left": "none", "right": "none", "poles": "light" },
+
+    { "len": 60,  "turn": 0,    "grade": 1,   "width": 5.6, "rough": 0.40, "look": "village", "paint": "none", "left": "wall", "right": "wall", "poles": "light" },
+    { "len": 34,  "turn": 80,   "grade": 1,   "width": 6.0, "rough": 0.40, "look": "village", "paint": "none", "left": "wall", "right": "none", "poles": "light" },
+    { "len": 72,  "turn": 5,    "grade": 1,   "width": 5.2, "rough": 0.55, "look": "village", "paint": "none", "left": "wall", "right": "wall", "poles": "light" },
+    { "len": 34,  "turn": -85,  "grade": 0,   "width": 6.0, "rough": 0.40, "look": "village", "paint": "none", "left": "none", "right": "wall", "poles": "light" },
+    { "len": 45,  "turn": 0,    "grade": -1,  "width": 5.4, "rough": 0.35, "look": "village", "paint": "none", "left": "none", "right": "none", "poles": "light" },
+    { "len": 64,  "turn": 0,    "grade": 1,   "width": 5.0, "rough": 0.30, "look": "meadow",  "paint": "none", "left": "none", "right": "none", "bridge": 36, "river": "wide" },
+
+    { "len": 85,  "turn": -45,  "grade": 5,   "width": 6.2, "rough": 0.35, "look": "forest", "paint": "lines", "left": "ditch", "right": "rail", "rise": "L" },
+    { "len": 75,  "turn": 60,   "grade": 7,   "width": 6.6, "rough": 0.45, "look": "forest", "paint": "lines", "left": "rail", "right": "ditch", "rise": "R" },
+    { "len": 110, "turn": -25,  "grade": 7,   "width": 6.0, "rough": 0.55, "look": "forest", "paint": "lines", "left": "ditch", "right": "none", "rise": "L" },
+    { "len": 62,  "turn": 70,   "grade": 7,   "width": 6.6, "rough": 0.60, "look": "forest", "paint": "none", "left": "rail", "right": "ditch", "rise": "R" },
+    { "len": 95,  "turn": 0,    "grade": 8,   "width": 5.4, "rough": 0.75, "look": "forest", "paint": "none", "left": "none", "right": "ditch", "rise": "R" },
+    { "len": 78,  "turn": -80,  "grade": 7,   "width": 6.4, "rough": 0.55, "look": "forest", "paint": "none", "left": "ditch", "right": "rail", "rise": "L" },
+    { "len": 120, "turn": 30,   "grade": 7,   "width": 6.0, "rough": 0.45, "look": "forest", "paint": "lines", "left": "none", "right": "ditch", "rise": "R" },
+    { "len": 80,  "turn": -35,  "grade": 7,   "width": 6.2, "rough": 0.40, "look": "forest", "paint": "lines", "left": "ditch", "right": "rail", "rise": "L" },
+
+    { "len": 135, "turn": 70,   "grade": 7,   "width": 6.4, "rough": 0.35, "look": "forest", "paint": "lines", "left": "rail", "right": "ditch", "rise": "R" },
+    { "len": 48,  "turn": -172, "grade": 5,   "width": 8.6, "rough": 0.40, "look": "rock",   "paint": "none", "left": "none", "right": "rail" },
+    { "len": 155, "turn": 12,   "grade": 8,   "width": 6.0, "rough": 0.50, "look": "forest", "paint": "lines", "left": "none", "right": "ditch", "rise": "R" },
+    { "len": 50,  "turn": 170,  "grade": 5,   "width": 8.8, "rough": 0.45, "look": "rock",   "paint": "none", "left": "blocks", "right": "none" },
+    { "len": 145, "turn": -12,  "grade": 8,   "width": 5.8, "rough": 0.60, "look": "rock",   "paint": "none", "left": "ditch", "right": "none", "rise": "L" },
+    { "len": 48,  "turn": -170, "grade": 5,   "width": 8.4, "rough": 0.50, "look": "rock",   "paint": "none", "left": "none", "right": "rail" },
+    { "len": 135, "turn": 16,   "grade": 8,   "width": 5.8, "rough": 0.55, "look": "rock",   "paint": "none", "left": "none", "right": "ditch", "rise": "R" },
+    { "len": 52,  "turn": 162,  "grade": 5,   "width": 8.8, "rough": 0.40, "look": "rock",   "paint": "none", "left": "blocks", "right": "none" },
+
+    { "len": 120, "turn": -40,  "grade": 5,   "width": 5.8, "rough": 0.45, "look": "rock",   "paint": "lines", "left": "none", "right": "blocks", "rise": "L", "cliff": true },
+    { "len": 80,  "turn": 30,   "grade": 5,   "width": 5.4, "rough": 0.50, "look": "rock",   "paint": "lines", "left": "none", "right": "rail", "rise": "L", "cliff": true },
+    { "len": 90,  "turn": -55,  "grade": 4,   "width": 5.8, "rough": 0.60, "look": "rock",   "paint": "lines", "left": "none", "right": "blocks", "rise": "L", "cliff": true },
+    { "len": 70,  "turn": 45,   "grade": 4,   "width": 6.0, "rough": 0.45, "look": "rock",   "paint": "lines", "left": "none", "right": "rail", "rise": "L", "cliff": true },
+    { "len": 74,  "turn": 0,    "grade": 3,   "width": 5.2, "rough": 0.30, "look": "rock",   "paint": "none", "left": "none", "right": "none", "bridge": 46, "river": "gorge" },
+    { "len": 85,  "turn": 60,   "grade": 4,   "width": 6.2, "rough": 0.45, "look": "rock",   "paint": "lines", "left": "none", "right": "blocks", "rise": "L", "cliff": true },
+    { "len": 75,  "turn": -70,  "grade": 5,   "width": 6.2, "rough": 0.50, "look": "rock",   "paint": "lines", "left": "none", "right": "rail", "rise": "L" },
+
+    { "len": 160, "turn": 15,   "grade": 5,   "width": 6.6, "rough": 0.40, "look": "pasture", "paint": "lines", "left": "ditch", "right": "none" },
+    { "len": 120, "turn": -20,  "grade": 6,   "width": 6.8, "rough": 0.65, "look": "pasture", "paint": "lines", "left": "none", "right": "ditch" },
+    { "len": 140, "turn": 0,    "grade": -4,  "width": 6.6, "rough": 0.55, "look": "pasture", "paint": "edge", "left": "none", "right": "none", "poles": "phone" },
+    { "len": 95,  "turn": 50,   "grade": -1,  "width": 6.6, "rough": 0.35, "look": "pasture", "paint": "edge", "left": "rail", "right": "none", "poles": "phone" },
+    { "len": 130, "turn": -35,  "grade": 3,   "width": 7.0, "rough": 0.35, "look": "pasture", "paint": "edge", "left": "ditch", "right": "ditch" },
+    { "len": 190, "turn": 0,    "grade": 1,   "width": 7.4, "rough": 0.20, "look": "pasture", "paint": "edge", "left": "none", "right": "none" }
+  ]
+}

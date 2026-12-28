@@ -18,6 +18,10 @@ public struct GroundHit
     public Vector3 Point;
     public Vector3 Normal;
     public Surface Surface;
+    /// <summary>Small bumps the collision shape is too coarse for, metres above the hit point.</summary>
+    public float Bump;
+    /// <summary>Share of grip lost to dirt or damp, 0 to 1.</summary>
+    public float GripLoss;
 }
 
 public interface IGround
@@ -60,6 +64,7 @@ public sealed class Wheel
     public float SlipX, SlipY;     // normalised, 1 = grip peak
     public float SlideSpeed;       // m/s between tread and ground
     public float ForceX, ForceY;
+    internal float Bump, GripLoss;
     internal float Ux, Uy;         // tyre deflection states
     internal float Vx, Vy, SlipForce, AbsGain = 1;
     internal Vector3 Fwd, Right;
@@ -131,7 +136,7 @@ public sealed class Vehicle
         _tractionGain = _stabilityGain = 1;
         IgnitionCut = false;
         Throttle = 0;
-        foreach (var w in Wheels) { w.Omega = w.Ux = w.Uy = 0; w.AbsGain = 1; w.Compression = Spec.DroopTravel; }
+        foreach (var w in Wheels) { w.Omega = w.Ux = w.Uy = 0; w.AbsGain = 1; w.Bump = 0; w.Compression = Spec.DroopTravel; }
     }
 
     public void ShiftUp() => RequestGear(Math.Min((Shifting ? _nextGear : Gear) + 1, Spec.Gears.Length));
@@ -258,13 +263,18 @@ public sealed class Vehicle
                 continue;
             }
             GroundedWheels++;
-            w.Compression = _travel - (hit.Distance - Lift - Spec.WheelRadius);
+            // A tyre rolls over small bumps rather than following every edge, so they reach the suspension softened.
+            float bump = w.Bump + (hit.Bump - w.Bump) * MathF.Min(1, _roadSpeed * dt / 0.12f + 0.02f);
+            float bumpRate = Math.Clamp((bump - w.Bump) / dt, -2.5f, 2.5f);
+            w.Bump = bump;
+            w.GripLoss = hit.GripLoss;
+            w.Compression = _travel - (hit.Distance - Lift - Spec.WheelRadius) + bump;
             w.ContactPoint = hit.Point;
             w.ContactNormal = hit.Normal;
             w.Surface = hit.Surface;
 
             Vector3 v = s.Velocity + Vector3.Cross(s.AngularVelocity, hit.Point - s.Position);
-            rate[i] = -Vector3.Dot(v, hit.Normal) / Vector3.Dot(up, hit.Normal);
+            rate[i] = -Vector3.Dot(v, hit.Normal) / Vector3.Dot(up, hit.Normal) + bumpRate;
 
             w.Steer = w.Front ? input.Steer : 0;
             Vector3 dir = w.Front ? Vector3.Transform(fwd, Quaternion.CreateFromAxisAngle(up, -w.Steer)) : fwd;
@@ -472,7 +482,7 @@ public sealed class Vehicle
         len = MathF.Sqrt(x * x + y * y);
 
         float nominal = w.Front ? _loadF : _loadR;
-        float mu = p.Mu * (w.Front ? Spec.GripFront : Spec.GripRear)
+        float mu = p.Mu * (1 - w.GripLoss) * (w.Front ? Spec.GripFront : Spec.GripRear)
                    * Math.Clamp(1 - 0.09f * (w.Load / nominal - 1), 0.72f, 1.06f);
         // curve(len)/len, with curve(1) = 1 at the peak, then easing down to the sliding share
         float bell = 2 / (1 + len * len);

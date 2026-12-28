@@ -15,7 +15,7 @@ public partial class CarCamera : Camera3D
     {
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         Near = 0.08f;
-        Far = 700;
+        Far = 5000;
         Snap();
     }
 

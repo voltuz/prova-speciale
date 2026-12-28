@@ -93,6 +93,15 @@ if (args is ["--wav", var folder])
     return 0;
 }
 
+StageRoute Stage(string name) => StageRoute.Parse(File.ReadAllText(Path.Combine(data, "stages", name + ".json")));
+if (args is ["--map", var stageName, var csv])
+{
+    var r = Stage(stageName);
+    File.WriteAllLines(csv, Enumerable.Range(0, r.Count).Select(i => FormattableString.Invariant($"{r.Pos[i].X},{r.Pos[i].Z},{r.Pos[i].Y},{r.Width[i]},{r.Curve[i]},{r.Bridge[i]},{r.Piece[i].Look},{r.At(i)}")));
+    Console.WriteLine(FormattableString.Invariant($"{r.File.Name}: {r.Length:F0} m, climbs {r.Pos[r.FinishIndex].Y - r.Pos[r.StartIndex].Y:F0} m, tightest radius {1 / r.Curve.Max(MathF.Abs):F1} m, width {r.Width.Min():F1} to {r.Width.Max():F1} m"));
+    foreach (var n in r.Notes) Console.WriteLine(FormattableString.Invariant($"  {n.At,5:F0} m  {(n.Right ? "right" : "left"),-5} {n.Text,-8} {n.Extra} ({n.Length:F0} m)"));
+    return 0;
+}
 if (args.Contains("--assists"))
 {
     // What does each driving help actually change, from off to full, with the player's manual gears and clutch?
@@ -328,6 +337,60 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
             e.Fill(l, r); foreach (float x in l) sane &= float.IsFinite(x) && MathF.Abs(x) <= 1;
         }
         double ms = sw.Elapsed.TotalMilliseconds; return (sane && ms < 3000, $"10 s of sound in {ms:F0} ms");
+    }),
+    ("stage Passo del Falco is a sound road", () =>
+    {
+        var r = Stage("passo_del_falco"); float close = 1e9f, steep = 0;
+        for (int i = 0; i < r.Count; i += 2)
+        {
+            if (i > 0) steep = MathF.Max(steep, MathF.Abs(r.Pos[i].Y - r.Pos[i - 1].Y) / StageRoute.Step);
+            for (int j = i + 40; j < r.Count; j += 2) close = MathF.Min(close, Vector2.Distance(new(r.Pos[i].X, r.Pos[i].Z), new(r.Pos[j].X, r.Pos[j].Z)));
+        }
+        float bend = 1 / r.Curve.Max(MathF.Abs);
+        return (r.Length is > 3000 and < 5000 && close > 28 && steep < 0.13f && bend > 11 && r.Notes.Count > 15, $"{r.Length:F0} m, {r.Notes.Count} pace notes, tightest bend {bend:F0} m, steepest {steep * 100:F0}%, nearest to itself {close:F0} m");
+    }),
+    ("the ground never buries the road or hangs over it", () =>
+    {
+        var land = new StageLand(Stage("passo_del_falco")); var r = land.Route; float over = 0, step = 0; int bad = 0;
+        for (int i = 4; i < r.Count - 4; i += 3)
+            foreach (float s in new[] { -1f, 1f })
+            {
+                float half = r.Width[i] / 2, side = s * (half + 1.5f); var p = r.Pos[i]; var d = r.Dir[i];
+                float ground = land.Height(p.X - d.Y * side, p.Z + d.X * side), road = land.RoadHeight(i, s * half);
+                if (r.Bridge[i] > 0) { if (ground > road - 0.2f && r.Bridge[Math.Max(0, i - 6)] > 0 && r.Bridge[Math.Min(r.Count - 1, i + 6)] > 0) bad++; continue; }
+                over = MathF.Max(over, ground - road); step = MathF.Max(step, road - ground);
+            }
+        return (over < 0.35f && step < 0.6f && bad == 0 && land.Rivers.Count == 2, $"verge at most {over * 100:F0} cm above and {step * 100:F0} cm below the road edge, {land.Rivers.Count} rivers");
+    }),
+    ("no sudden steps in the landscape", () =>
+    {
+        // Away from cliffs and stream banks, neighbouring points 4 m apart must not differ by more than a steep hillside.
+        var land = new StageLand(Stage("passo_del_falco")); var route = land.Route; float worst = 0; string where = ""; object key = new();
+        float x0 = route.Pos.Min(p => p.X) - 170, x1 = route.Pos.Max(p => p.X) + 170, z0 = route.Pos.Min(p => p.Z) - 170, z1 = route.Pos.Max(p => p.Z) + 170;
+        Parallel.For(0, (int)((z1 - z0) / 8), iz =>
+        {
+            float z = z0 + iz * 8;
+            for (float x = x0; x < x1; x += 8)
+            {
+                var (i, d) = land.Nearest(x, z);
+                if (d > 180 || route.Piece[i].Cliff && d < 70 || land.Rivers.Any(r => { var (dr, u) = r.To(x, z); return dr < 45 && (!r.Gorge || MathF.Abs(u) < 240); })) continue;
+                float y = land.Height(x, z), step = MathF.Max(MathF.Abs(land.Height(x + 4, z) - y), MathF.Abs(land.Height(x, z + 4) - y));
+                lock (key) if (step > worst) { worst = step; where = FormattableString.Invariant($"{x:F0},{z:F0}, {d:F0} m from the road at {route.At(i):F0} m"); }
+            }
+        });
+        return (worst < 7.5f, $"biggest step {worst:F1} m over 4 m, at {where}");
+    }),
+    ("a broken road shakes the car but does not throw it about", () =>
+    {
+        // Same car, same speed: smooth tarmac against the roughest road in the game.
+        (float shake, float worst) Ride(float rough)
+        {
+            var r = new Rig(G4(Surface.Tarmac), new BumpyGround(rough), 28); r.Car.RequestGear(4); float sum = 0, worst = 0; int n = 0;
+            r.Run(6, q => { if (q.Time > 1) { sum += (q.Accel.Y - 9.81f) * (q.Accel.Y - 9.81f); n++; worst = MathF.Max(worst, 1 - q.Up.Y); } return Straight(q, 0.3f); });
+            return (MathF.Sqrt(sum / n) / 9.81f, MathF.Acos(1 - worst) * 57.3f);
+        }
+        var (calm, _) = Ride(0); var (shake, tilt) = Ride(0.8f);
+        return (shake > calm + 0.04f && shake < 0.6f && tilt < 4, $"vertical shaking {calm:F2} g on smooth road, {shake:F2} g on broken road, worst tilt {tilt:F1} deg");
     }),
     ("same inputs give the same result", () =>
     {

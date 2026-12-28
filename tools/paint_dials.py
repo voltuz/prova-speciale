@@ -27,7 +27,7 @@ def dial(x, y, size, lo, hi, step, minor, a0, a1, label, num, ring=(70, 70, 76),
         v += step; k += 1
     for (dx, dy, s, px, col) in label: text(cx + dx * R, cy + dy * R, s, px, col)
 
-dial(0, 0, 256, 0, 100, 5, 2, 200, -30, [(0, .40, "GIRI x100", 17, INK)], 27, zones=[(83, 100, RED)])
+dial(0, 0, 256, 0, 100, 5, 2, 200, -30, [(0, .40, "GIRI x100", 17, INK)], 27, zones=[(85, 100, RED)])
 d.rectangle([98 * SS, 74 * SS, 158 * SS, 92 * SS], fill=BLUE); text(128, 83, "LANCIA", 14, INK, "georgiab.ttf")
 S = dict(a0=215, a1=-35, num=20, tick=.90, where=.60)
 dial(256, 0, 128, 50, 150, 25, 2, label=[(0, .68, "ACQUA", 14, YEL)], zones=[(115, 150, RED)], **S)

@@ -15,6 +15,23 @@ public static class Textures
         return m;
     }
 
+    /// <summary>No texture: meshes bring their own colours.</summary>
+    public static readonly ShaderMaterial Plain = Material(Colors.White);
+
+    static readonly Dictionary<string, ShaderMaterial> Cache = [];
+    /// <summary>A texture from res://textures, one shared material each.</summary>
+    public static ShaderMaterial Named(string name) =>
+        Cache.TryGetValue(name, out var m) ? m : Cache[name] = Material(Colors.White, GD.Load<Texture2D>($"res://textures/{name}.png"));
+
+    /// <summary>The same with holes where the picture is transparent, visible from both sides.</summary>
+    public static ShaderMaterial Cutout(string name)
+    {
+        if (Cache.TryGetValue("cut:" + name, out var m)) return m;
+        m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/ps1_cutout.gdshader") };
+        m.SetShaderParameter("tex", GD.Load<Texture2D>($"res://textures/{name}.png"));
+        return Cache["cut:" + name] = m;
+    }
+
     /// <summary>For small lettering such as gauges: filtered, so it stays readable when it is only a few pixels tall.</summary>
     public static ShaderMaterial SmoothMaterial(string path)
     {

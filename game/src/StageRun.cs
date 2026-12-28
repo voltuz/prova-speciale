@@ -1,0 +1,126 @@
+using System.Text.Json;
+using Godot;
+
+namespace RallyGame;
+
+/// <summary>Runs a timed stage: countdown, splits, finish, best times and the ghost of your best run.</summary>
+public partial class StageRun : Node
+{
+    public enum Phase { Countdown, Running, Finished }
+    public sealed class Record { public float Time { get; set; } public float[] Splits { get; set; } = []; public float[] Ghost { get; set; } = []; }
+
+    public PlayerCar Car = null!;
+    public StageWorld World = null!;
+    public Controls Controls = null!;
+    public Hud Hud = null!;
+    public bool Saving = true;
+
+    public Phase State { get; private set; }
+    public float Clock { get; private set; }
+    public float CountdownLeft { get; private set; }
+    public float Distance { get; private set; }
+    public readonly List<float> Splits = [];
+    public Record? Best { get; private set; }
+    public bool NewBest { get; private set; }
+
+    const float GhostStep = 0.1f;
+    readonly List<float> _track = [];
+    Node3D? _ghost;
+    int _index;
+
+    string File => ProjectSettings.GlobalizePath($"user://best_{World.Id}.json");
+
+    public override void _Ready()
+    {
+        try { if (Saving && System.IO.File.Exists(File)) Best = JsonSerializer.Deserialize<Record>(System.IO.File.ReadAllText(File)); }
+        catch (Exception e) when (e is JsonException or IOException) { GD.PushWarning($"Best time could not be read: {e.Message}"); }
+        Restart();
+    }
+
+    public void Restart()
+    {
+        State = Phase.Countdown;
+        CountdownLeft = 5;
+        Clock = 0;
+        NewBest = false;
+        Splits.Clear();
+        _track.Clear();
+        _index = World.Route.StartIndex;
+        Car.Teleport(World.StartPose);
+        Controls.Held = true;
+        _ghost?.QueueFree();
+        _ghost = null;
+        if (Best is { Ghost.Length: > 14 })
+        {
+            // The ghost is the same car in see-through blue, without collision.
+            _ghost = new CarModel(Car.Sim.Spec) { PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off, Visible = false };
+            var mat = new StandardMaterial3D { AlbedoColor = new Color(0.45f, 0.75f, 1, 0.32f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+            foreach (var n in _ghost.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+            {
+                for (int i = 0; i < n.Mesh.GetSurfaceCount(); i++) n.SetSurfaceOverrideMaterial(i, mat);
+                n.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+            World.AddChild(_ghost);
+        }
+    }
+
+    /// <summary>Time gained or lost against the best run at the last split, if there is one.</summary>
+    public float? LastSplitGap => Splits.Count > 0 && Best is { } b && b.Splits.Length >= Splits.Count ? Splits[^1] - b.Splits[Splits.Count - 1] : null;
+
+    public override void _PhysicsProcess(double delta)
+    {
+        float dt = (float)delta;
+        if (State == Phase.Countdown)
+        {
+            CountdownLeft -= dt;
+            if (CountdownLeft <= 0) { State = Phase.Running; Controls.Held = false; }
+            return;
+        }
+        var p = Car.GlobalPosition;
+        _index = World.Route.Nearest(p.X, p.Z, _index);
+        Distance = World.Route.At(_index);
+        if (State == Phase.Finished) return;
+
+        Clock += dt;
+        if (Clock >= _track.Count / 7 * GhostStep)
+        {
+            var q = Car.GlobalBasis.GetRotationQuaternion();
+            _track.AddRange([p.X, p.Y, p.Z, q.X, q.Y, q.Z, q.W]);
+        }
+        var marks = World.Route.File.Splits;
+        if (Splits.Count < marks.Length && Distance >= marks[Splits.Count])
+        {
+            Splits.Add(Clock);
+            string gap = LastSplitGap is { } g ? $"   {g:+0.00;-0.00}" : "";
+            Hud.Say($"Split {Splits.Count}   {Format(Clock)}{gap}", 4);
+        }
+        if (Splits.Count == marks.Length && _index >= World.Route.FinishIndex) Finish();
+    }
+
+    void Finish()
+    {
+        State = Phase.Finished;
+        NewBest = Best == null || Clock < Best.Time;
+        PreviousBest = Best?.Time;
+        if (!NewBest) return;
+        Best = new Record { Time = Clock, Splits = [.. Splits], Ghost = [.. _track] };
+        if (!Saving) return;
+        try { System.IO.File.WriteAllText(File, JsonSerializer.Serialize(Best)); }
+        catch (IOException e) { GD.PushWarning($"Best time could not be saved: {e.Message}"); }
+    }
+    public float? PreviousBest { get; private set; }
+
+    public override void _Process(double delta)
+    {
+        if (_ghost == null || Best == null) return;
+        int n = Best.Ghost.Length / 7; float at = Clock / GhostStep; int i = (int)at;
+        _ghost.Visible = State == Phase.Running && i + 1 < n && Car.GlobalPosition.DistanceTo(Pos(i)) > 3.5f; // not when it would fill the view
+        if (!_ghost.Visible) return;
+        float t = at - i;
+        _ghost.GlobalTransform = new Transform3D(new Basis(Rot(i).Normalized().Slerp(Rot(i + 1).Normalized(), t)), Pos(i).Lerp(Pos(i + 1), t));
+        Vector3 Pos(int k) => new(Best.Ghost[k * 7], Best.Ghost[k * 7 + 1], Best.Ghost[k * 7 + 2]);
+        Quaternion Rot(int k) => new(Best.Ghost[k * 7 + 3], Best.Ghost[k * 7 + 4], Best.Ghost[k * 7 + 5], Best.Ghost[k * 7 + 6]);
+    }
+
+    public static string Format(float t) => $"{(int)(t / 60)}:{t % 60:00.00}";
+}

@@ -79,6 +79,8 @@ public sealed class Controls(Settings settings)
     readonly SteeringFilter _filter = new();
     /// <summary>When set, replaces the player. Used by the automatic check run.</summary>
     public Func<Vehicle, CarInput>? AutoDriver;
+    /// <summary>Keeps the car on the start line. The throttle still works, so you can hold the revs.</summary>
+    public bool Held;
     public string? WheelDevice => settings.Bindings[Wheel].FirstOrDefault()?.Device;
 
     public float Value(string action)
@@ -114,6 +116,13 @@ public sealed class Controls(Settings settings)
     }
 
     public CarInput Read(float dt, Vehicle car)
+    {
+        var input = ReadFree(dt, car);
+        if (Held) { input.Handbrake = 1; input.Brake = 1; }
+        return input;
+    }
+
+    CarInput ReadFree(float dt, Vehicle car)
     {
         car.Assists.AutoGears = settings.AutoGears;
         car.Assists.AutoClutch = settings.AutoClutch;

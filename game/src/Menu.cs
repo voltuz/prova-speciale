@@ -11,6 +11,7 @@ public partial class Menu : PanelContainer
     public Action Resume = () => { };
     public Action<string> Fit = _ => { };
     public string[] Setups = [];
+    public Action<string> Go = _ => { };
 
     enum Slot { Keyboard, Gamepad, Wheel }
     (string action, Slot slot, Button button)? _capture;
@@ -30,6 +31,15 @@ public partial class Menu : PanelContainer
         AddChild(root);
         var tabs = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         root.AddChild(tabs);
+
+        var stages = Page(tabs, "Stage");
+        foreach (var (track, title) in new[] { ("passo_del_falco", "Passo del Falco   3.9 km, tarmac, Alpine pass"), ("test", "Test area   tarmac and gravel loop with a skidpad") })
+        {
+            var b = new Button { Text = (Settings.Track == track ? "Restart:  " : "") + title, CustomMinimumSize = new(0, 34), Alignment = HorizontalAlignment.Left };
+            b.Pressed += () => Go(track);
+            stages.AddChild(b);
+        }
+        Note(stages, "The clock starts after a five second countdown. R puts you back on the road; the clock keeps running. Your best run is saved and drives along as a blue ghost.");
 
         var driving = Page(tabs, "Driving");
         Toggle(driving, "Automatic gears", Settings.AutoGears, v => Settings.AutoGears = v);

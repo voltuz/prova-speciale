@@ -1,0 +1,300 @@
+using Godot;
+using RallySim;
+
+namespace RallyGame;
+
+/// <summary>Everything that stands along a stage: trees, bushes, grass, rocks, village, poles, signs and people.</summary>
+public partial class StageWorld
+{
+    /// <summary>Draws many copies of a mesh, split into tiles so that what is far away or behind you costs nothing.</summary>
+    void Scatter(Mesh mesh, List<Transform3D> at, float seen, List<Color>? colours = null, bool shadow = true)
+    {
+        float tile = Mathf.Max(48, seen / 3);
+        foreach (var g in Enumerable.Range(0, at.Count).GroupBy(k => (Mathf.FloorToInt(at[k].Origin.X / tile), Mathf.FloorToInt(at[k].Origin.Z / tile))))
+        {
+            var ids = g.ToArray(); Vector3 centre = ids.Aggregate(Vector3.Zero, (s, k) => s + at[k].Origin) / ids.Length;
+            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = colours != null, Mesh = mesh, InstanceCount = ids.Length };
+            for (int n = 0; n < ids.Length; n++)
+            {
+                mm.SetInstanceTransform(n, at[ids[n]].Translated(-centre));
+                if (colours != null) mm.SetInstanceColor(n, colours[ids[n]]);
+            }
+            AddChild(new MultiMeshInstance3D { Multimesh = mm, Position = centre, VisibilityRangeEnd = seen + tile * 0.7f, CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
+        }
+    }
+
+    static Transform3D Stand(Vector3 at, float turn, float size) => new(Basis.FromEuler(new Vector3(0, turn, 0)).Scaled(Vector3.One * size), at);
+
+    readonly List<(Vector2 at, float radius)> _taken = []; // houses and other large things nothing may grow into
+    StaticBody3D _solid = null!;
+
+    void Block(Transform3D t, Shape3D shape) => _solid.AddChild(new CollisionShape3D { Shape = shape, Transform = t });
+
+    void BuildScenery()
+    {
+        _solid = new StaticBody3D();
+        AddChild(_solid);
+        BuildVillage();
+        BuildSigns();
+        BuildPoles();
+        BuildPlants();
+        BuildPeople();
+    }
+
+    void BuildPlants()
+    {
+        var white = Textures.Plain;
+        ArrayMesh Pine(int seed)
+        {
+            var m = new MeshBuffer(); var t = Transform3D.Identity; float w = 1 + 0.12f * (seed - 1);
+            m.Cone(t, -0.6f, 2.4f, 0.24f, 0.17f, 5, new("4f3a28"), new("6a4d34"));
+            Color lo = new("1f4a2a"), hi = new("35683a");
+            for (int k = 0; k < 4; k++) m.Cone(t.Rotated(Vector3.Up, k * 0.5f + seed), 1.5f + k * 1.9f, 4.5f + k * 2.05f, (2.35f - k * 0.5f) * w, 0, 7, lo, hi);
+            return m.Mesh(white);
+        }
+        ArrayMesh Leafy(int seed)
+        {
+            var m = new MeshBuffer(); var t = Transform3D.Identity;
+            m.Cone(t, -0.6f, 3.0f, 0.26f, 0.18f, 5, new("5d4a36"), new("7a634a"));
+            Color lo = new("3c6a2c"), hi = new("7ea545");
+            m.Blob(t.Translated(new(0, 4.6f, 0)), new(2.3f, 2.2f, 2.3f), 7, 5, 0.45f, seed, lo, hi); m.Blob(t.Translated(new(1.1f, 3.7f, 0.5f)), new(1.5f, 1.3f, 1.5f), 6, 4, 0.4f, seed + 9, lo, hi);
+            return m.Mesh(white);
+        }
+        ArrayMesh Lump(int seed, Vector3 size, Color lo, Color hi, Material mat) { var m = new MeshBuffer(); m.Blob(Transform3D.Identity.Translated(new(0, size.Y * 0.55f, 0)), size, 7, 4, 0.55f, seed, lo, hi); return m.Mesh(mat); }
+        ArrayMesh Cross(string tex, float w, float h)
+        {
+            var m = new MeshBuffer();
+            for (int k = 0; k < 2; k++) { Vector3 a = new Vector3(k == 0 ? w : 0, 0, k == 0 ? 0 : w) / 2, u = Vector3.Up * h; m.Quad(-a, a, -a + u, a + u, Colors.White, Vector3.Up + a.Cross(Vector3.Up)); }
+            return m.Mesh(Textures.Cutout(tex));
+        }
+
+        var pines = new[] { new List<Transform3D>(), [], [] }; var leafy = new[] { new List<Transform3D>(), [] }; var bushes = new List<Transform3D>(); var rocks = new List<Transform3D>();
+        var tufts = new List<Transform3D>(); var flowers = new List<Transform3D>(); var ferns = new List<Transform3D>(); var distant = new List<Transform3D>();
+        var rng = new Random(21); float R() => (float)rng.NextDouble();
+        var shade = new Dictionary<List<Transform3D>, List<Color>>();
+
+        // Trees, bushes and rocks: one try on every cell of a loose grid around the road.
+        float x0 = Route.Pos.Min(p => p.X) - 480, x1 = Route.Pos.Max(p => p.X) + 480, z0 = Route.Pos.Min(p => p.Z) - 480, z1 = Route.Pos.Max(p => p.Z) + 480;
+        for (float gz = z0; gz < z1; gz += 7)
+            for (float gx = x0; gx < x1; gx += 7)
+            {
+                float x = gx + R() * 7, z = gz + R() * 7, dice = R(), turn = R() * 6, size = 0.75f + 0.6f * R(), kind = R();
+                var (i, d) = Land.Nearest(x, z);
+                if (d > 480) continue;
+                float off = d - Half(i); string look = Route.Piece[i].Look;
+                if (off < 5.2f || _taken.Any(t => t.at.DistanceSquaredTo(new(x, z)) < t.radius * t.radius)) continue;
+                float wood = StageLand.Noise(x / 60 + 3, z / 60);  // woods and clearings
+                float trees = look switch { "forest" => 0.80f, "rock" => 0.34f, "meadow" => wood > 0.62f ? 0.5f : 0.035f, "pasture" => wood > 0.72f ? 0.35f : 0.015f, _ => 0.12f };
+                if (off > 70 && look != "forest") trees = Mathf.Lerp(trees, wood > 0.42f ? 0.6f : 0.1f, 0.7f);
+                if (off > 170) trees *= 0.55f;
+                if (dice > trees + 0.09f) continue;
+                float y = Land.Height(x, z, i, d), slope = Mathf.Abs(Land.Height(x + 2, z) - y) + Mathf.Abs(Land.Height(x, z + 2) - y);
+                if (Land.Rivers.Any(r => { var (dr, u) = r.To(x, z); return dr < r.HalfWidth + 3; })) continue;
+                var at = new Vector3(x, y, z);
+                if (dice < trees)
+                {
+                    if (slope > 3.4f) continue;
+                    if (off > 170) { distant.Add(Stand(at, turn, size * 1.15f)); continue; }
+                    bool conifer = look is "forest" or "rock" or "pasture" ? kind < 0.86f : kind < 0.25f;
+                    if (conifer) pines[rng.Next(3)].Add(Stand(at, turn, size)); else leafy[rng.Next(2)].Add(Stand(at, turn, size));
+                    if (off < 40) Block(new Transform3D(Basis.Identity, at + Vector3.Up * 2), new CylinderShape3D { Radius = 0.24f * size, Height = 5 });
+                }
+                else if (off < 120)
+                {
+                    if (look is "rock" or "pasture" && kind < 0.6f)
+                    {
+                        rocks.Add(Stand(at - Vector3.Up * 0.2f, turn, size * (0.5f + R())));
+                        if (off < 30) Block(new Transform3D(Basis.Identity, at + Vector3.Up * 0.3f), new SphereShape3D { Radius = 0.8f * size });
+                    }
+                    else bushes.Add(Stand(at, turn, size));
+                }
+            }
+
+        // Close to the road: hedges of bushes, grass, ferns and flowers along the verge.
+        for (int i = 2; i < Route.Count - 2; i++)
+        {
+            if (Route.Bridge[i] > 0 || Route.Bridge[i + 1] > 0) continue;
+            string look = Route.Piece[i].Look;
+            foreach (int s in new[] { -1, 1 })
+            {
+                int n = look switch { "village" => 1, "rock" => 3, _ => 7 };
+                for (int k = 0; k < n; k++)
+                {
+                    float off = 1.0f + 8.5f * R() * R() + 0.3f, side = s * (Half(i) + off);
+                    if (Land.Edge(i, s) == "ditch" && off is > 1.3f and < 2.7f && R() < 0.7f) continue;
+                    if (Land.Edge(i, s) == "wall" && off < 1.8f) continue;
+                    var at = Beside(i, side); var c = Route.Pos[i]; at.X += (R() - 0.5f) * 1.6f; at.Z += (R() - 0.5f) * 1.6f;
+                    var t = Stand(at with { Y = Land.Height(at.X, at.Z) - 0.04f }, R() * 6, 0.6f + 0.7f * R()); float kind = R();
+                    if (look == "forest" ? kind < 0.55f : kind < 0.08f) ferns.Add(t); else if (look is "meadow" or "pasture" && kind > 0.84f) flowers.Add(t); else tufts.Add(t);
+                }
+                if (R() < (look switch { "meadow" => 0.10f, "forest" => 0.16f, "village" => 0.05f, _ => 0.04f }))
+                {
+                    var at = Beside(i, s * (Half(i) + 4.4f + 3 * R()));
+                    if (!_taken.Any(t => t.at.DistanceSquaredTo(new(at.X, at.Z)) < t.radius * t.radius)) bushes.Add(Stand(at, R() * 6, 0.6f + 0.6f * R()));
+                }
+            }
+        }
+
+        List<Color> Tones(List<Transform3D> l, float spread) => [.. l.Select(t => { float k = 1 - spread / 2 + spread * StageLand.Noise(t.Origin.X * 0.7f, t.Origin.Z * 0.7f); return new Color(k * (0.95f + 0.1f * StageLand.Noise(t.Origin.X, 5)), k, k * 0.95f); })];
+        for (int k = 0; k < 3; k++) Scatter(Pine(k), pines[k], 460, Tones(pines[k], 0.45f));
+        for (int k = 0; k < 2; k++) Scatter(Leafy(k * 7 + 1), leafy[k], 420, Tones(leafy[k], 0.4f));
+        Scatter(Lump(3, new(1.0f, 0.75f, 1.0f), new("31542a"), new("6f9440"), white), bushes, 210, Tones(bushes, 0.45f));
+        Scatter(Lump(5, new(1.1f, 0.8f, 0.9f), new("7d7a78"), new("bdb8b0"), Textures.Named("rock")), rocks, 300, Tones(rocks, 0.3f));
+        var far = new MeshBuffer(); far.Cone(Transform3D.Identity, 0.4f, 9.6f, 2.5f, 0, 5, new("28522f"), new("3a6a3c")); Scatter(far.Mesh(white), distant, 1500, Tones(distant, 0.4f), false);
+        Scatter(Cross("tuft", 0.75f, 0.55f), tufts, 75, Tones(tufts, 0.35f), false);
+        Scatter(Cross("flowers", 0.7f, 0.6f), flowers, 75, null, false);
+        Scatter(Cross("fern", 1.0f, 0.75f), ferns, 80, Tones(ferns, 0.35f), false);
+    }
+
+    void BuildVillage()
+    {
+        var walls = new[] { new MeshBuffer(), new(), new() }; var roofs = new MeshBuffer(); var trim = new MeshBuffer(); var rng = new Random(5); float R() => (float)rng.NextDouble();
+        void House(int i, int s, float w, float depth, float h, int style, float gap)
+        {
+            var centre = Beside(i, s * (Half(i) + gap + depth / 2)); float reach = Mathf.Max(w, depth) / 2 + 0.6f;
+            // Never over the road, a river or another house.
+            if (Land.Nearest(centre.X, centre.Z) is var (n, d) && d < Half(n) + gap - 0.4f + depth / 2) return;
+            if (_taken.Any(t => t.at.DistanceTo(new(centre.X, centre.Z)) < t.radius + reach - 1.2f) || Land.Rivers.Any(r => r.To(centre.X, centre.Z).distance < r.HalfWidth + reach + 5)) return;
+            _taken.Add((new(centre.X, centre.Z), reach + 1.5f));
+            // Local axes: X along the road, Z away from it.
+            Vector3 along = new(Route.Dir[i].X, 0, Route.Dir[i].Y), outward = Out(i, s); var b = new Basis(along, Vector3.Up, outward);
+            float ground = P(i, s * Half(i)).Y - 0.1f; var t = new Transform3D(b, centre with { Y = ground }); var m = walls[style];
+            void Wall(Vector3 a, Vector3 c, float tiles, Vector3 face) { Vector3 u = Vector3.Up * h, low = Vector3.Down * 2.5f; m.Quad(t * a, t * c, t * (a + u), t * (c + u), new(0, h / 6), new(tiles, h / 6), new(0, 0), new(tiles, 0), Colors.White, b * face); m.Quad(t * (a + low), t * (c + low), t * a, t * c, new(0, 0.99f), new(0.1f, 0.99f), new(0, 0.9f), new(0.1f, 0.9f), new Color(0.75f, 0.75f, 0.75f), b * face); }
+            float x = w / 2, z = depth / 2, tw = Mathf.Max(1, Mathf.Round(w / 6)), td = Mathf.Max(1, Mathf.Round(depth / 6)), ridge = depth * 0.32f;
+            Wall(new(-x, 0, -z), new(x, 0, -z), tw, Vector3.Forward); Wall(new(-x, 0, z), new(x, 0, z), tw, Vector3.Back); Wall(new(-x, 0, -z), new(-x, 0, z), td, Vector3.Left); Wall(new(x, 0, -z), new(x, 0, z), td, Vector3.Right);
+            foreach (int e in new[] { -1, 1 })
+            {
+                m.Tri(t * new Vector3(e * x, h, -z), t * new Vector3(e * x, h, z), t * new Vector3(e * x, h + ridge, 0), new(0, 0.98f), new(0.2f, 0.98f), new(0.1f, 0.9f), Colors.White, b * Vector3.Right * e);
+                const float over = 0.55f; float drop = ridge * over / z;
+                Vector3 r0 = new(-x - 0.4f, h + ridge + 0.05f, 0), r1 = new(x + 0.4f, h + ridge + 0.05f, 0), e0 = new(-x - 0.4f, h - drop, e * (z + over)), e1 = new(x + 0.4f, h - drop, e * (z + over));
+                roofs.Quad(t * e0, t * e1, t * r0, t * r1, new(0, depth / 5), new(w / 4, depth / 5), new(0, 0), new(w / 4, 0), Colors.White, b * new Vector3(0, 1, e * 0.6f));
+                roofs.Quad(t * e0, t * e1, t * r0, t * r1, new(0, 1), new(1, 1), new(0, 0), new(1, 0), new Color(0.4f, 0.36f, 0.34f), b * new Vector3(0, -1, 0));
+            }
+            // Door and chimney
+            trim.Box(t * new Transform3D(Basis.Identity, new(R() * w * 0.5f - w * 0.25f, 1.05f, -z - 0.03f)), new(1.1f, 2.1f, 0.1f), new Color("5a3d28")); trim.Box(t * new Transform3D(Basis.Identity, new(x * 0.5f, h + ridge * 0.8f, z * 0.3f)), new(0.6f, 1.5f, 0.6f), new Color("a08c78"));
+            Block(t.TranslatedLocal(Vector3.Up * h / 2), new BoxShape3D { Size = new(w, h + 2, depth) });
+        }
+        for (int i = 4; i < Route.Count - 4; i++)
+        {
+            if (Route.Piece[i].Look != "village") continue;
+            foreach (int s in new[] { -1, 1 }) if ((i + (s > 0 ? 4 : 0)) % 7 == 0 && R() < 0.92f) House(i, s, 8 + 5 * R(), 7.5f + 3 * R(), 5.6f + (R() < 0.45f ? 2.8f : 0), rng.Next(3), 1.9f + 2.2f * R() * R());
+        }
+        // Church with a tower, set back behind the first houses.
+        int c = Enumerable.Range(0, Route.Count).FirstOrDefault(i => Route.Piece[i].Look == "village" && MathF.Abs(Route.Curve[i]) > 0.03f);
+        if (c > 0)
+        {
+            var at = Beside(c, -(Half(c) + 21)); var b = Along(c);
+            if (Land.Nearest(at.X, at.Z).distance > 16)
+            {
+                _taken.Add((new(at.X, at.Z), 11)); var t = new Transform3D(b, at with { Y = at.Y - 0.5f });
+                walls[2].Box(t.TranslatedLocal(new(0, 9, 0)), new(4.4f, 18, 4.4f), Colors.White, 0.02f); roofs.Cone(t, 18, 25, 3.4f, 0, 4, Colors.White, Colors.White); trim.Box(t.TranslatedLocal(new(0, 15.5f, 0)), new(4.5f, 2.2f, 1.4f), new Color("2c2f36")); trim.Box(t.TranslatedLocal(new(0, 15.5f, 0)), new(1.4f, 2.2f, 4.5f), new Color("2c2f36"));
+                walls[2].Box(t.TranslatedLocal(new(0, 4, 8)), new(7.5f, 8, 12), Colors.White, 0.02f); Block(t.TranslatedLocal(new(0, 5, 5)), new BoxShape3D { Size = new(7.5f, 12, 17) });
+                foreach (int e in new[] { -1, 1 }) roofs.Quad(t * new Vector3(e * 4.2f, 7.6f, 1.6f), t * new Vector3(e * 4.2f, 7.6f, 14.4f), t * new Vector3(0, 11, 1.6f), t * new Vector3(0, 11, 14.4f), Colors.White, b * new Vector3(e, 1, 0), 3, 1);
+            }
+        }
+        for (int k = 0; k < 3; k++) if (walls[k].Count > 0) AddChild(new MeshInstance3D { Mesh = walls[k].Mesh(Textures.Named($"house{k}")) });
+        if (roofs.Count > 0) AddChild(new MeshInstance3D { Mesh = roofs.Mesh(Textures.Named("roof")) });
+        if (trim.Count > 0) AddChild(new MeshInstance3D { Mesh = trim.Mesh(Textures.Plain) });
+    }
+
+    void BuildPoles()
+    {
+        var wood = new MeshBuffer(); var steel = new MeshBuffer(); var wires = new MeshBuffer(); var lamps = new MeshBuffer();
+        Vector3? last = null; int lastAt = 0;
+        for (int i = 6; i < Route.Count - 6; i++)
+        {
+            string kind = Route.Piece[i].Poles;
+            if (kind == "phone" && i % 18 == 0)
+            {
+                var foot = Beside(i, -(Half(i) + 5.6f)); if (_taken.Any(t => t.at.DistanceTo(new(foot.X, foot.Z)) < t.radius)) continue;
+                var t = new Transform3D(Along(i), foot);
+                wood.Cone(t, -0.5f, 7.6f, 0.15f, 0.11f, 6, new("5b4634"), new("6d5642")); wood.Box(t.TranslatedLocal(new(0, 7.1f, 0)), new(1.7f, 0.12f, 0.12f), new("5b4634"));
+                foreach (float x in new[] { -0.75f, 0.75f }) wood.Box(t.TranslatedLocal(new(x, 7.25f, 0)), new(0.09f, 0.18f, 0.09f), Colors.White);
+                Block(t.TranslatedLocal(new(0, 3.5f, 0)), new CylinderShape3D { Radius = 0.16f, Height = 8 });
+                if (last is { } from && i - lastAt <= 36)
+                    foreach (float x in new[] { -0.75f, 0.75f })
+                    {
+                        Vector3 a = from + Along(lastAt) * new Vector3(x, 7.35f, 0), b = foot + Along(i) * new Vector3(x, 7.35f, 0);
+                        for (int k = 0; k < 6; k++)
+                        {
+                            Vector3 W(int q) { float u = q / 6f; return a.Lerp(b, u) + Vector3.Down * 3.2f * u * (1 - u); }
+                            foreach (var o in new[] { Vector3.Up * 0.03f, Out(i, 1) * 0.03f }) { wires.Quad(W(k) - o, W(k + 1) - o, W(k) + o, W(k + 1) + o, new Color("22242a"), o.Cross(b - a)); wires.Quad(W(k) - o, W(k + 1) - o, W(k) + o, W(k + 1) + o, new Color("22242a"), -o.Cross(b - a)); }
+                        }
+                    }
+                last = foot; lastAt = i;
+            }
+            else if (kind == "light" && i % 13 == 0)
+            {
+                int s = i % 26 == 0 ? 1 : -1; var foot = Beside(i, s * (Half(i) + 1.35f)); var t = new Transform3D(new Basis(new Vector3(Route.Dir[i].X, 0, Route.Dir[i].Y), Vector3.Up, Out(i, s)), foot);
+                steel.Cone(t, -0.3f, 5.8f, 0.09f, 0.06f, 6, new("4c545c"), new("5e6770")); steel.Box(t.TranslatedLocal(new(0, 5.8f, -0.75f)), new(0.07f, 0.07f, 1.6f), new("4c545c")); steel.Box(t.TranslatedLocal(new(0, 5.72f, -1.5f)), new(0.26f, 0.14f, 0.6f), new("3b4148")); lamps.Box(t.TranslatedLocal(new(0, 5.63f, -1.5f)), new(0.2f, 0.05f, 0.5f), new("fff3cf"));
+                Block(t.TranslatedLocal(new(0, 3, 0)), new CylinderShape3D { Radius = 0.1f, Height = 6 });
+            }
+        }
+        foreach (var m in new[] { wood, steel, lamps, wires }) if (m.Count > 0) AddChild(new MeshInstance3D { Mesh = m.Mesh(Textures.Plain), CastShadow = m == wires ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On });
+    }
+
+    void BuildSigns()
+    {
+        var legs = new MeshBuffer(); var pictures = new Dictionary<string, MeshBuffer>();
+        // A board on two legs, its face turned toward a given direction. Mirrored flips the picture.
+        void Board(string tex, Vector3 foot, Vector3 face, float w, float h, float up, bool mirror = false)
+        {
+            face = (face with { Y = 0 }).Normalized(); Vector3 right = Vector3.Up.Cross(face); if (!pictures.TryGetValue(tex, out var m)) pictures[tex] = m = new MeshBuffer();
+            Vector3 a = foot + right * -w / 2 + Vector3.Up * up, b = foot + right * w / 2 + Vector3.Up * up, u = Vector3.Up * h; float l = mirror ? 1 : 0, r = 1 - l; Vector3 o = face * 0.04f;
+            m.Quad(a + o, b + o, a + u + o, b + u + o, new(l, 1), new(r, 1), new(l, 0), new(r, 0), Colors.White, face);
+            legs.Quad(a, b, a + u, b + u, new Color("8a9098"), -face);
+            foreach (float x in w > 0.9f ? new[] { -w * 0.35f, w * 0.35f } : [0f]) legs.Box(new Transform3D(Basis.Identity, foot + right * x + Vector3.Up * (up / 2 - 0.15f) - face * 0.03f), new(0.06f, up + 0.5f, 0.06f), new Color("8a9098"));
+        }
+        Vector3 Toward(int i) => -new Vector3(Route.Dir[i].X, 0, Route.Dir[i].Y); // facing the oncoming driver
+
+        foreach (var note in Route.Notes)
+        {
+            int from = Route.IndexAt(note.At), to = Route.IndexAt(note.At + note.Length), s = note.Right ? -1 : 1; // boards stand on the outside
+            if (note.Severity <= 3 && Route.Piece[(from + to) / 2].Look != "village")
+                for (int i = from + (to - from) / 4; i < to - 2; i += note.Severity == 0 ? 5 : 7)
+                {
+                    float off = Half(i) + (Land.Edge(i, s) == "ditch" ? 3.6f : 1.5f); var foot = Beside(i, s * off); foot.Y = Mathf.Max(foot.Y, P(i, s * Half(i)).Y - 0.4f);
+                    Board("chevron", foot, (Toward(i) - Out(i, s) * 0.9f), 1.5f, 0.56f, 0.95f, !note.Right);
+                }
+            int warn = Math.Max(4, from - 32);
+            if (note.Severity <= 2 && Route.Bridge[warn] == 0) Board("sign_bend", Beside(warn, Half(warn) + 1.6f), Toward(warn), 0.8f, 0.8f, 1.5f, !note.Right);
+        }
+        int village = Enumerable.Range(0, Route.Count).FirstOrDefault(i => Route.Piece[i].Look == "village");
+        if (village > 20) Board("sign_town", Beside(village - 10, Half(village - 10) + 1.7f), Toward(village - 10), 1.9f, 0.6f, 1.6f);
+        int top = Enumerable.Range(0, Route.FinishIndex).MaxBy(i => Route.Pos[i].Y); if (top > 20) Board("sign_pass", Beside(top, Half(top) + 2.4f), Toward(top), 2.6f, 1.1f, 1.4f);
+
+        void Gantry(int i, string tex, Color col)
+        {
+            float w = Half(i) + 1.1f; Vector3 a = Beside(i, -w), b = Beside(i, w); float y = P(i, 0).Y + 4.6f;
+            foreach (var p in new[] { a, b }) { legs.Box(new Transform3D(Along(i), p with { Y = (p.Y + y) / 2 }), new(0.22f, y - p.Y + 1, 0.22f), col); Block(new Transform3D(Along(i), p + Vector3.Up * 2), new BoxShape3D { Size = new(0.25f, 5, 0.25f) }); }
+            if (!pictures.TryGetValue(tex, out var m)) pictures[tex] = m = new MeshBuffer();
+            Vector3 l = a with { Y = y - 0.5f }, r = b with { Y = y - 0.5f }, u = Vector3.Up * 1.0f; m.Quad(l, r, l + u, r + u, Colors.White, Toward(i)); m.Quad(r, l, r + u, l + u, Colors.White, -Toward(i));
+        }
+        Gantry(Route.StartIndex, "banner_start", new("1c6e3c")); Gantry(Route.FinishIndex, "banner_finish", new("be2222"));
+        foreach (float split in Route.File.Splits) Gantry(Route.IndexAt(split), "banner_split", new("224e96"));
+
+        AddChild(new MeshInstance3D { Mesh = legs.Mesh(Textures.Plain) });
+        foreach (var (tex, m) in pictures) AddChild(new MeshInstance3D { Mesh = m.Mesh(tex == "sign_bend" ? Textures.Cutout(tex) : Textures.Named(tex)) });
+    }
+
+    void BuildPeople()
+    {
+        var body = new MeshBuffer(); var t = Transform3D.Identity; // white parts take the colour of each person's jacket
+        body.Box(t.Translated(new(0, 1.12f, 0)), new(0.44f, 0.62f, 0.26f), Colors.White); body.Box(t.Translated(new(-0.28f, 1.12f, 0)), new(0.12f, 0.6f, 0.16f), new(0.85f, 0.85f, 0.85f)); body.Box(t.Translated(new(0.28f, 1.12f, 0)), new(0.12f, 0.6f, 0.16f), new(0.85f, 0.85f, 0.85f));
+        var skin = new MeshBuffer(); skin.Box(t.Translated(new(0, 1.60f, 0)), new(0.22f, 0.26f, 0.22f), new("d9a983")); skin.Box(t.Translated(new(0, 1.74f, 0.01f)), new(0.25f, 0.10f, 0.25f), new("3c2a1e")); skin.Box(t.Translated(new(-0.11f, 0.41f, 0)), new(0.17f, 0.84f, 0.2f), new("2d3850")); skin.Box(t.Translated(new(0.11f, 0.41f, 0)), new(0.17f, 0.84f, 0.2f), new("2d3850"));
+        var at = new List<Transform3D>(); var colours = new List<Color>(); var rng = new Random(33); float R() => (float)rng.NextDouble();
+        Color[] jackets = [.. new Color[] {new("c8322c"), new("2f62b5"), new("e8c23a"), new("e9e6da"), new("3a8a4c"), new("d9742b"), new("7a4a90") }.Select(c => c.SrgbToLinear())];
+        void Group(int i, int s, int n, float off)
+        {
+            for (int k = 0; k < n; k++)
+            {
+                int j = Math.Clamp(i + rng.Next(-5, 6), 2, Route.Count - 3); float side = s * (Half(j) + off + 2.2f * R()); var p = Beside(j, side);
+                if (Mathf.Abs(p.Y - P(j, s * Half(j)).Y) > 1.8f || Route.Bridge[j] > 0 || Land.Nearest(p.X, p.Z).distance < Half(j) + off - 0.6f || _taken.Any(q => q.at.DistanceTo(new(p.X, p.Z)) < q.radius - 1.4f)) continue;
+                at.Add(new Transform3D(Basis.LookingAt(-Out(j, s), Vector3.Up).Rotated(Vector3.Up, (R() - 0.5f) * 0.8f).Scaled(Vector3.One * (0.92f + 0.14f * R())), p)); colours.Add(jackets[rng.Next(jackets.Length)]);
+            }
+        }
+        foreach (int i in new[] { Route.StartIndex, Route.FinishIndex }) foreach (int s in new[] { -1, 1 }) Group(i + 3, s, 11, 3.4f);
+        foreach (var note in Route.Notes.Where(n => n.Severity <= 2)) Group(Route.IndexAt(note.At + note.Length * 0.3f), note.Right ? 1 : -1, 7, 4.2f); // the inside is the safer place to stand
+        Scatter(body.Mesh(Textures.Plain), at, 260, colours); Scatter(skin.Mesh(Textures.Plain), at, 260);
+    }
+}

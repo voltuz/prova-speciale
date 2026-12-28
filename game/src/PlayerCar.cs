@@ -14,7 +14,7 @@ public partial class PlayerCar : RigidBody3D, IGround
     public Settings Settings = null!;
     public CarModel Model { get; private set; } = null!;
     public Cockpit Cockpit { get; private set; } = null!;
-    public Dictionary<Rid, Surface> Surfaces = null!;
+    public World World = null!;
 
     readonly Node3D[] _hubs = new Node3D[4], _spin = new Node3D[4];
     PhysicsDirectSpaceState3D _space = null!;
@@ -92,8 +92,9 @@ public partial class PlayerCar : RigidBody3D, IGround
         hit = new GroundHit
         {
             Point = point, Normal = V((Vector3)r["normal"]), Distance = N.Vector3.Distance(from, point),
-            Surface = Surfaces.GetValueOrDefault((Rid)r["rid"], Surface.Grass),
+            Surface = World.Surfaces.GetValueOrDefault((Rid)r["rid"], Surface.Grass),
         };
+        World.Refine(ref hit);
         return true;
     }
 

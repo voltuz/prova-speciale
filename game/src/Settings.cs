@@ -6,6 +6,9 @@ namespace RallyGame;
 /// <summary>Player options, saved to user://settings.json.</summary>
 public sealed class Settings
 {
+    /// <summary>"test" for the test area, otherwise the name of a stage file.</summary>
+    public string Track { get; set; } = "passo_del_falco";
+
     public bool AutoGears { get; set; } = true;
     public bool AutoClutch { get; set; } = true;
     public float SteeringHelp { get; set; } = 0.6f;

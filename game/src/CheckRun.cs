@@ -7,9 +7,10 @@ namespace RallyGame;
 /// Automatic check, started with "-- --check". Drives a lap of the loop inside the real engine and reports problems.
 /// With "--shots folder" it also saves pictures.
 /// </summary>
-public partial class CheckRun(PlayerCar car, TestArea area, Controls controls, CarCamera camera, Hud hud, Menu menu) : Node
+public partial class CheckRun(PlayerCar car, World area, Controls controls, CarCamera camera, Hud hud, Menu menu, StageRun? run) : Node
 {
-    const float MaxTime = 150;
+    float MaxTime => run == null ? 150 : 330;
+    int Goal => run == null ? area.Count : ((StageWorld)area).Route.FinishIndex - _start;
     readonly Dictionary<Surface, float> _top = [];
     readonly SteeringFilter _filter = new();
     float _time, _air, _maxAir, _worstTilt = 1, _maxOff, _slowest = 99;
@@ -26,7 +27,7 @@ public partial class CheckRun(PlayerCar car, TestArea area, Controls controls, C
         _trace = args.Contains("--trace");
         hud.Telemetry = true;
         int fit = Array.IndexOf(args, "--tyres");
-        if (fit >= 0 && fit + 1 < args.Length) { car.Fit(args[fit + 1]); car.Teleport(area.StartPose(4)); }
+        if (fit >= 0 && fit + 1 < args.Length) { car.Fit(args[fit + 1]); car.Teleport(area.StartPose); }
         controls.AutoDriver = Drive;
         // Headless there is nothing to look at, so run faster than real time.
         if (DisplayServer.GetName() == "headless") Engine.TimeScale = 1;
@@ -36,8 +37,9 @@ public partial class CheckRun(PlayerCar car, TestArea area, Controls controls, C
     {
         const float dt = 1f / 240;
         var p3 = car.GlobalPosition; var p = new Vector2(p3.X, p3.Z);
-        var road = area.Road; int n = road.Points.Length;
-        var (i, off) = road.Nearest(p);
+        if (controls.Held) return new CarInput();
+        int n = area.Count; int Wrap(int k) => area.Closed ? Mathf.PosMod(k, n) : Math.Clamp(k, 0, n - 1);
+        var (i, off) = area.NearestRoad(p);
         if (_start < 0) _start = _last = i;
         int step = Mathf.PosMod(i - _last, n);
         if (step < n / 2) { _progress += step; _last = i; }
@@ -52,17 +54,17 @@ public partial class CheckRun(PlayerCar car, TestArea area, Controls controls, C
 
         // Steer at a point ahead; pick a speed from the tightest bend within braking distance.
         float speed = Mathf.Max(v.ForwardSpeed, 0);
-        int ahead = (int)((5 + speed * 0.45f) / road.Spacing);
-        Vector2 to = road.Points[(i + ahead) % n] - p, fwd = new(-car.GlobalBasis.Z.X, -car.GlobalBasis.Z.Z);
+        int ahead = (int)((5 + speed * 0.45f) / area.Spacing);
+        Vector2 to = area.Point(Wrap(i + ahead)) - p, fwd = new(-car.GlobalBasis.Z.X, -car.GlobalBasis.Z.Z);
         float angle = fwd.AngleTo(to);
         float target = 33;
         for (int k = 2; k < 70; k += 2)
         {
-            int j = (i + k) % n;
-            float turn = Mathf.Abs(road.Dirs[(j - 3 + n) % n].AngleTo(road.Dirs[(j + 3) % n])) / (6 * road.Spacing);
+            int j = Wrap(i + k);
+            float turn = Mathf.Abs(area.Heading(Wrap(j - 3)).AngleTo(area.Heading(Wrap(j + 3)))) / (6 * area.Spacing);
             float mu = v.Spec.On(area.SurfaceAt(j)).Mu * 0.66f;
             float corner = Mathf.Sqrt(mu * 9.81f / Mathf.Max(turn, 0.001f));
-            target = Mathf.Min(target, Mathf.Sqrt(corner * corner + 2 * mu * 0.7f * 9.81f * k * road.Spacing));
+            target = Mathf.Min(target, Mathf.Sqrt(corner * corner + 2 * mu * 0.7f * 9.81f * k * area.Spacing));
         }
         float e = target - speed;
         float spin = Mathf.Max(Mathf.Max(v.Wheels[2].SlipX, v.Wheels[3].SlipX), Mathf.Abs(v.SlipAngle) * 2.5f);
@@ -83,7 +85,7 @@ public partial class CheckRun(PlayerCar car, TestArea area, Controls controls, C
     public override void _Process(double delta)
     {
         if (_shots != null && _shot < 9 && _time > 3 + _shot * 7) { camera.View = _shot % 3; Capture($"drive{_shot++}"); }
-        int n = area.Road.Points.Length;
+        int n = _start < 0 ? int.MaxValue : Goal;
         bool portraits = OS.GetCmdlineUserArgs().Contains("--portraits"); // only the pictures of the car
         if (!portraits && _progress < n && _time < MaxTime) return;
         SetProcess(false);
@@ -100,15 +102,15 @@ public partial class CheckRun(PlayerCar car, TestArea area, Controls controls, C
     async void Finish(bool lap)
     {
         string tops = string.Join(", ", _top.Select(t => $"{t.Key} {t.Value:F0}"));
-        bool ok = lap && _worstTilt > 0.8f && _maxOff < 6 && _maxAir > 0.1f && _maxAir < 1.5f;
-        if (!OS.GetCmdlineUserArgs().Contains("--portraits")) GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: {car.Setup} tyres, lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / area.Road.Points.Length}%")}, length {area.Road.Length:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps");
+        bool ok = lap && _worstTilt > 0.8f && _maxOff < 6 && (run != null || _maxAir > 0.1f) && _maxAir < 1.5f && (run == null || run.State == StageRun.Phase.Finished && run.Splits.Count == 2);
+        if (!OS.GetCmdlineUserArgs().Contains("--portraits")) GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: {car.Setup} tyres, lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / Goal}%")}, length {Goal * area.Spacing:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps");
         if (_shots != null)
         {
             // Portraits of the car on the skidpad, from the same angles as the reference photos.
             controls.AutoDriver = _ => new CarInput { Brake = 0.04f };
             hud.Visible = false;
             car.Fit("tarmac");
-            car.Teleport(new Transform3D(Basis.Identity, area.PadPoint + Vector3.Up * 0.6f));
+            car.Teleport(area is TestArea pad ? new Transform3D(Basis.Identity, pad.PadPoint + Vector3.Up * 0.6f) : area.StartPose);
             await ToSignal(GetTree().CreateTimer(2.5), SceneTreeTimer.SignalName.Timeout);
             camera.SetProcess(false);
             camera.Fov = 34;

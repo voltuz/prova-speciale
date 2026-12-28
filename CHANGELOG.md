@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.4 (2026-12-28)
+- **First stage:** Passo del Falco, 3.9 km of Alpine tarmac: river valley, village, stone bridge, forest climb, four hairpins, cliff road, gorge bridge and high pastures.
+- **Rally:** countdown, two split times, finish, saved best time, a ghost of your best run and pace notes on screen.
+- **Road physics:** settling, sunken edges, patches, cracks and potholes shake the car; dirt on the inside of bends, dusty edges and damp woods cost grip.
+- **Engine:** rev limit raised to 8,500 rpm.
+- **Menu:** new Stage tab to choose between the stage and the test area.
+
 ## 0.0.3 (2026-12-28)
 - **Fixed:** traction control and stability had almost no effect at any setting. Both, and ABS, are rewritten and get clearly stronger from Low to Medium to Full.
 - **Menu:** ABS, traction control and stability are now Off / Low / Medium / Full buttons.

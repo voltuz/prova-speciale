@@ -25,10 +25,10 @@
   "handbrake": 2200,         // [S p34] acts on the rear discs, [E] torque
 
   // [W] 265 bhp at 7800 rpm; other sources say 275 to 280. Shape of the curve is [E].
-  "torque": [[0,90],[1000,120],[2000,155],[3000,188],[4000,218],[5000,241],[6000,255],[6500,257],[7000,253],[7800,242],[8300,222],[8800,180]],
+  "torque": [[0,90],[1000,120],[2000,155],[3000,188],[4000,218],[5000,241],[6000,255],[6500,257],[7000,253],[7800,242],[8300,228],[8600,216],[9000,180]],
   "idleRpm": 1100,           // [E]
-  "limiterRpm": 8300,        // [E]
-  "shiftUpRpm": 7900,        // [E]
+  "limiterRpm": 8500,        // [W] set by the project owner; the road car's form gives 7800
+  "shiftUpRpm": 8150,        // [E]
   "engineInertia": 0.13,     // [E] from the 15.7 kg flywheel and clutch on p5
   "clutchTorque": 420,       // [E]
 
@@ -59,7 +59,7 @@
       "springFront": 26000, "springRear": 39000,
       "bumpFront": 1900, "bumpRear": 2900, "reboundFront": 3100, "reboundRear": 4700,
       "antirollFront": 12000, "antirollRear": 8000,
-      "brakeFront": 1450, "brakeRear": 1350
+      "brakeFront": 1380, "brakeRear": 1420
     },
     "gravel": {
       "tyre": "Gravel",
