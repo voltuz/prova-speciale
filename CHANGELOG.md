@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 (2026-12-29)
+- **Co-driver:** in time trials and rallies a co-driver counts you down and reads the pace notes in Italian: side and number (1 is the tightest, 6 the fastest), "tornante" for hairpins, "chiude", "apre", "stringe", "lunga", "sul ponte", linked bends with "in", and the metres to the next bend. A slow bend after a fast stretch gets an "attenzione!".
+- **Timing:** he goes by how fast you drive. A call is over before you have to brake, and never more than three bends ahead. Where bends come thick and fast he keeps it short.
+- **Voice:** invented, not a real person's: a man speaking up over the engine, tense and a little out of breath. Every call was recorded twice, so a repeated note doesn't sound the same.
+- **He sits next to you:** the voice comes from the right, through a small helmet microphone, with the short echo of a bare metal cabin. Bumps and landings shake it. While he talks his microphone also picks up the engine and the wind, and after a call you hear him take a breath. The engine itself gets a little quieter meanwhile.
+- **Settings:** the Sound tab has his volume, down to off, and whether the calls come late, normal or early.
+
 ## 0.5.2 (2026-12-28)
 - **Delta steering:** it now has power steering. Before, its force feedback was more than twice as strong as the Stratos's and stuck at the wheel's maximum half of the time, so you could not feel the tyres. Now it loads the wheel like the Stratos and goes light when the front tyres let go. The Stratos is unchanged.
 - **Turbo:** the piercing whistle is gone. The turbo is now a soft, lower rush of air, heard mostly while it spins up. Lifting off no longer makes it rattle, it lets out one quiet breath.

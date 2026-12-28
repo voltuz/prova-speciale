@@ -15,6 +15,11 @@ public partial class CarAudio : AudioStreamPlayer
     /// <summary>-1 with the car pointing at that microphone, 1 with its exhausts toward it.</summary>
     public float Behind;
     public bool Mute;
+    /// <summary>1 while the co-driver speaks: the car gets a little quieter to let the voice through.</summary>
+    public volatile float Room;
+    /// <summary>The co-driver's microphone, and how loud the player wants it.</summary>
+    public Intercom Mic { get; } = new(Rate);
+    public volatile float MicLevel;
     EngineSound _sound = null!;
     TrackSound _track = null!;
     volatile bool _away;
@@ -56,7 +61,7 @@ public partial class CarAudio : AudioStreamPlayer
         }
     }
 
-    float _gain, _mix; float[] _l = [], _r = [], _tl = [], _tr = [];
+    float _gain, _mix, _duck = 1; float[] _l = [], _r = [], _tl = [], _tr = [];
 
     /// <summary>The check takes the sound from here at its own pace instead of from the loudspeaker.</summary>
     public void ByHand() { _run = false; _thread?.Join(500); _thread = null; }
@@ -72,8 +77,10 @@ public partial class CarAudio : AudioStreamPlayer
         for (int i = 0; i < n; i++)
         {
             _gain += (target - _gain) * ease;
+            _duck += (1 - 0.58f * Room - _duck) * 0.0003f; // about a tenth of a second
             _mix += ((_away ? 1 : 0) - _mix) * 0.002f;
-            frames[i] = (track ? new Vector2(Mathf.Lerp(_l[i], _tl[i], _mix), Mathf.Lerp(_r[i], _tr[i], _mix)) : new Vector2(_l[i], _r[i])) * _gain;
+            frames[i] = (track ? new Vector2(Mathf.Lerp(_l[i], _tl[i], _mix), Mathf.Lerp(_r[i], _tr[i], _mix)) : new Vector2(_l[i], _r[i])) * _gain * _duck;
+            float mic = Mic.Next((_l[i] + _r[i]) * 0.5f) * MicLevel * _gain; frames[i] += new Vector2(mic * 0.85f, mic);
         }
     }
 

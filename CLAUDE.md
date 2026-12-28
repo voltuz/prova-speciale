@@ -47,6 +47,7 @@ blender -b --factory-startup -P tools/build_stratos.py -- [preview folder]   # b
 blender -b --factory-startup -P tools/build_cockpit.py                       # cabin, wheel, lever and game/data/cockpit.json
 blender -b --factory-startup -P tools/build_delta.py -- [preview folder]     # Delta body and wheel
 blender -b --factory-startup -P tools/build_delta_cockpit.py                 # Delta cabin and game/data/cockpit_delta.json
+python tools/speak_notes.py    # co-driver, Qwen3-TTS; steps and requirements are at the top of the file
 python tools/paint_livery.py   # Stratos; paint_delta.py and paint_delta_dash.py for the Delta; also paint_dials.py, paint_stage.py, paint_icon.py (icon, start screen, menu logo); need Pillow and Windows fonts
 ```
 
@@ -77,6 +78,8 @@ A new stage also needs a line in `Stages.All` (`Session.cs`; the order is the ra
 **Spectators** (`StageCrowd`): each person is built from random choices and merged into one mesh per 40 m tile. `BuildCrowd(level)` can be called again at any time; the stage check tests every level. `RoadCrowd` are the ones who stand in the road and run off one to two seconds before the car comes; `LookOut` also moves anyone the car heads for. Hard rules: nobody can ever be hit, and nobody may teleport (`Runner.Jump`). The stage check sends a car aiming at them at four speeds up to 198 km/h and fails on any contact or sudden move.
 
 **Sound.** `EngineSound` synthesises everything sample by sample with pipe models, no recordings: "V6" or "I4 turbo", named in the car file. `CarAudio` fills the buffer from its own thread; the game thread only sets the volatile inputs through `Vehicle.Feed`.
+
+**Co-driver.** `sim/CoDriver.cs` decides which recording comes next and when, working back from the coming bends and the player's own pace; `CoDriverVoice` plays it, shakes pitch and loudness with the wheel loads (`Ride`), and `CarAudio.Room` lowers the engine meanwhile. `sim/Intercom.cs` adds what his open microphone picks up (engine, wind, breath), live in the audio thread; helmet sound and cabin echo are part of the recordings (`intercom()` in the script). The player wants him to sound like he is in the car, not like a studio. Recordings are whole calls (`in_r3_tightens`), named after the note, so new stages need none. `tools/speak_notes.py` makes them all in `game/voice` with their lengths in `game/data/voice.json`, each call twice (`name.ogg`, `name_b.ogg`) to take turns; all wording is in its `lines()`. Tests drive every stage at three paces and fail if a call ends too late or a recording is missing. A new `Extra` in `StageRoute.WriteNotes` needs its word there and in `CoDriver.Extras`.
 
 **Replay.** `StageRun` records a `CarMoment` 60 times a second onto a `ReplayTape` (memory only, never saved). `Replay` plays it through the real car: `PlayerCar.Show` freezes the body and `Vehicle.Show` sets the state, so wheels, gauges, brake lights and sound need no code of their own. Use `PlayerCar.Motion`, not `LinearVelocity`, for anything that is drawn or heard. Whatever new thing the car shows or sounds must go into `CarMoment`.
 

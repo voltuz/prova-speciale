@@ -176,6 +176,12 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
         string tops = string.Join(", ", _top.Select(t => $"{t.Key} {t.Value:F0}"));
         bool ok = lap && !_plantsBad && _worstTilt > 0.8f && _maxOff < 6 && (run != null || _maxAir > 0.1f) && _maxAir < 1.5f && (run == null || run.State == StageRun.Phase.Finished && run.Splits.Count == 2);
         if (!OS.GetCmdlineUserArgs().Contains("--portraits")) GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: {car.Info.Name}, {car.Setup} tyres, lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / Goal}%")}, length {Goal * area.Spacing:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps{_plants}");
+        if (main.Voice is { } voice && !OS.GetCmdlineUserArgs().Contains("--portraits") && lap)
+        {
+            var calls = voice.Calls; int notes = ((StageWorld)area).Route.Notes.Count, late = calls.Count(q => q.Missed); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            bool heard = calls.Count == notes && late == 0 && voice.Missing.Count == 0 && string.Join(" ", voice.Said).StartsWith("n5 n4 n3 n2 n1 go") && voice.Said[^1].StartsWith("finish") && voice.Shaken is > 0.004f and < 0.05f && voice.Breaths > notes / 6;
+            ok &= heard; GD.Print($"CHECK {(heard ? "PASS" : "FAIL")}: co-driver, {calls.Count} of {notes} bends called, {late} too late, {calls.Count(q => q.Short)} shortened, {voice.Said.Count} recordings played, {voice.Breaths} breaths, bumps move the voice by up to {voice.Shaken * 100:F1}%, {voice.Missing.Count} missing{(voice.Missing.Count > 0 ? ": " + string.Join(" ", voice.Missing.Distinct().Take(6)) : "")}");
+        }
         if (_shots != null && !OS.GetCmdlineUserArgs().Contains("--replay"))
         {
             // Portraits of the car on the skidpad, from the same angles as the reference photos.

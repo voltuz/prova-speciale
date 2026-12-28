@@ -41,6 +41,9 @@ public sealed class Settings
 
     public float Volume { get; set; } = 0.8f;
     public float Pops { get; set; } = 0.4f;
+    /// <summary>Loudness of the co-driver, 0 = none, and how early the calls come: 0 late, 1 normal, 2 early.</summary>
+    public float CoDriver { get; set; } = 0.8f;
+    public int CallEarly { get; set; } = 1;
 
     public float Wobble { get; set; } = 0.35f;
     public float Warp { get; set; } = 0.25f;

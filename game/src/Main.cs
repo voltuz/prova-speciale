@@ -30,6 +30,9 @@ public partial class Main : Node3D
     public PlayerCar Car => _car;
     public bool IsStage => _run != null;
     public CarCamera Camera => _camera;
+    CoDriverVoice? _voice;
+    /// <summary>The co-driver of the stage being driven. For the automatic check.</summary>
+    public CoDriverVoice? Voice => _voice;
     StageRun? _run;
     PlayerCar _car = null!;
     CarCamera _camera = null!;
@@ -53,7 +56,7 @@ public partial class Main : Node3D
         int folder = Array.IndexOf(args, "--check-menu"); bool menus = folder >= 0;
         if (menus) Settings.FolderOverride = args[folder + 1]; // plays like a person, but with its own saved files
         _settings = _checking ? DefaultSettings() : Settings.Load();
-        if (_checking || menus) _settings.Volume = 0; // checks stay silent
+        if (_checking || menus) _settings.Volume = _settings.CoDriver = 0; // checks stay silent
         if (!_started)
         {
             // The game starts in the main menu; the checks and "--track" go straight to a place.
@@ -109,6 +112,7 @@ public partial class Main : Node3D
             {
                 _run = new StageRun { Car = _car, World = stage, Controls = _controls, Hud = _hud, Settings = _settings, Saving = !_checking, Done = Finished };
                 world.AddChild(_run);
+                world.AddChild(_voice = new CoDriverVoice { Run = _run, Settings = _settings, Engine = _audio });
                 _hud.Run = _run;
             }
         }

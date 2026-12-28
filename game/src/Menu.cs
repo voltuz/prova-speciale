@@ -95,6 +95,8 @@ public partial class Menu : MenuBase
         var sound = Page("Sound");
         Slider(sound, "Volume", 0, 1, Settings.Volume, v => Settings.Volume = v);
         Slider(sound, "Exhaust burble and pops when lifting off", 0, 1, Settings.Pops, v => Settings.Pops = v);
+        Slider(sound, "Co-driver's voice (all the way down = off)", 0, 1, Settings.CoDriver, v => Settings.CoDriver = v);
+        Row(sound, new ChoiceRow("Pace notes are called", ["Late", "Normal", "Early"], Settings.CallEarly, i => { Settings.CallEarly = i; Changed(); }));
 
         var bottom = new HBoxContainer();
         root.AddChild(bottom);

@@ -73,16 +73,18 @@ float BrakeDistance(Surface s, float abs, string? setup = null, string? car = nu
 if (args is ["--wav", var folder])
 {
     // Renders test sounds for analysis: steady notes, then a run through the gears with a lift at the end.
-    void Save(string name, float seconds, Action<EngineSound, float> drive)
+    void Save(string name, float seconds, Action<EngineSound, float> drive, Intercom? mic = null)
     {
         const int Fs = 44100; var e = new EngineSound(Fs, G4(Surface.Tarmac).Engine); int n = (int)(seconds * Fs); var l = new float[n]; var r = new float[n];
         for (int i = 0; i < n; i += 256) { drive(e, i / (float)Fs); int c = Math.Min(256, n - i); e.Fill(l.AsSpan(i, c), r.AsSpan(i, c)); }
+        if (mic != null) for (int i = 0; i < n; i++) { float m = mic.Next((l[i] + r[i]) / 2); l[i] = l[i] * 0.42f + m * 0.34f; r[i] = r[i] * 0.42f + m * 0.4f; } // as in the game while he speaks
         using var w = new BinaryWriter(File.Create(Path.Combine(folder, name + ".wav")));
         w.Write("RIFF"u8); w.Write(36 + n * 4); w.Write("WAVEfmt "u8); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(Fs); w.Write(Fs * 4); w.Write((short)4); w.Write((short)16); w.Write("data"u8); w.Write(n * 4);
         for (int i = 0; i < n; i++) { w.Write((short)(Math.Clamp(l[i], -1, 1) * 32000)); w.Write((short)(Math.Clamp(r[i], -1, 1) * 32000)); }
     }
     foreach (var (rpm, load) in new[] { (1100, 0.08f), (3000, 1f), (5000, 1f), (7800, 1f), (6000, 0f) })
         Save($"steady_{rpm}_{load * 100:F0}", 2, (e, t) => { e.Rpm = rpm; e.Throttle = e.Load = load; e.Boost = rpm > 3500 ? load : 0; });
+    Save("microphone", 3, (e, _) => { e.Rpm = 7800; e.Throttle = e.Load = e.Boost = 1; e.Speed = 35; }, new Intercom(44100) { Open = true, Speed = 35, Shake = 0.3f });
     var lim = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel)); lim.Car.Assists.AutoGears = false;
     Save("limiter", 5, (e, t) => { while (lim.Time < t) lim.Step(Straight(lim, 1)); lim.Car.Feed(e, lim.Speed, 0); });
     foreach (float pops in new[] { 0f, 0.5f, 1f })
@@ -454,6 +456,40 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         float bend = 1 / r.Curve.Max(MathF.Abs);
         return (r.Length is > 3000 and < 5000 && close > 28 && steep < 0.13f && bend > 11 && r.Notes.Count > 15, $"{r.Length:F0} m, {r.Notes.Count} pace notes, tightest bend {bend:F0} m, steepest {steep * 100:F0}%, nearest to itself {close:F0} m");
     })),
+    ("the co-driver has every word, and is done speaking before each bend", () => EachStage(name =>
+    {
+        var words = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(data, "voice.json"))).RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetProperty("length").GetSingle());
+        var r = Stage(name); var text = new List<string>(); bool ok = true;
+        // Every call that any bend could ever need exists as a recording.
+        foreach (string link in new[] { "", "in_" }) foreach (char side in "lr") for (int s = 0; s <= 6; s++) foreach (string e in CoDriver.Extras) ok &= File.Exists(Path.Combine(data, "..", "voice", $"{link}{side}{s}{(e == "" ? "" : "_" + e)}.ogg")) && words.ContainsKey($"{link}{side}{s}{(e == "" ? "" : "_" + e)}");
+        foreach (string w in CoDriver.Distances.Select(d => "d" + d).Concat(["caution", "go", "finish", "finish_best", "n1", "n2", "n3", "n4", "n5"])) ok &= words.ContainsKey(w) && File.Exists(Path.Combine(data, "..", "voice", w + ".ogg"));
+        foreach (string w in words.Keys) ok &= File.Exists(Path.Combine(data, "..", "voice", w + "_b.ogg")); // the second recording of each
+        if (!ok) text.Add("recordings are missing");
+        // From careful to very fast: the same road, driven at a share of what the grip allows.
+        foreach (float push in new[] { 0.55f, 0.8f, 1.05f })
+        {
+            var c = new CoDriver(r, words); float at = 0, v = 0, t = 0; const float Dt = 1 / 60f; var over = new Dictionary<int, float>(); var bend = new Dictionary<int, float>(); int seen = 0;
+            float Want(float s) { float w = 45; for (int k = 0; k < 60; k += 2) { int i = r.IndexAt(s + k * 2); float corner = push * MathF.Sqrt(9 / MathF.Max(MathF.Abs(r.Curve[i]), 1e-4f)); w = MathF.Min(w, MathF.Sqrt(corner * corner + 2 * 6 * k * 2)); } return w; }
+            while (at < r.Length) { c.Step(Dt, at, v); for (; seen < c.Log.Count; seen++) if (!c.Log[seen].Missed) over[c.Log[seen].Note] = t + c.Log[seen].Length; for (int k = bend.Count; k < r.Notes.Count && r.Notes[k].At <= at; k++) bend[k] = t; t += Dt; v = MathF.Max(1, v + Math.Clamp(Want(at) - v, -8 * Dt, 4.5f * Dt)); at += v * Dt; }
+            var said = c.Log.Where(q => !q.Missed).ToArray(); int missed = c.Log.Count - said.Length; var spare = over.Where(o => bend.ContainsKey(o.Key)).Select(o => bend[o.Key] - o.Value).Order().ToArray(); // measured, not what it expected
+            ok &= missed == 0 && c.Log.Count == r.Notes.Count && spare[0] > 0.3f && said.All(q => q.Ahead <= 2) && said.Count(q => q.Short) < said.Length / 4;
+            text.Add($"{push * 100:F0}% pace: {missed} missed, over {spare[0]:F1} s before the bend at worst, {spare[spare.Length / 2]:F1} s typically, {spare[^1]:F1} s at most, {said.Count(q => q.Short)} of {said.Length} shortened");
+        }
+        return (ok, string.Join(", ", text));
+    })),
+    ("the co-driver's microphone is silent when closed, follows the engine and speed, and never drowns the voice", () =>
+    {
+        const int Fs = 44100; const float Voice = 0.2f, Mix = 0.4f; // how loud the voice and the microphone are played
+        float Level(bool open, float rpm, float speed, float breath = 0)
+        {
+            var e = new EngineSound(Fs) { Rpm = rpm, Throttle = 1, Load = 1 }; var l = new float[Fs / 2]; var r = new float[Fs / 2]; e.Fill(l, r); e.Fill(l, r);
+            var m = new Intercom(Fs) { Open = open, Speed = speed }; for (int i = 0; i < Fs / 5; i++) m.Next(0); if (breath > 0) m.Breathe(breath);
+            float p = 0; for (int i = 0; i < l.Length; i++) { float v = m.Next(rpm > 0 ? (l[i] + r[i]) / 2 : 0); if (!float.IsFinite(v)) return 9; p += v * v; } return MathF.Sqrt(p / l.Length);
+        }
+        float Db(float v) => 20 * MathF.Log10(v * Mix / Voice);
+        float shut = Level(false, 7000, 40), still = Level(true, 1100, 0), flat = Level(true, 7000, 40), air = Level(true, 0, 40), breath = Level(true, 0, 0, 1);
+        return (shut < 1e-6f && flat > still * 1.3f && Db(flat) is > -30 and < -18 && Db(breath) is > -36 and < -18, $"against the voice: idling {Db(still):F0} dB, flat out {Db(flat):F0} dB, wind alone {Db(air):F0} dB, breath {Db(breath):F0} dB");
+    }),
     ("the ground never buries the road or hangs over it", () => EachStage(name =>
     {
         var land = new StageLand(Stage(name)); var r = land.Route; float over = 0, step = 0; int bad = 0;
