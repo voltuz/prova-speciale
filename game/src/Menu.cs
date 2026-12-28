@@ -2,16 +2,22 @@ using Godot;
 
 namespace RallyGame;
 
-/// <summary>Pause menu: stages, driving help, control bindings, wheel, picture and sound. See MenuRows.cs for its lines.</summary>
-public partial class Menu : PanelContainer
+/// <summary>
+/// Pause menu, and the settings of the main menu: driving help, control bindings, wheel, picture and sound. See MenuRows.cs
+/// for its lines and MenuBase.cs for moving around.
+/// </summary>
+public partial class Menu : MenuBase
 {
     public Settings Settings = null!;
     public ForceFeedback Ffb = null!;
     public Action Changed = () => { };
     public Action Resume = () => { };
     public Action<string> Fit = _ => { };
+    /// <summary>Tyres that can be fitted now. None in the main menu and during a rally.</summary>
     public string[] Setups = [];
-    public Action<string> Go = _ => { };
+    /// <summary>First tab: what to do with the drive that is going on. Empty in the main menu.</summary>
+    public MenuRow[] Stage = [];
+    public string StageNote = "";
 
     public static readonly string[] LevelNames = ["Off", "Low", "Medium", "Full"];
     static readonly string[] OnOff = ["Off", "On"];
@@ -35,10 +41,13 @@ public partial class Menu : PanelContainer
         _tabs = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill, TabFocusMode = FocusModeEnum.None };
         root.AddChild(_tabs);
 
-        var stage = Page("Stage");
-        foreach (var (track, title) in new[] { ("passo_del_falco", "Passo del Falco   3.9 km, tarmac, Alpine pass"), ("costa_dei_corvi", "Costa dei Corvi   4.0 km, tarmac, old coast road, very twisty"), ("test", "Test area   tarmac and gravel loop with a skidpad") })
-            Row(stage, new ButtonRow((Settings.Track == track ? "Restart:  " : "") + title, () => Go(track)));
-        Note(stage, "The clock starts after a five second countdown. {Reset car} puts you back on the road; the clock keeps running. Your best run is saved and drives along as a blue ghost.");
+        bool driven = Stage.Length > 0;
+        if (driven)
+        {
+            var stage = Page("Stage");
+            foreach (var row in Stage) Row(stage, row);
+            Note(stage, StageNote);
+        }
 
         var driving = Page("Driving");
         Toggle(driving, "Automatic gears", Settings.AutoGears, v => Settings.AutoGears = v);
@@ -52,7 +61,7 @@ public partial class Menu : PanelContainer
         var setup = Page("Setup");
         foreach (string name in Setups) Row(setup, new ButtonRow($"Fit {name} tyres", () => { Fit(name); Resume(); }));
         Slider(setup, "Brake balance (left = rear, right = front)", -0.15f, 0.15f, Settings.BrakeShift, v => Settings.BrakeShift = v, 0.01f);
-        Note(setup, "Tyres also change springs, ride height and brakes, and put the car back on the road. More brake at the rear swings the tail, more at the front is safer.");
+        Note(setup, (Setups.Length > 0 ? "Tyres also change springs, ride height and brakes, and put the car back on the road. " : driven ? "During a rally, tyres can only be changed between stages. " : "") + "More brake at the rear swings the tail, more at the front is safer.");
 
         var controls = Page("Controls");
         var head = new HBoxContainer(); controls.AddChild(head);
@@ -86,7 +95,7 @@ public partial class Menu : PanelContainer
 
         var bottom = new HBoxContainer();
         root.AddChild(bottom);
-        foreach (var (text, action) in new (string, Action)[] { ("Drive", () => Resume()), ("Quit", () => { Settings.Save(); GetTree().Quit(); }) })
+        foreach (var (text, action) in driven ? new (string, Action)[] { ("Drive", () => Resume()), ("Quit", () => { Settings.Save(); GetTree().Quit(); }) } : [("Back", () => Resume())])
         {
             var r = new ButtonRow(text, action, true) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             _bottom.Add(r); bottom.AddChild(r);
@@ -97,7 +106,7 @@ public partial class Menu : PanelContainer
         VisibilityChanged += () =>
         {
             StopCapture();
-            _stick = Vector2.Zero; _dpad.Clear(); _held = Vector2I.Zero;
+            LetGo();
             if (Visible) FocusFirst();
         };
         _tabs.TabChanged += _ => { if (Visible) FocusFirst(); };
@@ -127,108 +136,26 @@ public partial class Menu : PanelContainer
 
     public int Tab { get => _tabs.CurrentTab; set => _tabs.CurrentTab = value; }
     public int Tabs => _pages.Count;
-    public IReadOnlyList<MenuRow> Rows => _pages[Tab];
-    public MenuRow? Focused => GetViewport().GuiGetFocusOwner() as MenuRow;
-
-    void FocusFirst() => _pages[Tab][0].GrabFocus();
-    void Turn(int by) => Tab = Mathf.PosMod(Tab + by, Tabs);
-
-    void Move(int by)
-    {
-        // The page's rows from top to bottom, then the buttons below, and round again.
-        var at = Focused; var rows = _pages[Tab]; int n = rows.Count + 1;
-        int i = at == null ? 0 : _bottom.Contains(at) ? rows.Count : Math.Max(0, rows.IndexOf(at));
-        i = at == null ? 0 : Mathf.PosMod(i + by, n);
-        (i == rows.Count ? _bottom[0] : rows[i]).GrabFocus();
-    }
-
-    void Sideways(int by)
-    {
-        if (Focused is not { } at) { FocusFirst(); return; }
-        if (_bottom.Contains(at)) _bottom[Math.Clamp(_bottom.IndexOf(at) + by, 0, _bottom.Count - 1)].GrabFocus();
-        else at.Adjust(by);
-    }
-
-    readonly HashSet<JoyButton> _dpad = [];
-    Vector2 _stick;
-    Vector2I _held;
-    double _repeat;
-
-    /// <summary>Direction held on the gamepad, one axis at a time.</summary>
-    Vector2I Direction()
-    {
-        int x = (_dpad.Contains(JoyButton.DpadRight) ? 1 : 0) - (_dpad.Contains(JoyButton.DpadLeft) ? 1 : 0), y = (_dpad.Contains(JoyButton.DpadDown) ? 1 : 0) - (_dpad.Contains(JoyButton.DpadUp) ? 1 : 0);
-        if (x == 0 && y == 0) { if (Mathf.Abs(_stick.Y) > 0.55f && Mathf.Abs(_stick.Y) >= Mathf.Abs(_stick.X)) y = Mathf.Sign(_stick.Y); else if (Mathf.Abs(_stick.X) > 0.55f) x = Mathf.Sign(_stick.X); }
-        return y != 0 ? new(0, y) : new(x, 0);
-    }
-
-    void Step(Vector2I d) { if (d.Y != 0) Move(d.Y); else if (d.X != 0) Sideways(d.X); }
-
-    void Steer()
-    {
-        var d = Direction();
-        if (d == _held) return;
-        _held = d; _repeat = 0.38; // held a little longer, it repeats
-        Step(d);
-    }
+    public override IReadOnlyList<MenuRow> Rows => _pages[Tab];
+    protected override IReadOnlyList<MenuRow> Bottom => _bottom;
+    protected override void Turn(int by) { Tab = Mathf.PosMod(Tab + by, Tabs); MenuSound.Play(MenuSound.Kind.Move); }
+    protected override void Back() => Resume();
 
     public override void _Process(double delta)
     {
         if (!Visible) return;
         _ffbStatus.Text = $"Force feedback: {Ffb.Status}";
-        _help.Content = (_capture != null ? "" : "{Tabs} tabs   ") + (Focused?.Help ?? "{Accept} select") + (_capture != null ? "" : "   {Back} drive");
+        _help.Content = (_capture != null ? "" : "{Tabs} tabs   ") + (Focused?.Help ?? "{Accept} select") + (_capture != null ? "" : Stage.Length > 0 ? "   {Back} drive" : "   {Back} back");
         if (_capture is { } cap)
         {
             _timeLeft -= delta;
             cap.row.Waiting = $"{(cap.slot == BindingRow.Slot.Keyboard ? "press a key" : cap.row.Action == Controls.Wheel ? "turn right" : "press or move")}  {Mathf.CeilToInt(_timeLeft)}";
             if (_timeLeft <= 0) StopCapture();
         }
-        else if (_held != Vector2I.Zero && (_repeat -= delta) <= 0) { _repeat = 0.085; Step(_held); }
+        else base._Process(delta);
     }
 
-    public override void _Input(InputEvent e)
-    {
-        if (!Visible) return;
-        if (_capture != null) { Capture(e); return; }
-        bool used = true;
-        switch (e)
-        {
-            case InputEventKey { Pressed: true } k:
-                switch (k.PhysicalKeycode)
-                {
-                    case Key.Up: Move(-1); break;
-                    case Key.Down: Move(1); break;
-                    case Key.Left: Sideways(-1); break;
-                    case Key.Right: Sideways(1); break;
-                    case Key.Enter or Key.KpEnter or Key.Space when !k.Echo: Focused?.Accept(); break;
-                    case Key.Delete when !k.Echo: Focused?.Clear(); break;
-                    case Key.Q or Key.Pageup when !k.Echo: Turn(-1); break;
-                    case Key.E or Key.Pagedown when !k.Echo: Turn(1); break;
-                    case Key.Tab when !k.Echo: Turn(k.ShiftPressed ? -1 : 1); break;
-                    default: used = false; break;
-                }
-                break;
-            case InputEventJoypadButton b when Prompts.IsGamepad(b.Device):
-                if (b.ButtonIndex is JoyButton.DpadUp or JoyButton.DpadDown or JoyButton.DpadLeft or JoyButton.DpadRight) { if (b.Pressed) _dpad.Add(b.ButtonIndex); else _dpad.Remove(b.ButtonIndex); Steer(); }
-                else if (b.Pressed)
-                    switch (b.ButtonIndex)
-                    {
-                        case JoyButton.A: Focused?.Accept(); break;
-                        case JoyButton.B or JoyButton.Start: Resume(); break;
-                        case JoyButton.Y: Focused?.Clear(); break;
-                        case JoyButton.LeftShoulder: Turn(-1); break;
-                        case JoyButton.RightShoulder: Turn(1); break;
-                    }
-                break;
-            case InputEventJoypadMotion m when Prompts.IsGamepad(m.Device):
-                if (m.Axis == JoyAxis.LeftX) _stick.X = m.AxisValue; else if (m.Axis == JoyAxis.LeftY) _stick.Y = m.AxisValue;
-                Steer();
-                break;
-            default: used = false; break;
-        }
-        // Godot's own focus handling must not act on the same press again. (The scene may be gone after a stage change.)
-        if (used && IsInsideTree()) { Prompts.Notice(e); GetViewport().SetInputAsHandled(); }
-    }
+    protected override bool Takes(InputEvent e) { if (_capture == null) return false; Capture(e); return true; }
 
     // --- Setting a new key or button ---
 
@@ -244,7 +171,7 @@ public partial class Menu : PanelContainer
         row.WaitingSlot = slot;
         row.Waiting = "...";
         _timeLeft = 6; // gives up by itself, so nobody gets stuck without a keyboard
-        _dpad.Clear(); _held = Vector2I.Zero; _stick = Vector2.Zero;
+        LetGo();
         _rest.Clear();
         foreach (int id in Input.GetConnectedJoypads())
             for (int a = 0; a < 10; a++) _rest[(id, a)] = Input.GetJoyAxis(id, (JoyAxis)a);

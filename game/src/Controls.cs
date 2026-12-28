@@ -79,6 +79,8 @@ public sealed class Controls(Settings settings)
     readonly SteeringFilter _filter = new();
     /// <summary>When set, replaces the player. Used by the automatic check run.</summary>
     public Func<Vehicle, CarInput>? AutoDriver;
+    /// <summary>Drives the car after the finish, while the player looks at the result.</summary>
+    public Func<Vehicle, CarInput>? Takeover;
     /// <summary>Keeps the car on the start line. The throttle still works, so you can hold the revs.</summary>
     public bool Held;
     /// <summary>True while a real steering wheel is steering, so the one in the cabin should follow it exactly.</summary>
@@ -137,6 +139,7 @@ public sealed class Controls(Settings settings)
         car.Assists.BrakeShift = settings.BrakeShift;
         _filter.Help = settings.SteeringHelp;
         if (AutoDriver != null) return AutoDriver(car);
+        if (Takeover != null) { RealWheel = false; return Takeover(car); }
 
         if (Pressed("Shift up")) car.ShiftUp();
         if (Pressed("Shift down")) car.ShiftDown();

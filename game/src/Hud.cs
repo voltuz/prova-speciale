@@ -65,7 +65,7 @@ public partial class Hud : Control
         DrawRect(new Rect2(right - 124, 43, 124, 5), new Color(1, 1, 1, 0.25f)); DrawRect(new Rect2(right - 124, 43, 124 * done, 5), new Color("ffd54a"));
         foreach (float s in run.World.Route.File.Splits) DrawRect(new Rect2(right - 124 + 124 * s / run.World.Route.Length, 41, 2, 9), Colors.White);
 
-        if (run.State == StageRun.Phase.Finished) DrawResult(run, size); else DrawNotes(run, size);
+        if (run.State != StageRun.Phase.Finished) DrawNotes(run, size); // then the finish panel takes over
     }
 
     /// <summary>The next bends as a co-driver would call them: arrow, number (1 tight to 6 fast), distance.</summary>
@@ -96,17 +96,6 @@ public partial class Hud : Control
             if (k == 0) Text(new(x - 60, 10 + h + 15), below, 12, Colors.White, HorizontalAlignment.Center, w + 120);
             x += w + 6;
         }
-    }
-
-    void DrawResult(StageRun run, Vector2 size)
-    {
-        float w = 330, h = 96 + 18 * run.Splits.Count, x = (size.X - w) / 2, y = size.Y * 0.24f;
-        DrawRect(new Rect2(x, y, w, h), new Color(0.05f, 0.06f, 0.09f, 0.88f)); DrawRect(new Rect2(x, y, w, 4), new Color("ffd54a"));
-        Text(new(x, y + 28), run.NewBest ? "NEW BEST TIME" : "FINISH", 18, run.NewBest ? new Color("5fe07a") : Colors.White, HorizontalAlignment.Center, w);
-        string gap = run.PreviousBest is { } p ? $"   {run.Clock - p:+0.00;-0.00}" : "";
-        Text(new(x, y + 58), StageRun.Format(run.Clock) + gap, 26, Colors.White, HorizontalAlignment.Center, w);
-        for (int i = 0; i < run.Splits.Count; i++) Text(new(x, y + 78 + 18 * i), $"Split {i + 1}   {StageRun.Format(run.Splits[i])}", 13, new Color(1, 1, 1, 0.8f), HorizontalAlignment.Center, w);
-        Prompts.Text(this, new(x, y + h - 23), "{Reset car} drive it again   {Menu} menu", 12, new Color("ffd54a"), w, true);
     }
 
     void DrawReadout(Vehicle car, float x, float y)

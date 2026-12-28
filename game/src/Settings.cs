@@ -9,6 +9,11 @@ public sealed class Settings
     /// <summary>"test" for the test area, otherwise the name of a stage file.</summary>
     public string Track { get; set; } = "passo_del_falco";
 
+    /// <summary>What was driven last: Trial, Rally or Free.</summary>
+    public Mode Mode { get; set; }
+    /// <summary>Tyres chosen last for each stage, and for "rally".</summary>
+    public Dictionary<string, string> Tyres { get; set; } = [];
+
     /// <summary>Camera used last: 0 near, 1 far, 2 driver's seat.</summary>
     public int View { get; set; }
     public bool Maximized { get; set; }
@@ -51,7 +56,10 @@ public sealed class Settings
 
     /// <summary>Another place for the file, so a check can test saving without touching the player's settings.</summary>
     public static string? FileOverride;
-    static string FilePath => FileOverride ?? ProjectSettings.GlobalizePath("user://settings.json");
+    /// <summary>Another place for everything that is saved: settings, best times and leaderboards. For the menu check.</summary>
+    public static string? FolderOverride;
+    public static string Folder => FolderOverride ?? (FileOverride != null ? Path.GetDirectoryName(Path.GetFullPath(FileOverride))! : ProjectSettings.GlobalizePath("user://"));
+    static string FilePath => FileOverride ?? Path.Combine(Folder, "settings.json");
 
     /// <summary>Up to 0.0.7 saved data lived in the engine's own folder. Copies it once; the old files stay where they are.</summary>
     static void MoveIn()
@@ -68,7 +76,7 @@ public sealed class Settings
 
     public static Settings Load()
     {
-        if (FileOverride == null) MoveIn();
+        if (FileOverride == null && FolderOverride == null) MoveIn();
         Settings s = new();
         try
         {

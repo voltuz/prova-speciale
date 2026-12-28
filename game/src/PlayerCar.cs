@@ -22,6 +22,8 @@ public partial class PlayerCar : RigidBody3D, IGround
     readonly HandWheel _handWheel = new();
     Transform3D? _teleport;
     string _json = "";
+    /// <summary>The numbers of the car, as text for CarSpec.</summary>
+    public static string Data => Godot.FileAccess.GetFileAsString("res://data/stratos_gr4.json");
     public string[] Setups { get; private set; } = [];
     public string Setup { get; private set; } = "gravel";
     /// <summary>Smoothed acceleration in g: X = to the right, Y = forward. Cameras use it to show weight moving.</summary>
@@ -33,7 +35,7 @@ public partial class PlayerCar : RigidBody3D, IGround
 
     public override void _Ready()
     {
-        _json = Godot.FileAccess.GetFileAsString("res://data/stratos_gr4.json");
+        _json = Data;
         Setups = CarSpec.SetupNames(_json);
         var spec = CarSpec.Parse(_json, Setup);
         Sim = new Vehicle(spec);

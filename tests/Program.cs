@@ -419,6 +419,32 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         for (int i = 0; i < 90; i++) w.Update(1 / 60f, 0.1f); float small = w.Angle;
         return (swing < 45 && fastest < 521 && full is > 125 and < 131 && small is > 18 and < 45, $"flicking swings it {swing:F0} deg, full lock {full:F0}, slight steering {small:F0}");
     }),
+    ("leaderboard keeps the ten fastest in order", () =>
+    {
+        string file = Path.Combine(Path.GetTempPath(), $"rally_board_{Guid.NewGuid():N}.json");
+        try
+        {
+            var b = new Leaderboard(file); var places = new[] { 100f, 90, 110, 90 }.Select(t => b.Add(new Result { Time = t, Tyres = t == 90 ? "tarmac" : "" })).ToArray();
+            bool order = places is [1, 1, 3, 2];
+            for (int i = 0; i < 8; i++) b.Add(new Result { Time = 120 + i });
+            bool full = b.List.Count == 10 && b.Add(new Result { Time = 500 }) == 0 && b.Add(new Result { Time = 80 }) == 1 && b.List.Count == 10;
+            var again = new Leaderboard(file); bool kept = again.List.Select(r => r.Time).SequenceEqual(b.List.Select(r => r.Time)) && again.List[1].Tyres == "tarmac";
+            return (order && full && kept, $"places {string.Join(" ", places)}, saved and read back {again.List.Count}, fastest {again.List[0].Time}");
+        }
+        finally { File.Delete(file); }
+    }),
+    ("leaderboard takes in the old best time once and survives a broken file", () =>
+    {
+        string file = Path.Combine(Path.GetTempPath(), $"rally_board_{Guid.NewGuid():N}.json");
+        try
+        {
+            for (int i = 0; i < 3; i++) new Leaderboard(file).Adopt(new Result { Time = 171.25f });
+            var b = new Leaderboard(file); bool once = b.List.Count == 1; b.Add(new Result { Time = 160 }); b.Adopt(new Result { Time = 171.25f }); once &= b.List.Count == 2;
+            File.WriteAllText(file, "{ broken"); var c = new Leaderboard(file);
+            return (once && c.List.Count == 0 && c.Trouble != null && File.Exists(file + ".bad"), "added once, broken file set aside");
+        }
+        finally { File.Delete(file); File.Delete(file + ".bad"); }
+    }),
     ("same inputs give the same result", () =>
     {
         Vector3 Go() { var r = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel), 15); r.Run(6, q => new CarInput { Throttle = 0.8f, Steer = 0.2f * MathF.Sin(q.Time * 2) }); return r.S.Position; }

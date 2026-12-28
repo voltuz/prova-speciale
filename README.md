@@ -5,12 +5,17 @@ A PS1-inspired simcade rally game with one car, the Lancia Stratos HF Group 4. P
 - **Play:** double-click `play.bat`. It builds `build/Rally Game/Rally Game.exe` when something changed, then starts it. The exe also works on its own.
 - **Check everything:** `sh check.sh` in Git Bash. Add `shots <folder>` to save pictures too.
 
+## Modes
+- **Time trial:** one stage against your ghost. **Rally:** all stages in a row. **Free drive:** any stage or the test area, no clock.
+- Settings, best times and leaderboards are kept in `%APPDATA%/Rally Game`.
+
 ## Layout
 - `sim/`: car physics in plain C#, no engine code
 - `tests/`: physics tests, run without Godot
 - `game/`: the Godot 4.8 project
 - `game/data/stratos_gr4.json`: the car's numbers. Each one is marked as sourced or estimated; edit and restart to try changes.
 - `game/data/stages/`: one file per stage. A stage is a list of road pieces (length, bend, gradient, width, roughness, what is on each side); the game builds land, scenery, spectators and pace notes from it.
+- `game/textures/stage_*.png`: the photos in the stage menu, taken by the game itself (command in `CLAUDE.md`).
 - `tools/paint_stage.py`: paints the road, ground, house and sign textures.
 - `tools/build_stratos.py`: builds the car model. Rerun it in Blender after changing a shape (command at the top of the file).
 - `tools/build_cockpit.py` and `tools/paint_dials.py`: build the cabin and draw its gauges.

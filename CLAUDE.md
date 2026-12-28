@@ -26,9 +26,13 @@ The game itself, `<godot console exe> --path game -- <switches>`. Add `--headles
 - `--check [--track <stage>] [--tyres gravel|tarmac] [--trace] [--shots <folder>] [--portraits]`: a scripted driver does a lap or stage. `--portraits` skips the lap and photographs the car and cabin.
 - `--check-pad [--shots <folder>]` walks the whole menu with a pretend gamepad; with `--shots` it photographs every tab in each icon style.
 - `--check-input` presses real keys and clicks the menu; `--check-switch` changes between stage and test area.
+- `--check-menu <empty folder> [--shots <folder>]`: plays through the main menu, every mode, a finished stage and rally with a pretend gamepad. All saved files go to that folder.
 - `--check-ghost --track <stage>`: drives behind a ghost and fails if it flickers or shakes.
 - `--check-remember <file>`, run four times with the same new file: camera and window must come back as they were left (needs a window).
 - `--tour <folder> --track <stage> [--at 100,900] [--crowd 0-4]`: photographs a stage without driving it (needs a window, so not `--headless`).
+
+- `--photo <png> --track <stage> --at <metres>`: takes the stage photo for the menu (`game/textures/stage_<id>.png`, needs a window; import afterwards).
+- `--track <stage>` on its own skips the main menu and starts a time trial with the player's settings.
 
 Checks use default settings, stay muted and never touch the player's saved settings or best times. Without `--track` they use the test area; `--check-input` only works there.
 
@@ -52,11 +56,15 @@ python tools/paint_livery.py   # also paint_dials.py, paint_stage.py, paint_icon
 
 **Car data.** `game/data/stratos_gr4.json` is a base car plus `setups` (tarmac, gravel) whose values are laid over it: tyres, springs, ride height and brakes change together. Every value is tagged `[S]` sourced from the FIA form, `[W]` published elsewhere or `[E]` estimate; keep the tags honest. Unknown keys throw. `stratos_road.json` exists only so tests can compare the physics with published road car figures. Changing tyres creates a new `Vehicle`, so never cache `PlayerCar.Sim`.
 
-**Places to drive.** `Main` builds the scene in code (`main.tscn` is one node) and picks a `World` from `Settings.Track`: `TestArea` or `StageWorld`. `World` supplies surfaces by collider, start and reset poses, the road as points for the scripted driver, and `Refine`, which adds bumps and lost grip that the collision mesh is too coarse to hold.
+**From menu to stage.** `Main` builds the scene in code (`main.tscn` is one node). The static `Main._next` (a `Session`: mode, track, tyres) says what to build: null is the main menu (`FrontEnd` in front of a `Showroom`), anything else a drive. `Main.Load` sets it and reloads the scene; the `Rally` under way survives in a static too. In the main menu `_world`, `_car`, `_hud` and `_run` are null, and in free drive `_run` is null.
 
-**Stage pipeline.** `game/data/stages/<id>.json` lists road pieces like pace notes → `StageRoute` turns them into 2 m samples and derives the pace notes → `StageLand` computes ground height anywhere (hillsides, cliffs, river valleys) → `StageWorld` meshes land, road strip, barriers and bridges → `StageScenery` (same partial class) places village, trees, signs and people. Rivers are created where a piece has `bridge`. Ditches exist only in the road strip mesh; the land mesh ducks 3 m under that strip. So `StageLand.Height` is not the visible ground near the road: anything that stands on it must use `StageWorld.GroundHeight` or `Foot`, and the stage check drops a ray on every plant to prove it. `StageRun` handles countdown, splits, results and the ghost.
+**Places to drive.** `Main` picks a `World` from the session: `TestArea` or `StageWorld`. `World` supplies surfaces by collider, start and reset poses, the road as points for the scripted driver, and `Refine`, which adds bumps and lost grip that the collision mesh is too coarse to hold.
 
-A new stage also needs its button in `Menu` and its name in the stage tests in `tests/Program.cs`. Signs with place names are painted in `paint_stage.py` and chosen by `townSign` and `topSign`. `theme` (alps or coast) picks ground, rock, plants, houses and horizon; `seaSide` and `seaBelow` add the sea; `wander`, `rolling`, `ease` and per-piece `tighten` make a road irregular. Changing the generator must not move existing roads, or saved best times and ghosts stop fitting: compare `--map` output before and after.
+**Stage pipeline.** `game/data/stages/<id>.json` lists road pieces like pace notes → `StageRoute` turns them into 2 m samples and derives the pace notes → `StageLand` computes ground height anywhere (hillsides, cliffs, river valleys) → `StageWorld` meshes land, road strip, barriers and bridges → `StageScenery` (same partial class) places village, trees, signs and people. Rivers are created where a piece has `bridge`. Ditches exist only in the road strip mesh; the land mesh ducks 3 m under that strip. So `StageLand.Height` is not the visible ground near the road: anything that stands on it must use `StageWorld.GroundHeight` or `Foot`, and the stage check drops a ray on every plant to prove it. `StageRun` handles countdown, splits, the ghost and saving; `FinishPanel` shows the result.
+
+**Saved times.** `sim/Leaderboard.cs` keeps the ten best in `times_<stage>.json`; `best_<stage>.json` holds only the best run with its ghost, and `Boards.Stage` takes its time in if the list lacks it. Rally totals go in a file per number of stages, since totals over different stages don't compare. All paths go through `Settings.Folder`.
+
+A new stage also needs a line in `Stages.All` (`Session.cs`; the order is the rally order), a photo, and its name in the stage tests in `tests/Program.cs`. Signs with place names are painted in `paint_stage.py` and chosen by `townSign` and `topSign`. `theme` (alps or coast) picks ground, rock, plants, houses and horizon; `seaSide` and `seaBelow` add the sea; `wander`, `rolling`, `ease` and per-piece `tighten` make a road irregular. Changing the generator must not move existing roads, or saved best times and ghosts stop fitting: compare `--map` output before and after.
 
 **Spectators** (`StageCrowd`): each person is built from random choices and merged into one mesh per 40 m tile. `BuildCrowd(level)` can be called again at any time; the stage check tests every level. `RoadCrowd` are the ones who stand in the road and run at the last second. Hard rule: nobody can ever be hit. The stage check sends a car aiming at them at three speeds and fails on any contact.
 
@@ -64,7 +72,7 @@ A new stage also needs its button in `Menu` and its name in the stage tests in `
 
 **Rendering.** The picture is 480 lines, scaled up. All materials go through `Textures`, whose shader wobbles vertices and warps textures. Vertex colours are the actual paint on `Textures.Plain` meshes (`MeshBuffer` converts them to linear) but only shading on textured ones. Faces are single-sided.
 
-**Menu and hints.** Every menu line is a `MenuRow` that takes the focus as a whole; `Menu._Input` handles keyboard and gamepad itself, and `--check-pad` fails if a row ignores the accept button. On-screen hints must not name keys: write `{Handbrake}` or another action in a `Prompts.Text` / `PromptLabel` string and it draws the bound key or button for the device in use.
+**Menu and hints.** Every menu line is a `MenuRow` that takes the focus as a whole; `MenuBase` handles keyboard and gamepad itself for every screen (`FrontEnd`, `Menu`, `FinishPanel`). The settings tabs of `Menu` serve both the pause menu and the main menu, and `--check-pad` fails if a row ignores the accept button. On-screen hints must not name keys: write `{Handbrake}` or another action in a `Prompts.Text` / `PromptLabel` string and it draws the bound key or button for the device in use.
 
 **Force feedback** goes through SDL3 on its own thread (`ForceFeedback`), because Godot only offers rumble. It has never been tested on a real wheel.
 

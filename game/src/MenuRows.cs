@@ -39,7 +39,7 @@ public abstract partial class MenuRow : PanelContainer
 
     public override void _GuiInput(InputEvent e)
     {
-        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { GrabFocus(); Accept(); AcceptEvent(); }
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { GrabFocus(); AcceptEvent(); MenuSound.Play(MenuSound.Kind.Accept); Accept(); }
     }
 }
 
@@ -47,14 +47,24 @@ public partial class ButtonRow : MenuRow
 {
     readonly Action _do;
     readonly string _text;
-    public ButtonRow(string text, Action action, bool centred = false) : base("")
+    readonly string? _confirm;
+    readonly string _help;
+    readonly Label _label;
+    bool _asked;
+    /// <param name="confirm">When given, the first press only shows this text and the second one acts.</param>
+    public ButtonRow(string text, Action action, bool centred = false, string? confirm = null, string help = "{Accept} select") : base("")
     {
-        _do = action; _text = text;
-        Line.AddChild(new Label { Text = text, SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = centred ? HorizontalAlignment.Center : HorizontalAlignment.Left });
+        _do = action; _text = text; _confirm = confirm; _help = help;
+        Line.AddChild(_label = new Label { Text = text, SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = centred ? HorizontalAlignment.Center : HorizontalAlignment.Left });
+        FocusExited += () => { _asked = false; _label.Text = _text; };
     }
-    public override string State => _text;
-    public override void Accept() => _do();
-    public override string Help => "{Accept} select";
+    public override string State => _label.Text;
+    public override void Accept()
+    {
+        if (_confirm != null && !_asked) { _asked = true; _label.Text = _confirm; return; }
+        _do();
+    }
+    public override string Help => _help;
 }
 
 /// <summary>A choice out of a few, shown side by side: on and off, or the strength of a driving help.</summary>
@@ -63,7 +73,7 @@ public partial class ChoiceRow : MenuRow
     readonly Button[] _buttons;
     readonly Action<int> _set;
     int _index;
-    public ChoiceRow(string text, string[] options, int index, Action<int> set) : base(text)
+    public ChoiceRow(string text, string[] options, int index, Action<int> set, float nameWidth = 330) : base(text, nameWidth)
     {
         _set = set; _index = Math.Clamp(index, 0, options.Length - 1);
         var chosen = new StyleBoxFlat { BgColor = new Color("ffd54a"), ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 1, ContentMarginBottom = 1 };

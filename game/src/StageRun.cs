@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Godot;
+using RallySim;
 
 namespace RallyGame;
 
@@ -33,12 +34,25 @@ public partial class StageRun : Node
     public float GhostGap { get; private set; }
     int _index;
 
-    string File => ProjectSettings.GlobalizePath($"user://best_{World.Id}.json");
+    /// <summary>The leaderboard of this stage, the run just finished and its place there, 0 when it was too slow.</summary>
+    public Leaderboard Board { get; private set; } = null!;
+    public Result? Last { get; private set; }
+    public int Place { get; private set; }
+    /// <summary>Called once at the finish, after everything is saved.</summary>
+    public Action Done = () => { };
+    float _abs, _traction, _stability; bool _auto; // the strongest help at any moment of the run
+
+    public static Record? LoadBest(string stage)
+    {
+        string file = Boards.BestFile(stage);
+        try { return File.Exists(file) ? JsonSerializer.Deserialize<Record>(File.ReadAllText(file)) : null; }
+        catch (Exception e) when (e is JsonException or IOException) { GD.PushWarning($"Best time could not be read: {e.Message}"); return null; }
+    }
 
     public override void _Ready()
     {
-        try { if (Saving && System.IO.File.Exists(File)) Best = JsonSerializer.Deserialize<Record>(System.IO.File.ReadAllText(File)); }
-        catch (Exception e) when (e is JsonException or IOException) { GD.PushWarning($"Best time could not be read: {e.Message}"); }
+        if (Saving) Best = LoadBest(World.Id);
+        Board = Saving ? Boards.Stage(World.Id) : new Leaderboard(null);
         Restart();
     }
 
@@ -53,7 +67,9 @@ public partial class StageRun : Node
         _index = World.Route.StartIndex;
         Car.Teleport(World.StartPose);
         World.Daring?.Restart();
+        _abs = _traction = _stability = 0; _auto = false;
         Controls.Held = true;
+        Controls.Takeover = null;
         _ghost?.QueueFree();
         _ghost = null;
         if (Best is { Ghost.Length: > 14 })
@@ -94,6 +110,7 @@ public partial class StageRun : Node
         if (State == Phase.Finished) return;
 
         Clock += dt;
+        var help = Car.Sim.Assists; _abs = Mathf.Max(_abs, help.Abs); _traction = Mathf.Max(_traction, help.Traction); _stability = Mathf.Max(_stability, help.Stability); _auto |= help.AutoGears;
         if (Clock >= _track.Count / 7 * GhostStep)
         {
             var q = Car.GlobalBasis.GetRotationQuaternion();
@@ -114,11 +131,27 @@ public partial class StageRun : Node
         State = Phase.Finished;
         NewBest = Best == null || Clock < Best.Time;
         PreviousBest = Best?.Time;
-        if (!NewBest) return;
-        Best = new Record { Time = Clock, Splits = [.. Splits], Ghost = [.. _track] };
-        if (!Saving) return;
-        try { System.IO.File.WriteAllText(File, JsonSerializer.Serialize(Best)); }
-        catch (IOException e) { GD.PushWarning($"Best time could not be saved: {e.Message}"); }
+        Last = new Result { Time = Clock, Splits = [.. Splits], Date = DateTime.Now, Car = Car.Sim.Spec.Name, Tyres = Car.Setup, Abs = _abs, Traction = _traction, Stability = _stability, AutoGears = _auto };
+        Place = Board.Add(Last);
+        if (Board.Trouble is { } t) GD.PushWarning($"Leaderboard {t}");
+        if (NewBest)
+        {
+            Best = new Record { Time = Clock, Splits = [.. Splits], Ghost = [.. _track] };
+            try { if (Saving) File.WriteAllText(Boards.BestFile(World.Id), JsonSerializer.Serialize(Best)); }
+            catch (IOException e) { GD.PushWarning($"Best time could not be saved: {e.Message}"); }
+        }
+        Controls.Takeover = RollOut;
+        Done();
+    }
+
+    /// <summary>Follows the road past the finish and stops well before it ends.</summary>
+    CarInput RollOut(Vehicle v)
+    {
+        float speed = v.ForwardSpeed; var p = Car.GlobalPosition;
+        if (speed < 1) return new CarInput { Brake = 1, Handbrake = 1, ClutchPedal = 1 };
+        var to = World.Point(Math.Min(_index + (int)((6 + speed * 0.5f) / StageRoute.Step), World.Count - 1)) - new Vector2(p.X, p.Z);
+        float angle = new Vector2(-Car.GlobalBasis.Z.X, -Car.GlobalBasis.Z.Z).AngleTo(to), left = Mathf.Max((World.Count - 1 - _index) * StageRoute.Step - 35, 4);
+        return new CarInput { Brake = Mathf.Clamp(speed * speed / (2 * left) / 9, 0.12f, 1), Steer = Mathf.Clamp(angle * 1.2f, -v.Spec.MaxSteer, v.Spec.MaxSteer) };
     }
     public float? PreviousBest { get; private set; }
 

@@ -10,7 +10,19 @@ public partial class Main : Node3D
     Controls _controls = null!;
     readonly ForceFeedback _ffb = new();
     World _world = null!;
-    static string? _next; // where to go after the scene reloads, for the checks, which don't save settings
+    static Session? _next;    // what to load when the scene comes up again; null is the main menu
+    static Rally? _rally;     // the rally under way, if any
+    static bool _started;     // false only until the first scene of this program run is up
+    Session? _session;        // what is being driven now; null in the main menu
+    FrontEnd? _front;
+    FinishPanel? _finish;
+    bool _leaving;
+    public FrontEnd? Front => _front;
+    public Menu Menu => _menu;
+    public FinishPanel? Finish => _finish;
+    public StageRun? Run => _run;
+    public Session? Driving => _session;
+    public Rally? Rallying => _rally;
     public PlayerCar Car => _car;
     public bool IsStage => _run != null;
     public CarCamera Camera => _camera;
@@ -32,13 +44,34 @@ public partial class Main : Node3D
         bool switching = args.Contains("--check-switch");
         bool pad = args.Contains("--check-pad");
         bool ghost = args.Contains("--check-ghost"); lap |= ghost;
-        _checking = lap || keys || switching || pad || args.Contains("--tour"); // checks never read or change the player's settings
+        _checking = lap || keys || switching || pad || args.Contains("--tour") || args.Contains("--photo"); // checks never read or change the player's settings
         if (Array.IndexOf(args, "--check-remember") is var file and >= 0) { Settings.FileOverride = args[file + 1]; AddChild(new RememberCheck(this)); }
+        int folder = Array.IndexOf(args, "--check-menu"); bool menus = folder >= 0;
+        if (menus) Settings.FolderOverride = args[folder + 1]; // plays like a person, but with its own saved files
         _settings = _checking ? DefaultSettings() : Settings.Load();
-        if (_checking) { _settings.Volume = 0; _settings.Track = _next ?? (Array.IndexOf(args, "--track") is var t and >= 0 ? args[t + 1] : "test"); } // checks stay silent
+        if (_checking || menus) _settings.Volume = 0; // checks stay silent
+        if (!_started)
+        {
+            // The game starts in the main menu; the checks and "--track" go straight to a place.
+            string? track = Array.IndexOf(args, "--track") is var t and >= 0 ? args[t + 1] : _checking ? Stages.Test : Settings.FileOverride != null ? _settings.Track : null;
+            if (track != null) _next = new(track == Stages.Test ? Mode.Free : Mode.Trial, track);
+            _started = true;
+        }
+        _session = _next;
         _controls = new Controls(_settings);
         Prompts.Settings = _settings;
         AddChild(new Prompts());
+        AddChild(new MenuSound());
+        if (menus && MenuCheck.Current == null) GetTree().Root.CallDeferred(Node.MethodName.AddChild, new MenuCheck());
+        if (menus) MenuCheck.Current = this;
+        if (_settings.Maximized && GetWindow().Mode == Window.ModeEnum.Windowed) GetWindow().Mode = Window.ModeEnum.Maximized;
+        var ui = new CanvasLayer { Layer = 1 };
+        AddChild(ui);
+        _post = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/post.gdshader") };
+        var rect = new ColorRect { Material = _post, MouseFilter = Control.MouseFilterEnum.Ignore };
+        ui.AddChild(rect);
+        rect.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        if (_session == null) { BuildMenu(ui); return; }
 
         var sky = new Color("9cc8e8");
         _env = new Godot.Environment
@@ -52,40 +85,45 @@ public partial class Main : Node3D
 
         var world = new Node3D { ProcessMode = ProcessModeEnum.Pausable };
         AddChild(world);
-        _world = _settings.Track == "test" || !Godot.FileAccess.FileExists($"res://data/stages/{_settings.Track}.json") ? new TestArea() : new StageWorld(_settings.Track) { Crowd = _settings.Crowd, OnRoad = _settings.InTheRoad };
+        _world = !Godot.FileAccess.FileExists($"res://data/stages/{_session.Track}.json") ? new TestArea() : new StageWorld(_session.Track) { Crowd = _settings.Crowd, OnRoad = _settings.InTheRoad };
         world.AddChild(_world);
         _car = new PlayerCar { Controls = _controls, Ffb = _ffb, Settings = _settings, World = _world };
         world.AddChild(_car);
-        _car.Fit(_world.BestSetup);
+        _car.Fit(_session.Tyres is { } tyres && _car.Setups.Contains(tyres) ? tyres : _world.BestSetup);
         _car.GlobalTransform = _world.StartPose;
-        if (_settings.Maximized && GetWindow().Mode == Window.ModeEnum.Windowed) GetWindow().Mode = Window.ModeEnum.Maximized;
         _camera = new CarCamera { Car = _car, Controls = _controls, View = Math.Clamp(_settings.View, 0, 2), ViewChanged = v => { _settings.View = v; if (!_checking) _settings.Save(); } };
         world.AddChild(_camera);
         _camera.MakeCurrent();
         AddChild(new CarAudio { Car = _car, Camera = _camera, Settings = _settings, Name = "CarAudio" });
 
-        var ui = new CanvasLayer { Layer = 1 };
-        AddChild(ui);
-        _post = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/post.gdshader") };
-        var rect = new ColorRect { Material = _post, MouseFilter = Control.MouseFilterEnum.Ignore };
-        ui.AddChild(rect);
-        rect.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _hud = new Hud { Car = _car, Camera = _camera, Settings = _settings };
         ui.AddChild(_hud);
-        _menu = new Menu { Settings = _settings, Ffb = _ffb, Changed = Apply, Resume = () => Pause(false), Fit = Fit, Setups = _car.Setups, Go = Go, Visible = false };
-        ui.AddChild(_menu);
-
         if (_world is StageWorld stage)
         {
             stage.CarNow = () => { var t = _car.GetGlobalTransformInterpolated(); return (t.Origin, t.Basis.Orthonormalized(), _car.LinearVelocity); };
-            _run = new StageRun { Car = _car, World = stage, Controls = _controls, Hud = _hud, Saving = !_checking };
-            world.AddChild(_run);
-            _hud.Run = _run;
+            if (_session.Mode != Mode.Free)
+            {
+                _run = new StageRun { Car = _car, World = stage, Controls = _controls, Hud = _hud, Saving = !_checking, Done = Finished };
+                world.AddChild(_run);
+                _hud.Run = _run;
+            }
         }
 
+        bool rally = _rally != null;
+        _menu = new Menu { Settings = _settings, Ffb = _ffb, Changed = Apply, Resume = () => Pause(false), Fit = Fit, Setups = rally ? [] : _car.Setups, Visible = false };
+        _menu.Stage = rally
+            ? [new ButtonRow("Continue", () => Pause(false)), new ButtonRow("Abandon the rally and go to the main menu", Home, confirm: "Really abandon the rally? Press again")]
+            : [new ButtonRow("Continue", () => Pause(false)), new ButtonRow(_run != null ? "Restart the stage" : "Back to the start", () => { Pause(false); Restart(); }), new ButtonRow("Main menu", Home)];
+        _menu.StageNote = rally ? "{Reset car} puts you back on the road; the clock keeps running. Stages can't be restarted during a rally."
+            : _run != null ? "The clock starts after a five second countdown. {Reset car} puts you back on the road; the clock keeps running. Your best run is saved and drives along as a blue ghost."
+            : "No clock here. {Reset car} puts you back on the road.";
+        ui.AddChild(_menu);
+
         Apply();
-        if (_run == null) _hud.Say("{Throttle} {Brake} {Steer} drive   {Handbrake} handbrake   {Camera} camera\n{Change tyres} change tyres   {Next surface} next surface   {Reset car} reset   {Menu} menu", 9);
+        if (_run == null && _world is StageWorld) _hud.Say("{Throttle} {Brake} {Steer} drive   {Handbrake} handbrake   {Camera} camera\n{Change tyres} change tyres   {Reset car} back to the road   {Menu} menu", 9);
+        else if (_run == null) _hud.Say("{Throttle} {Brake} {Steer} drive   {Handbrake} handbrake   {Camera} camera\n{Change tyres} change tyres   {Next surface} next surface   {Reset car} reset   {Menu} menu", 9);
         if (Array.IndexOf(args, "--tour") is var q and >= 0 && _world is StageWorld sw) AddChild(new StageTour(sw, _camera, _car, _hud, args[q + 1]));
+        if (Array.IndexOf(args, "--photo") is var ph and >= 0) AddChild(new StagePhoto(_world, _camera, _car, _hud, args[ph + 1]));
         if (switching)
         {
             if (SwitchCheck.Current == null) GetTree().Root.CallDeferred(Node.MethodName.AddChild, new SwitchCheck());
@@ -97,6 +135,27 @@ public partial class Main : Node3D
         if (keys) AddChild(new InputCheck(_car, _camera, _menu, _settings, _ffb, (TestArea)_world));
     }
 
+    /// <summary>The main menu, with the car in its garage. No stage is loaded.</summary>
+    void BuildMenu(CanvasLayer ui)
+    {
+        GetTree().Paused = false;
+        _rally = null;
+        var dark = new Color("0c0d10");
+        _env = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = dark, AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color("8a94a8"), AmbientLightEnergy = 0.42f };
+        AddChild(new WorldEnvironment { Environment = _env });
+        AddChild(new DirectionalLight3D { RotationDegrees = new(-62, 28, 0), LightEnergy = 0.55f, LightColor = new Color("fff0d8"), ShadowEnabled = true, DirectionalShadowMaxDistance = 20 });
+        var room = new Showroom(); AddChild(room);
+        _menu = new Menu { Settings = _settings, Ffb = _ffb, Changed = Apply, Visible = false };
+        _front = new FrontEnd
+        {
+            Settings = _settings, Room = room, Go = Drive, OpenSettings = () => { _front!.Visible = false; _menu.Visible = true; },
+            Quit = () => { _settings.Save(); GetTree().Quit(); },
+        };
+        _menu.Resume = () => { _menu.Visible = false; _front.Visible = true; _settings.Save(); };
+        ui.AddChild(_front); ui.AddChild(_menu);
+        Apply();
+    }
+
     static Settings DefaultSettings() => new() { Bindings = Controls.Defaults() };
 
     void Apply()
@@ -104,15 +163,17 @@ public partial class Main : Node3D
         RenderingServer.GlobalShaderParameterSet("ps1_wobble", _settings.Wobble);
         RenderingServer.GlobalShaderParameterSet("ps1_warp", _settings.Warp);
         _post.SetShaderParameter("strength", _settings.Dither);
+        _ffb.Use(_settings.ForceFeedback > 0 ? _controls.WheelDevice : null);
+        if (_session == null) return; // the rest is about the place being driven
         _env.FogDepthEnd = Mathf.Lerp(900, 170, _settings.Fog) * _world.FogScale;
         _env.FogDepthBegin = _env.FogDepthEnd * 0.3f;
         if (_world is StageWorld place && (place.Crowd != _settings.Crowd || place.OnRoad != _settings.InTheRoad)) { place.OnRoad = _settings.InTheRoad; place.BuildCrowd(_settings.Crowd); }
-        _ffb.Use(_settings.ForceFeedback > 0 ? _controls.WheelDevice : null);
     }
 
     void Pause(bool on)
     {
         GetTree().Paused = on;
+        if (_finish != null) _finish.Visible = !on;
         _menu.Visible = on;
         if (on) { _ffb.Force = 0; return; }
         _controls.Settle();
@@ -124,7 +185,7 @@ public partial class Main : Node3D
         if (e is InputEventJoypadButton && !Prompts.IsGamepad(e.Device)) return;
         bool menu = e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape }
                     or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start };
-        if (menu && !_menu.Capturing) Pause(!GetTree().Paused);
+        if (menu && _session != null && !_leaving && !_menu.Capturing) Pause(!GetTree().Paused);
     }
 
     public override void _Process(double delta)
@@ -136,7 +197,7 @@ public partial class Main : Node3D
             _settings.Maximized = !_settings.Maximized;
             _settings.Save();
         }
-        if (GetTree().Paused) return;
+        if (GetTree().Paused || _session == null || _leaving) return;
         if (_controls.Pressed("Telemetry")) _hud.Telemetry = !_hud.Telemetry;
         if (_controls.Pressed("Reset car") || _car.GlobalPosition.Y < -60) ResetToRoad();
         if (_controls.Pressed("Change tyres"))
@@ -150,19 +211,74 @@ public partial class Main : Node3D
         }
     }
 
-    /// <summary>Loads another stage, or the test area.</summary>
-    public void Go(string track)
+    // --- From one place to the next ---
+
+    /// <summary>Loads a place directly, without the menus: a time trial, or a free drive in the test area.</summary>
+    public void Go(string track) => Load(new(track == Stages.Test ? Mode.Free : Mode.Trial, track));
+
+    /// <summary>Starts what the player chose in the main menu and remembers it for next time.</summary>
+    void Drive(Session choice)
     {
-        _settings.Track = _next = track;
+        _settings.Mode = choice.Mode;
+        if (choice.Mode != Mode.Rally) _settings.Track = choice.Track;
+        if (choice.Tyres != null) _settings.Tyres[choice.Mode == Mode.Rally ? "rally" : choice.Track] = choice.Tyres;
+        _rally = choice.Mode == Mode.Rally ? new Rally() : null;
+        Load(_rally != null ? choice with { Track = _rally.Route[0].Id } : choice);
+    }
+
+    void Home() { _rally = null; Load(null); }
+
+    /// <summary>Builds the scene anew. The picture stands still while a stage loads, so it says what is coming first.</summary>
+    async void Load(Session? next)
+    {
+        if (_leaving) return;
+        _leaving = true; _next = next; _ffb.Force = 0;
         if (!_checking) _settings.Save();
+        GetTree().Paused = true;
+        _menu.Visible = false; if (_front != null) _front.Visible = false; if (_finish != null) _finish.Visible = false;
+        var cover = new CanvasLayer { Layer = 2 }; AddChild(cover);
+        var dark = new ColorRect { Color = new Color("14151a") }; cover.AddChild(dark); dark.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        string where = next == null ? "" : Stages.Find(next.Track).Name + (_rally != null ? $"\nstage {_rally.Done.Count + 1} of {_rally.Route.Length}" : "");
+        var text = new Label { Text = where + "\n\nLoading...", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; text.AddThemeFontSizeOverride("font_size", 22);
+        cover.AddChild(text); text.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         GetTree().Paused = false;
         GetTree().ReloadCurrentScene();
     }
 
+    /// <summary>The car crossed the finish line. Everything is counted at once; the panel follows a moment later.</summary>
+    async void Finished()
+    {
+        var run = _run!; var rally = _rally; int place = 0; Leaderboard? board = null;
+        rally?.Done.Add(run.Last!);
+        if (rally is { Next: null }) { board = _checking ? new Leaderboard(null) : Boards.Rally(); place = board.Add(rally.Sum()); if (board.Trouble is { } t) GD.PushWarning($"Rally leaderboard {t}"); }
+        await ToSignal(GetTree().CreateTimer(1.1, false), SceneTreeTimer.SignalName.Timeout);
+        if (_leaving || run.State != StageRun.Phase.Finished || _finish != null) return; // already driving again
+        _finish = new FinishPanel
+        {
+            Run = run, Rally = rally, RallyPlace = place, RallyBoard = board, Setups = _car.Setups, Home = Home, Pause = () => Pause(true),
+            Again = () => { if (rally != null) { _rally = new Rally(); Load(_session! with { Track = _rally.Route[0].Id, Tyres = _car.Setup }); } else Restart(); },
+            Next = tyres => Load(new(Mode.Rally, rally!.Next!.Id, tyres)),
+        };
+        _hud.Visible = false; // the panel says it all
+        _hud.GetParent().AddChild(_finish);
+        _hud.GetParent().MoveChild(_finish, _hud.GetIndex() + 1); // under the pause menu
+    }
+
+    /// <summary>Back to the start line: a new run on a stage, or simply the start of a free drive.</summary>
+    void Restart()
+    {
+        _finish?.QueueFree(); _finish = null; _hud.Visible = true;
+        if (_run != null) _run.Restart(); else _car.Teleport(_world.StartPose);
+        _controls.Settle();
+        _camera.CallDeferred(CarCamera.MethodName.Snap);
+    }
+
     void Fit(string setup)
     {
+        if (_rally != null) { _hud.Say("In a rally, tyres can only be changed between stages"); return; }
         // New tyres mean a new start on a stage.
-        if (_run != null) { _car.Fit(setup); _run.Restart(); _camera.CallDeferred(CarCamera.MethodName.Snap); _hud.Say($"{setup.Capitalize()} tyres fitted"); }
+        if (_run != null) { _car.Fit(setup); Restart(); _hud.Say($"{setup.Capitalize()} tyres fitted"); }
         else Fit(setup, _world.ResetPose(_car.GlobalPosition));
     }
 
@@ -176,8 +292,8 @@ public partial class Main : Node3D
 
     void ResetToRoad()
     {
-        if (_run is { State: not StageRun.Phase.Running }) _run.Restart(); // at the finish, R starts again
-        else _car.Teleport(_world.ResetPose(_car.GlobalPosition));
+        if (_run is { State: not StageRun.Phase.Running }) { if (_rally == null) Restart(); return; } // at the finish, R starts again
+        _car.Teleport(_world.ResetPose(_car.GlobalPosition));
         _camera.CallDeferred(CarCamera.MethodName.Snap);
     }
 

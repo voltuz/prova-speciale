@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 (2026-12-28)
+- **Main menu:** the game now opens in a garage with the car on a turntable. Choose a mode, a stage and tyres; your last choices are preselected. The pause menu leads back there.
+- **Modes:** time trial as before; rally, every stage in a row with times added up; free drive without a clock.
+- **Rally rules:** no restarts, and tyres can only be changed between stages. Leaving ends the rally, but asks first.
+- **Leaderboards:** your ten best runs per stage and for the rally, with date, tyres and driving helps. Your best times so far are already in them.
+- **Stages:** each shows a photo, a map, a height profile and your best time.
+- **Finish:** the car stops by itself while you see your place on the leaderboard and choose what to do next.
+- **Sound:** small clicks in all menus.
+
 ## 0.1.2 (2026-12-28)
 - **Fewer people in the road:** their number no longer grows with the crowd. About 20 per stage, in small groups with room between them, and a setting of its own from None to Many.
 

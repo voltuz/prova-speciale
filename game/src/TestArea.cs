@@ -54,11 +54,14 @@ public partial class TestArea : World
         return y;
     }
 
-    public override void _Ready()
-    {
-        Road = new RoadPath([
+    /// <summary>The loop seen from above. The menu draws its map from it.</summary>
+    public static RoadPath NewRoad() => new([
             new(-170, -160), new(-70, -190), new(40, -155), new(110, -195), new(195, -150), new(165, -55), new(205, 45),
             new(170, 165), new(70, 140), new(0, 200), new(-105, 175), new(-190, 195), new(-205, 95), new(-130, 20), new(-205, -60)], 1.5f);
+
+    public override void _Ready()
+    {
+        Road = NewRoad();
         _roadY = new float[Road.Points.Length];
         for (int i = 0; i < _roadY.Length; i++) _roadY[i] = RoadHeight(i);
         _padY = Hills(PadCentre.X, PadCentre.Y);

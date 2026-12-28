@@ -1,0 +1,76 @@
+using Godot;
+using RallySim;
+
+namespace RallyGame;
+
+/// <summary>Trial: one stage against the clock and your ghost. Rally: every stage in a row. Free: no clock.</summary>
+public enum Mode { Trial, Rally, Free }
+
+/// <summary>What to load next. Without tyres, the ones that suit the place are fitted.</summary>
+public sealed record Session(Mode Mode, string Track, string? Tyres = null);
+
+/// <summary>A place to drive as the menus show it. The test area has no route.</summary>
+public sealed class StageInfo(string id, string about)
+{
+    public readonly string Id = id, About = about;
+    StageRoute? _route;
+    public StageRoute? Route => Id == Stages.Test ? null : _route ??= StageRoute.Parse(Godot.FileAccess.GetFileAsString($"res://data/stages/{Id}.json"));
+    public string Name => Route?.File.Name ?? "Test area";
+    public string Tyres => Route?.File.Surface ?? "gravel";
+    public Texture2D? Photo => ResourceLoader.Exists($"res://textures/stage_{Id}.png") ? GD.Load<Texture2D>($"res://textures/stage_{Id}.png") : null;
+}
+
+/// <summary>The one list of stages, in rally order. Every menu, leaderboard and rally follows it.</summary>
+public static class Stages
+{
+    public const string Test = "test";
+    public static readonly StageInfo[] All =
+    [
+        new("passo_del_falco", "Alpine pass: river valley, village, forest climb, four hairpins and a cliff road."),
+        new("costa_dei_corvi", "Old coast road, very twisty: cliffs above the sea, a fishing village and olive terraces."),
+    ];
+    public static readonly StageInfo TestArea = new(Test, "A loop of tarmac and gravel with two jumps, and a skidpad in the middle.");
+    public static StageInfo Find(string id) => All.FirstOrDefault(s => s.Id == id) ?? TestArea;
+}
+
+/// <summary>A rally under way. It survives loading the next stage and ends when the player leaves.</summary>
+public sealed class Rally
+{
+    public readonly StageInfo[] Route = Stages.All;
+    public readonly List<Result> Done = [];
+    public StageInfo? Next => Done.Count < Route.Length ? Route[Done.Count] : null;
+    public float Total => Done.Sum(r => r.Time);
+
+    /// <summary>The whole rally as one line for its leaderboard: total time, a split per stage, the strongest helps used.</summary>
+    public Result Sum() => new()
+    {
+        Time = Total, Splits = [.. Done.Select(r => r.Time)], Date = DateTime.Now, Car = Done[0].Car,
+        Tyres = Done.All(r => r.Tyres == Done[0].Tyres) ? Done[0].Tyres : "mixed",
+        Abs = Done.Max(r => r.Abs), Traction = Done.Max(r => r.Traction), Stability = Done.Max(r => r.Stability), AutoGears = Done.Any(r => r.AutoGears == true),
+    };
+}
+
+/// <summary>Where best times are kept.</summary>
+public static class Boards
+{
+    /// <summary>The best run of a stage with its ghost.</summary>
+    public static string BestFile(string stage) => Path.Combine(Settings.Folder, $"best_{stage}.json");
+
+    public static Leaderboard Stage(string id)
+    {
+        var board = Open($"times_{id}.json");
+        // Up to 0.1.2 only the best run was saved. Its file's date is the day it was driven.
+        if (StageRun.LoadBest(id) is { } best) board.Adopt(new Result { Time = best.Time, Splits = best.Splits, Date = File.GetLastWriteTime(BestFile(id)) });
+        return board;
+    }
+
+    /// <summary>Totals only compare over the same number of stages, so a longer rally starts a new list.</summary>
+    public static Leaderboard Rally() => Open($"times_rally_{Stages.All.Length}_stages.json");
+
+    static Leaderboard Open(string file)
+    {
+        var board = new Leaderboard(Path.Combine(Settings.Folder, file));
+        if (board.Trouble is { } t) GD.PushWarning($"Leaderboard {file} {t}");
+        return board;
+    }
+}
