@@ -8,7 +8,7 @@ public partial class Main : Node3D
 {
     Settings _settings = null!;
     Controls _controls = null!;
-    readonly ForceFeedback _ffb = new();
+    readonly ForceFeedback _ffb = ForceFeedback.Shared;
     World _world = null!;
     static Session? _next;    // what to load when the scene comes up again; null is the main menu
     static Rally? _rally;     // the rally under way, if any
@@ -327,5 +327,9 @@ public partial class Main : Node3D
         if (what == NotificationWMCloseRequest && !_checking) _settings?.Save();
     }
 
-    public override void _ExitTree() => _ffb.Dispose();
+    public override void _ExitTree()
+    {
+        _ffb.Force = 0;
+        if (!_leaving) _ffb.Quit(); // otherwise the next scene goes on using it
+    }
 }

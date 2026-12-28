@@ -86,7 +86,7 @@ A new stage also needs a line in `Stages.All` (`Session.cs`; the order is the ra
 
 **Menu and hints.** Every menu line is a `MenuRow` that takes the focus as a whole; `MenuBase` handles keyboard and gamepad itself for every screen (`FrontEnd`, `Menu`, `FinishPanel`). The settings tabs of `Menu` serve both the pause menu and the main menu, and `--check-pad` fails if a row ignores the accept button. On-screen hints must not name keys: write `{Handbrake}` or another action in a `Prompts.Text` / `PromptLabel` string and it draws the bound key or button for the device in use.
 
-**Force feedback** goes through SDL3 on its own thread (`ForceFeedback`), because Godot only offers rumble. It has never been tested on a real wheel.
+**Force feedback** goes through SDL3 on its own thread (`ForceFeedback`), because Godot only offers rumble. One instance and one thread serve the whole program: SDL cannot open a wheel again once the thread that first opened it has ended. A positive SDL level turns the wheel left. Wheels stop even an endless effect after 65 seconds without reporting it, so it is started again every 20. Tested on a Thrustmaster T300RS.
 
 ## Project rules
 

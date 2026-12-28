@@ -176,8 +176,8 @@ public partial class Menu : MenuBase
         _timeLeft = 6; // gives up by itself, so nobody gets stuck without a keyboard
         LetGo();
         _rest.Clear();
-        foreach (int id in Input.GetConnectedJoypads())
-            for (int a = 0; a < 10; a++) _rest[(id, a)] = Input.GetJoyAxis(id, (JoyAxis)a);
+        foreach (int id in Binding.Joysticks)
+            for (int a = 0; a < 10; a++) if (Binding.Awake(id, a)) _rest[(id, a)] = Input.GetJoyAxis(id, (JoyAxis)a);
     }
 
     void StopCapture()
@@ -211,12 +211,17 @@ public partial class Menu : MenuBase
         // Start always belongs to the menu, so it can always cancel.
         if (pad && e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start }) { StopCapture(); return; }
         if (slot == BindingRow.Slot.Keyboard || slot == BindingRow.Slot.Gamepad && !Prompts.IsGamepad(e.Device)) return;
-        string Device() => slot == BindingRow.Slot.Gamepad ? "" : Input.GetJoyGuid(e.Device);
+        string Device() => slot == BindingRow.Slot.Gamepad ? "" : Binding.GuidOf(e.Device);
         bool steering = row.Action == Controls.Wheel;
         if (e is InputEventJoypadButton { Pressed: true } b && !steering) Finish(new Binding { Kind = BindKind.Button, Device = Device(), Code = (int)b.ButtonIndex });
         else if (e is InputEventJoypadMotion m)
         {
-            float rest = _rest.GetValueOrDefault((m.Device, (int)m.Axis));
+            if (!_rest.TryGetValue((m.Device, (int)m.Axis), out float rest) && !Prompts.IsGamepad(m.Device))
+            {
+                // Never moved before: it jumps from 0 to where it really rests, which must not count as being pressed.
+                if (!Binding.Unmoved(m.AxisValue)) _rest[(m.Device, (int)m.Axis)] = m.AxisValue;
+                return;
+            }
             if (Mathf.Abs(m.AxisValue - rest) < (steering ? 0.15f : 0.5f)) return;
             // Pedals rest at -1, 0 or 1 depending on the maker. A steering wheel always rests at 0.
             float from = steering ? 0 : Mathf.Round(rest);

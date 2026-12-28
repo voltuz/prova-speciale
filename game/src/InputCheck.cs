@@ -36,6 +36,12 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         ffb.Use("check");
         for (int i = 0; i < 100 && ffb.Status == "Off"; i++) await Task.Delay(50); // real time, it runs on its own thread
         Expect(ffb.Status.StartsWith("No force") || ffb.Status.StartsWith("Active"), $"force feedback library loads: {ffb.Status}");
+        string first = ffb.Status;
+        ffb.Use(null);
+        for (int i = 0; i < 100 && ffb.Status != "Off"; i++) await Task.Delay(50);
+        bool released = ffb.Status == "Off"; ffb.Use("check");
+        for (int i = 0; i < 100 && ffb.Status == "Off"; i++) await Task.Delay(50);
+        Expect(released && ffb.Status == first, $"force feedback can be switched off and on again: {ffb.Status}");
         ffb.Use(null);
         var audio = (CarAudio)GetTree().Root.FindChild("CarAudio", true, false);
         Expect(audio.Running, "the sound thread is running");
@@ -127,6 +133,26 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         await Tap(Godot.Key.H);
         Expect(settings.Bindings["Handbrake"].Any(b => b.IsKey && b.Code == (int)Godot.Key.H) && !settings.Bindings["Handbrake"].Any(b => b.Code == (int)Godot.Key.Space),
                "the handbrake can be moved to another key");
+
+        // Pedals of a real wheel: silent until touched, then they jump from 0 to where they rest, at either end or at 0.
+        const int wheel = 7; Binding.PretendWheel = wheel;
+        async Task Axis(int axis, params float[] values) { foreach (float v in values) { Input.ParseInputEvent(new InputEventJoypadMotion { Device = wheel, Axis = (JoyAxis)axis, AxisValue = v }); await Wait(0.05); } }
+        var pedals = new Controls(settings); int pedal = 1; string wrong = "";
+        foreach (var (rest, end) in new[] { (1f, -1f), (-1f, 1f), (0f, 1f) })
+        {
+            float On(float part) => Mathf.Lerp(rest, end, part);
+            menu.Rows.OfType<BindingRow>().First(r => r.Action == "Throttle").GrabFocus();
+            await Tap(Godot.Key.Right); await Tap(Godot.Key.Right); await Tap(Godot.Key.Enter);
+            await Axis(pedal, 0, On(0.02f), On(0.3f), On(0.6f), On(1));
+            var made = settings.Bindings["Throttle"].FirstOrDefault(b => b.Device == "pretend");
+            float full = pedals.Value("Throttle"); await Axis(pedal, On(0.5f)); float half = pedals.Value("Throttle"); await Axis(pedal, rest); float idle = pedals.Value("Throttle");
+            await Axis(pedal, 0); Binding.Forget(wheel); float untouched = pedals.Value("Throttle"); // as after starting the game again
+            if (menu.Capturing || made?.Code != pedal || full < 0.99f || Mathf.Abs(half - 0.5f) > 0.06f || idle > 0 || untouched > 0)
+                wrong += $" resting at {rest}: {made?.From} to {made?.To}, full {full:F2}, half {half:F2}, off {idle:F2}, untouched {untouched:F2};";
+            pedal++;
+        }
+        settings.Bindings["Throttle"].RemoveAll(b => b.Device == "pretend"); Binding.PretendWheel = null;
+        Expect(wrong == "", $"wheel pedals work whichever way they report{wrong}");
         await Tap(Godot.Key.Escape);
         Expect(!menu.Visible && !GetTree().Paused, "Esc closes the menu");
         await Wait(0.1);

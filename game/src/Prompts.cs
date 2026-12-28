@@ -58,7 +58,7 @@ public partial class Prompts : Node
     }
 
     public override void _ExitTree() => Input.JoyConnectionChanged -= Changed;
-    void Changed(long device, bool connected) => Refresh();
+    void Changed(long device, bool connected) { Binding.Forget((int)device); Refresh(); }
 
     public override void _Input(InputEvent e) => Notice(e);
 

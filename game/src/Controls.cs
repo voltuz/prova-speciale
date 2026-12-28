@@ -19,9 +19,10 @@ public sealed class Binding
     {
         if (Kind == BindKind.Key) return Input.IsPhysicalKeyPressed((Key)Code) ? 1 : 0;
         float best = 0;
-        foreach (int id in Input.GetConnectedJoypads())
+        foreach (int id in Joysticks)
         {
-            if (Device == "" ? !Input.IsJoyKnown(id) : Input.GetJoyGuid(id) != Device) continue;
+            if (Device == "" ? !Input.IsJoyKnown(id) : GuidOf(id) != Device) continue;
+            if (Kind == BindKind.Axis && !Awake(id, Code)) continue;
             float v = Kind == BindKind.Button
                 ? (Input.IsJoyButtonPressed(id, (JoyButton)Code) ? 1 : 0)
                 : (Input.GetJoyAxis(id, (JoyAxis)Code) - From) / (To - From);
@@ -29,6 +30,23 @@ public sealed class Binding
         }
         return best;
     }
+
+    // Until an axis moves for the first time it reads 0, wherever it really is. A pedal that rests at an end stop
+    // would count as half pressed, so an axis is worth nothing until it has reported a position.
+    static readonly HashSet<(int device, int axis)> _awake = [];
+    public static bool Awake(int device, int axis)
+    {
+        if (!Unmoved(Input.GetJoyAxis(device, (JoyAxis)axis))) _awake.Add((device, axis));
+        return _awake.Contains((device, axis));
+    }
+    public static bool Unmoved(float value) => Mathf.Abs(value) < 0.001f;
+    /// <summary>For a device that was plugged in or out: its axes start again at 0.</summary>
+    public static void Forget(int device) => _awake.RemoveWhere(a => a.device == device);
+
+    /// <summary>A steering wheel that isn't there, for the automatic checks.</summary>
+    public static int? PretendWheel;
+    public static IEnumerable<int> Joysticks => PretendWheel is { } id ? [id] : Input.GetConnectedJoypads();
+    public static string GuidOf(int device) => device == PretendWheel ? "pretend" : Input.GetJoyGuid(device);
 
     public string Label => Kind switch
     {

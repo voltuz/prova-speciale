@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1 (2026-12-28)
+- **Fixed:** pedals of a steering wheel could be set the wrong way round, with full throttle when off the pedal. Many pedals stay silent until first touched and then jump to their resting position, which the menu took for a press.
+- **Fixed:** such a pedal no longer counts as half pressed between starting the game and first touching it.
+- **Fixed:** force feedback worked only until the first drive was loaded, so there was none at all while driving. It also pushed the wrong way, away from the centre.
+- **Fixed:** force feedback went silent after 65 seconds, the longest a wheel keeps up one effect.
+- **Force feedback** comes back by itself if the wheel is switched on later or was disconnected.
+
 ## 0.5.0 (2026-12-28)
 - **Replay:** after every stage, also in a rally, "Watch the replay" shows the whole run again, with the near, far and driver's cameras. You can pause it and skip five seconds back or forward.
 - **TV cameras:** a fourth view, on by default, shows the run like a rally broadcast. Cameramen stand at almost every bend: on the verge, on banks and cliffs, between the spectators, some with a camera left on the ground. Every run is cut together anew.
