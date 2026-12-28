@@ -52,6 +52,7 @@ public partial class StageRun : Node
         _track.Clear();
         _index = World.Route.StartIndex;
         Car.Teleport(World.StartPose);
+        World.Daring?.Restart();
         Controls.Held = true;
         _ghost?.QueueFree();
         _ghost = null;

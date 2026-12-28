@@ -11,6 +11,11 @@ public partial class StageWorld
     /// <summary>Index into CrowdLevels.</summary>
     public int Crowd = 2;
     public int People { get; private set; }
+    /// <summary>Whether some stand in the road and run at the last second.</summary>
+    public bool OnRoad = true;
+    public RoadCrowd? Daring { get; private set; }
+    /// <summary>Position and velocity of the car, once there is one.</summary>
+    public Func<(Vector3 at, Basis facing, Vector3 velocity)>? CarNow;
     Node3D? _crowd;
 
     /// <summary>Where each spectator stands. For the automatic check.</summary>
@@ -21,9 +26,13 @@ public partial class StageWorld
     static readonly Color[] Tops = [new("c8322c"), new("2f62b5"), new("e8c23a"), new("efece0"), new("2f7d45"), new("d9742b"), new("7a4a90"), new("2c2f38"), new("6fb0d0"), new("d98aa6"), new("8a6b4a"), new("566247")];
     static readonly Color[] Legs = [new("2d3850"), new("3d5478"), new("25262b"), new("6b5a45"), new("8b8574"), new("4a4f58"), new("a08c6a")];
 
+    public enum Act { Own, RunA, RunMid, RunB, Cheer, Look }
+
     /// <summary>One person at the origin, facing -Z, about 45 choices rolled from the random numbers.</summary>
-    static void Person(MeshBuffer m, Transform3D at, Random rng, bool summer)
+    /// <param name="act">Own: their own way of standing. The others are frames for people who move; the person stays the same.</param>
+    public static void Person(MeshBuffer m, Transform3D at, Random rng, bool summer, Act act = Act.Own)
     {
+        var extra = new Random(rng.Next()); // for choices only some poses need, so that every frame shows the same person
         float R() => (float)rng.NextDouble();
         T Of<T>(T[] a) => a[rng.Next(a.Length)];
         bool woman = R() < 0.47f, child = R() < 0.09f;
@@ -44,8 +53,11 @@ public partial class StageWorld
         {
             Vector3 foot = new(s * stance, 0.05f, s * 0.03f), knee = new(s * stance * 0.95f, 0.45f, -0.01f), top0 = new(s * 0.085f, hip, 0);
             bool bare = skirt || shorts;
+            float swing = act switch { Act.RunA => s, Act.RunB => -s, _ => 0 };
+            if (act is Act.RunA or Act.RunB) { foot = swing > 0 ? new(s * 0.08f, 0.17f, -0.44f) : new(s * 0.08f, 0.44f, 0.44f); knee = swing > 0 ? new(s * 0.09f, 0.55f, -0.30f) : new(s * 0.09f, 0.44f, 0.05f); }
+            else if (act == Act.RunMid) { foot = s > 0 ? new(0.08f, 0.05f, 0.05f) : new(-0.08f, 0.40f, 0.26f); knee = s > 0 ? new(0.09f, 0.45f, -0.05f) : new(-0.09f, 0.48f, -0.12f); }
             Limb(foot, knee, 0.115f, bare ? skin : legs); Limb(knee, top0, 0.145f, skirt ? skin : legs);
-            Box(foot.X, 0.035f, -0.04f, 0.10f, 0.08f, 0.25f, shoes);
+            Box(foot.X, foot.Y - 0.015f, foot.Z - 0.04f - s * 0.03f * (act == Act.Own ? 1 : 0), 0.10f, 0.08f, 0.25f, shoes);
         }
         if (skirt) { Color cloth0 = Of(Tops); m.Cone(t, 0.52f, 0.92f, 0.25f, 0.15f, 7, cloth0.Darkened(0.15f), cloth0); }
 
@@ -65,6 +77,7 @@ public partial class StageWorld
 
         // Arms: hanging, folded, on the hips, waving, clapping, taking a picture, or holding a flag
         Color sleeve = jacket ? coat : top; int pose = rng.Next(10);
+        pose = act switch { Act.Own => pose, Act.Cheer => 4, Act.Look => pose is 4 or 5 or 6 or 8 ? pose : pose < 3 ? 8 : 5, _ => 0 };
         for (int s = -1; s <= 1; s += 2)
         {
             Vector3 a = new(s * (shoulder / 2 + 0.03f), 1.37f, 0), elbow, hand;
@@ -79,12 +92,18 @@ public partial class StageWorld
                 case 8: elbow = new(s * 0.30f, 1.24f, -0.16f); hand = new(s * 0.09f, 1.55f, -0.27f); break;                                          // camera
                 default: if (s > 0) { elbow = new(0.32f, 1.20f, -0.16f); hand = new(0.30f, 1.45f, -0.30f); } else { elbow = new(-0.27f, 1.10f, 0.02f); hand = new(-0.26f, 0.84f, -0.04f); } break; // flag
             }
+            if (act is Act.RunA or Act.RunB)
+            {
+                bool ahead = act == Act.RunA ? s < 0 : s > 0; // arms swing against the legs
+                elbow = ahead ? new(s * 0.27f, 1.13f, -0.14f) : new(s * 0.29f, 1.15f, 0.24f); hand = ahead ? new(s * 0.17f, 1.34f, -0.34f) : new(s * 0.27f, 0.97f, 0.05f);
+            }
+            else if (act == Act.RunMid) { elbow = new(s * 0.29f, 1.11f, 0.05f); hand = new(s * 0.24f, 1.10f, -0.20f); }
             Limb(a, elbow, 0.105f, sleeve); Limb(elbow, hand, 0.085f, sleeves ? sleeve : skin); Box(hand.X, hand.Y, hand.Z, 0.09f, 0.09f, 0.09f, skin);
         }
         if (pose == 8) { Box(0, 1.57f, -0.30f, 0.17f, 0.11f, 0.08f, new("1e1f24")); Box(0, 1.57f, -0.36f, 0.08f, 0.08f, 0.07f, new("50545e")); }
         if (pose == 9)
         {
-            Limb(new(0.30f, 1.35f, -0.30f), new(0.36f, 2.35f, -0.34f), 0.03f, new("8b6b45")); Color[] flag = R() < 0.6f ? [new("1c7a46"), new("f0efe8"), new("ce2024")] : [Of(Tops), Of(Tops), Of(Tops)];
+            Limb(new(0.30f, 1.35f, -0.30f), new(0.36f, 2.35f, -0.34f), 0.03f, new("8b6b45")); Color[] flag = extra.NextDouble() < 0.6 ? [new("1c7a46"), new("f0efe8"), new("ce2024")] : [Tops[extra.Next(Tops.Length)], Tops[extra.Next(Tops.Length)], Tops[extra.Next(Tops.Length)]];
             for (int k = 0; k < 3; k++) foreach (var f in new[] { Vector3.Forward, Vector3.Back }) { Vector3 o = new(0.36f + 0.2f * k, 1.98f, -0.34f + 0.04f * (k % 2)), w = new(0.2f, 0, 0.04f - 0.08f * (k % 2)), h = new(0, 0.38f, 0); m.Quad(t * o, t * (o + w), t * (o + h), t * (o + w + h), flag[k], t.Basis * f); }
         }
 
@@ -136,6 +155,7 @@ public partial class StageWorld
         Crowd = Math.Clamp(level, 0, CrowdLevels.Length - 1);
         _crowd?.QueueFree(); _crowd = null; Standing.Clear(); People = 0;
         float size = CrowdSize[Crowd];
+        Daring = null;
         if (size == 0) return;
         AddChild(_crowd = new Node3D { Name = "Crowd" });
         var rng = new Random(33); float R() => (float)rng.NextDouble(); var spots = new Dictionary<(int, int), List<(Transform3D at, int seed)>>();
@@ -181,6 +201,8 @@ public partial class StageWorld
             bool home = Route.Piece[i].Look is "village" or "harbour";
             if (R() < (home ? 0.75f : 0.13f) * more) Group(i, R() < 0.5f ? -1 : 1, home ? 2.5f * size : 1 + 2.4f * R() * more, home ? 2.6f : 3.4f, home ? 2.5f : 5, home ? 4 : 1);
         }
+
+        if (OnRoad) _crowd.AddChild(Daring = new RoadCrowd(this, size, Coast));
 
         bool summer = Coast; var tiles = spots.ToArray(); var meshes = new MeshBuffer[tiles.Length];
         Parallel.For(0, tiles.Length, k => { var m = meshes[k] = new MeshBuffer(); var (cx, cz) = tiles[k].Key; var centre = new Vector3(cx * 40 + 20, 0, cz * 40 + 20); foreach (var (at, seed) in tiles[k].Value) Person(m, at.Translated(-centre), new Random(seed), summer); });

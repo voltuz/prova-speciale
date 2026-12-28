@@ -16,6 +16,8 @@ public partial class CheckRun(PlayerCar car, World area, Controls controls, CarC
     float _time, _air, _maxAir, _worstTilt = 1, _maxOff, _slowest = 99;
     int _start = -1, _last, _progress, _shot;
     string? _shots;
+    int _runs;
+    float _lastRun;
     bool _trace;
     float _nextTrace;
 
@@ -67,6 +69,25 @@ public partial class CheckRun(PlayerCar car, World area, Controls controls, CarC
             if (air + road > 0) crowd += $" [{air} not on the ground, {road} on the road]";
         }
         stage.BuildCrowd(before);
+
+        // The daring ones against a driver who aims at them, slow, fast and flat out. Nobody may be touched.
+        var daring = stage.Daring!; var route = stage.Route; string aimed = "";
+        foreach (float v in new[] { 6f, 25f, 48f })
+        {
+            daring.Restart(); float side = 0, s = 0, end = route.FinishIndex * StageRoute.Step;
+            for (; s < end; s += v / 60)
+            {
+                int i = Math.Clamp((int)(s / StageRoute.Step), 0, route.Count - 2); float t = s / StageRoute.Step - i; var d = new Vector3(route.Dir[i].X, 0, route.Dir[i].Y); var right = new Vector3(-d.Z, 0, d.X);
+                var next = daring.Runners.Where(r => !r.Passed && r.At_m > route.At(i) + 2).MinBy(r => r.At_m); // steer at whoever is next, wherever they run
+                float aim = next == null ? 0 : Mathf.Clamp(route.Side(next.Index, next.Where.X, next.Where.Z), -5, 5); side = Mathf.MoveToward(side, aim, 4f / 60);
+                var a = route.Pos[i]; var b = route.Pos[i + 1]; var at = new Vector3(Mathf.Lerp(a.X, b.X, t), Mathf.Lerp(a.Y, b.Y, t) + 0.45f, Mathf.Lerp(a.Z, b.Z, t)) + right * side;
+                daring.Step(1 / 60f, at, Basis.LookingAt(d, Vector3.Up), d * v);
+            }
+            float closest = daring.Runners.Min(r => r.Closest); int still = daring.Runners.Count(r => !r.Ran);
+            aimed += $" at {v * 3.6f:F0} km/h {closest:F2} m"; _plantsBad |= closest < 0.25f || still > 0; if (still > 0) aimed += $" ({still} never moved)";
+        }
+        daring.Restart();
+        _plants += $"; {daring.Runners.Count} in the road, closest call with a car aiming at them:{aimed}";
         _plants += $"; spectators:{crowd}";
     }
 
@@ -122,8 +143,14 @@ public partial class CheckRun(PlayerCar car, World area, Controls controls, CarC
 
     public override void _Process(double delta)
     {
-        if (_shots != null && _shot < 9 && _time > 3 + _shot * 7) { camera.View = _shot % 3; Capture($"drive{_shot++}"); }
+        if (_shots != null && area is not StageWorld && _shot < 9 && _time > 3 + _shot * 7) { camera.View = _shot % 3; Capture($"drive{_shot++}"); }
         int n = _start < 0 ? int.MaxValue : Goal;
+        // Pictures of people running, two of each: just starting and nearly clear.
+        if (_shots != null && _runs < 10 && _time > 3 && area is StageWorld { Daring: { } daring })
+        {
+            var near = daring.Runners.FirstOrDefault(r => r.Ran && !r.Passed && r.Where.DistanceTo(car.GlobalPosition) is > 5 and < 17);
+            if (near != null && _time - _lastRun > (_runs % 2 == 1 ? 0.18f : 4)) { camera.View = 0; _lastRun = _time; Capture($"run{_runs++}"); }
+        }
         bool portraits = OS.GetCmdlineUserArgs().Contains("--portraits"); // only the pictures of the car
         if (!portraits && _progress < n && _time < MaxTime) return;
         SetProcess(false);
@@ -181,6 +208,12 @@ public partial class CheckRun(PlayerCar car, World area, Controls controls, CarC
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 GetViewport().GetTexture().GetImage().SavePng($"{_shots}/menu{t}.png");
             }
+        }
+        if (area is StageWorld { Daring: { } daring })
+        {
+            // How it went in the real drive.
+            var ran = daring.Runners.Where(r => r.Ran).ToArray(); var spare = ran.Where(r => r.Spare < 50).Select(r => r.Spare).Order().ToArray(); bool fine = ran.Length >= daring.Runners.Count - 1 && daring.Runners.All(r => r.Closest > 0.25f) && spare.Length > 5 && spare[spare.Length / 2] is > 0.15f and < 0.75f;
+            ok &= fine; GD.Print($"CHECK {(fine ? "PASS" : "FAIL")}: {ran.Length} of {daring.Runners.Count} ran from the road, clear of it {spare.FirstOrDefault():F2} to {spare.LastOrDefault():F2} s before the car, typically {(spare.Length > 0 ? spare[spare.Length / 2] : 0):F2} s; {daring.Runners.Count(r => r.Leapt)} had to leap, nearest {daring.Runners.Min(r => r.Closest):F2} m");
         }
         GetTree().Quit(ok ? 0 : 1);
     }

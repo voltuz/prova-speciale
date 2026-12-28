@@ -58,7 +58,7 @@ python tools/paint_livery.py   # also paint_dials.py, paint_stage.py, paint_icon
 
 A new stage also needs its button in `Menu` and its name in the stage tests in `tests/Program.cs`. Signs with place names are painted in `paint_stage.py` and chosen by `townSign` and `topSign`. `theme` (alps or coast) picks ground, rock, plants, houses and horizon; `seaSide` and `seaBelow` add the sea; `wander`, `rolling`, `ease` and per-piece `tighten` make a road irregular. Changing the generator must not move existing roads, or saved best times and ghosts stop fitting: compare `--map` output before and after.
 
-**Spectators** (`StageCrowd`): each person is built from random choices and merged into one mesh per 40 m tile. `BuildCrowd(level)` can be called again at any time; the stage check tests every level.
+**Spectators** (`StageCrowd`): each person is built from random choices and merged into one mesh per 40 m tile. `BuildCrowd(level)` can be called again at any time; the stage check tests every level. `RoadCrowd` are the ones who stand in the road and run at the last second. Hard rule: nobody can ever be hit. The stage check sends a car aiming at them at three speeds and fails on any contact.
 
 **Sound.** `EngineSound` synthesises everything sample by sample with pipe models, no recordings. `CarAudio` fills the buffer from its own thread; the game thread only sets the volatile inputs through `Vehicle.Feed`.
 

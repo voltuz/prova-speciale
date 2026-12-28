@@ -52,7 +52,7 @@ public partial class Main : Node3D
 
         var world = new Node3D { ProcessMode = ProcessModeEnum.Pausable };
         AddChild(world);
-        _world = _settings.Track == "test" || !Godot.FileAccess.FileExists($"res://data/stages/{_settings.Track}.json") ? new TestArea() : new StageWorld(_settings.Track) { Crowd = _settings.Crowd };
+        _world = _settings.Track == "test" || !Godot.FileAccess.FileExists($"res://data/stages/{_settings.Track}.json") ? new TestArea() : new StageWorld(_settings.Track) { Crowd = _settings.Crowd, OnRoad = _settings.CrowdOnRoad };
         world.AddChild(_world);
         _car = new PlayerCar { Controls = _controls, Ffb = _ffb, Settings = _settings, World = _world };
         world.AddChild(_car);
@@ -77,6 +77,7 @@ public partial class Main : Node3D
 
         if (_world is StageWorld stage)
         {
+            stage.CarNow = () => { var t = _car.GetGlobalTransformInterpolated(); return (t.Origin, t.Basis.Orthonormalized(), _car.LinearVelocity); };
             _run = new StageRun { Car = _car, World = stage, Controls = _controls, Hud = _hud, Saving = !_checking };
             world.AddChild(_run);
             _hud.Run = _run;
@@ -105,7 +106,7 @@ public partial class Main : Node3D
         _post.SetShaderParameter("strength", _settings.Dither);
         _env.FogDepthEnd = Mathf.Lerp(900, 170, _settings.Fog) * _world.FogScale;
         _env.FogDepthBegin = _env.FogDepthEnd * 0.3f;
-        if (_world is StageWorld place && place.Crowd != _settings.Crowd) place.BuildCrowd(_settings.Crowd);
+        if (_world is StageWorld place && (place.Crowd != _settings.Crowd || place.OnRoad != _settings.CrowdOnRoad)) { place.OnRoad = _settings.CrowdOnRoad; place.BuildCrowd(_settings.Crowd); }
         _ffb.Use(_settings.ForceFeedback > 0 ? _controls.WheelDevice : null);
     }
 

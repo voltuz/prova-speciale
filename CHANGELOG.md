@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.1 (2026-12-28)
+- **Daring spectators:** some stand in the road and run at the last second, then turn round and cheer; many stroll back once you have passed. However you drive, nobody can be hit. There are more of them with bigger crowds, and they can be switched off in the Picture tab.
+
 ## 0.1.0 (2026-12-28)
 - **Second stage:** Costa dei Corvi, 4 km of old coast road: cliffs above the sea, a knot of corners down to a cove, a fishing village with its harbour, two hairpins through olive terraces, a fast stretch inland, the twisty cape with its lighthouse and a last descent to the water.
 - **Livelier roads:** bends that tighten or open, small kinks and quick left-right runs, and straights that wander, dip and rise. Passo del Falco is unchanged.

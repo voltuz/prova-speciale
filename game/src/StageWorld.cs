@@ -233,6 +233,10 @@ public partial class StageWorld(string id) : World
         return Route.Bridge[i] == 0 && d < Half(i) + StageLand.Strip - Near * 1.42f ? y - 3 : y;
     }
 
+    public Vector3 OnGround(int i, float side) => Foot(i, side);
+    /// <summary>Whether a house, a church or another large thing stands here.</summary>
+    public bool Occupied(Vector3 p) => _taken.Any(q => q.at.DistanceTo(new(p.X, p.Z)) < q.radius - 0.9f);
+
     /// <summary>A point beside the road on the finished ground, for things to stand on.</summary>
     Vector3 Foot(int i, float side) { var p = Beside(i, side); return p with { Y = GroundHeight(p.X, p.Z) }; }
 

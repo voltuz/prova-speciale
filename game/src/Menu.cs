@@ -74,6 +74,7 @@ public partial class Menu : PanelContainer
         Row(picture, new ChoiceRow("Button icons", icons, Array.IndexOf(icons, Settings.Icons), i => { Settings.Icons = icons[i]; Changed0(); }));
         Toggle(picture, "Speed and revs on screen in the driver's view", Settings.CockpitReadout, v => Settings.CockpitReadout = v);
         Row(picture, new ChoiceRow("Spectators", StageWorld.CrowdLevels, Settings.Crowd, i => { Settings.Crowd = i; Changed(); }));
+        Toggle(picture, "Daring spectators who stand in the road", Settings.CrowdOnRoad, v => Settings.CrowdOnRoad = v);
         Slider(picture, "Vertex wobble", 0, 1, Settings.Wobble, v => Settings.Wobble = v);
         Slider(picture, "Texture warping", 0, 1, Settings.Warp, v => Settings.Warp = v);
         Slider(picture, "Dithering", 0, 1, Settings.Dither, v => Settings.Dither = v);

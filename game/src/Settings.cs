@@ -39,6 +39,8 @@ public sealed class Settings
 
     /// <summary>Spectators along the stages: 0 none, 1 few, 2 normal, 3 many, 4 huge.</summary>
     public int Crowd { get; set; } = 2;
+    /// <summary>Some spectators stand in the road and run at the last second.</summary>
+    public bool CrowdOnRoad { get; set; } = true;
 
     /// <summary>Which gamepad buttons to draw: Auto, PlayStation or Xbox.</summary>
     public string Icons { get; set; } = "Auto";
