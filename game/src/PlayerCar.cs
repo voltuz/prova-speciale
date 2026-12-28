@@ -12,7 +12,7 @@ public partial class PlayerCar : RigidBody3D, IGround
     public Controls Controls = null!;
     public ForceFeedback Ffb = null!;
     public Settings Settings = null!;
-    public Node3D Cabin { get; private set; } = null!;
+    public CarModel Model { get; private set; } = null!;
     public Dictionary<Rid, Surface> Surfaces = null!;
 
     readonly Node3D[] _hubs = new Node3D[4], _spin = new Node3D[4];
@@ -48,9 +48,8 @@ public partial class PlayerCar : RigidBody3D, IGround
         AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.15f, 0.42f, 1.4f) }, Position = new(0, ground + 0.88f, 0.05f) });
 
         _ray = new PhysicsRayQueryParameters3D { Exclude = [GetRid()] };
-        var shell = GreyBox.Body(spec);
-        AddChild(shell);
-        Cabin = shell.GetNode<Node3D>("Cabin");
+        Model = new CarModel(spec);
+        AddChild(Model);
         for (int i = 0; i < 4; i++)
         {
             _hubs[i] = new Node3D { PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
@@ -64,7 +63,7 @@ public partial class PlayerCar : RigidBody3D, IGround
         for (int i = 0; i < 4; i++)
         {
             _spin[i]?.QueueFree();
-            _spin[i] = GreyBox.Wheel(Sim.Spec, i < 2 ? Sim.Spec.WidthFront : Sim.Spec.WidthRear);
+            _spin[i] = CarModel.Wheel(Sim.Spec, i < 2, i % 2 == 0);
             _hubs[i].AddChild(_spin[i]);
         }
     }
@@ -137,6 +136,7 @@ public partial class PlayerCar : RigidBody3D, IGround
 
     public override void _Process(double delta)
     {
+        Model.BrakeLights(LastInput.Brake > 0.05f);
         for (int i = 0; i < 4; i++)
         {
             var w = Sim.Wheels[i];

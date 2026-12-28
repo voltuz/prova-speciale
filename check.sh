@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs every automatic check: physics tests, then a lap inside Godot without a window.
-# "sh check.sh shots <folder>" also opens a window briefly and saves pictures.
+# "sh check.sh shots <folder>" also opens two windows briefly: one saves pictures, one checks the (muted) sound in real time.
 cd "$(dirname "$0")" || exit 1
 DOTNET="${DOTNET:-/c/Program Files/dotnet/dotnet}"
 GODOT="${GODOT:-$(find "$LOCALAPPDATA/Microsoft/WinGet/Packages" -iname 'Godot*console*.exe' 2>/dev/null | head -1)}"
@@ -12,10 +12,12 @@ OUT=$(mktemp -d)
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --tyres tarmac > "$OUT/lap2.txt" 2>&1; echo $? > "$OUT/d") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check-input > "$OUT/keys.txt" 2>&1; echo $? > "$OUT/c") &
 [ "$1" = shots ] && (timeout 60 "$GODOT" --fixed-fps 60 --disable-vsync --path game -- --check --shots "$2" > "$OUT/shots.txt" 2>&1) &
+[ "$1" = shots ] && (timeout 40 "$GODOT" --path game -- --check-input --realtime > "$OUT/sound.txt" 2>&1) &
 wait
 grep -E 'FAIL|passed' "$OUT/physics.txt"
 grep -E 'CHECK|ERROR|Exception' "$OUT/lap.txt" "$OUT/lap2.txt" -h | sort -u | head -20
 grep -E 'INPUT|ERROR|Exception' "$OUT/keys.txt" | sort -u | head -20
+[ -f "$OUT/shots.txt" ] && grep -hE 'gaps in' "$OUT/sound.txt"
 [ -f "$OUT/shots.txt" ] && grep -E 'ERROR|WARNING|Exception' "$OUT/shots.txt" | sort -u | head
 cp "$OUT/lap.txt" "${TMPDIR:-/tmp}/rally_lap.txt"
 [ "$(cat "$OUT/a")$(cat "$OUT/b")$(cat "$OUT/c")$(cat "$OUT/d")" = 0000 ]

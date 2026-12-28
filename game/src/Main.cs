@@ -26,6 +26,7 @@ public partial class Main : Node3D
         bool lap = args.Contains("--check"), keys = args.Contains("--check-input");
         _checking = lap || keys; // checks never read or change the player's settings
         _settings = _checking ? DefaultSettings() : Settings.Load();
+        if (_checking) _settings.Volume = 0; // checks stay silent
         _controls = new Controls(_settings);
 
         var sky = new Color("9cc8e8");
@@ -48,6 +49,7 @@ public partial class Main : Node3D
         _camera = new CarCamera { Car = _car, Controls = _controls };
         world.AddChild(_camera);
         _camera.MakeCurrent();
+        AddChild(new CarAudio { Car = _car, Camera = _camera, Settings = _settings, Name = "CarAudio" });
 
         var ui = new CanvasLayer { Layer = 1 };
         AddChild(ui);

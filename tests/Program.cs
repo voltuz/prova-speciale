@@ -67,6 +67,28 @@ float BrakeDistance(Surface s, float abs, string? setup = null)
     return (peak < 10, $"worst angle {peak:F1} deg, hands off");
 }
 
+if (args is ["--wav", var folder])
+{
+    // Renders test sounds for analysis: steady notes, then a run through the gears with a lift at the end.
+    void Save(string name, float seconds, Action<EngineSound, float> drive)
+    {
+        const int Fs = 44100; var e = new EngineSound(Fs); int n = (int)(seconds * Fs); var l = new float[n]; var r = new float[n];
+        for (int i = 0; i < n; i += 256) { drive(e, i / (float)Fs); int c = Math.Min(256, n - i); e.Fill(l.AsSpan(i, c), r.AsSpan(i, c)); }
+        using var w = new BinaryWriter(File.Create(Path.Combine(folder, name + ".wav")));
+        w.Write("RIFF"u8); w.Write(36 + n * 4); w.Write("WAVEfmt "u8); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(Fs); w.Write(Fs * 4); w.Write((short)4); w.Write((short)16); w.Write("data"u8); w.Write(n * 4);
+        for (int i = 0; i < n; i++) { w.Write((short)(Math.Clamp(l[i], -1, 1) * 32000)); w.Write((short)(Math.Clamp(r[i], -1, 1) * 32000)); }
+    }
+    foreach (var (rpm, load) in new[] { (1100, 0.08f), (3000, 1f), (5000, 1f), (7800, 1f), (6000, 0f) })
+        Save($"steady_{rpm}_{load * 100:F0}", 2, (e, t) => { e.Rpm = rpm; e.Throttle = e.Load = load; });
+    var rig = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel));
+    Save("drive", 14, (e, t) =>
+    {
+        while (rig.Time < t) rig.Step(Straight(rig, rig.Time is > 1 and < 10.5f ? 1 : 0, rig.Time > 11 ? 0.6f : 0));
+        rig.Car.Feed(e, rig.Speed, 0);
+    });
+    return 0;
+}
+
 if (args.Contains("--brake"))
 {
     // How the car reacts to the brake: pitch, load on the rear axle, and whether it turns the car in.
@@ -216,6 +238,33 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         var r = new Rig(G4(Surface.Tarmac), Flat(Surface.Tarmac)); r.Car.Assists.AutoGears = r.Car.Assists.AutoClutch = false;
         r.Run(5, q => { if (q.Time > 3) q.Car.RequestGear(2); return new CarInput { Throttle = 0.6f, ClutchPedal = q.Time is > 2.9f and < 3.3f ? 1 : MathF.Max(0, 1 - q.Time) }; });
         return (r.Car.Gear == 2 && r.Kmh is > 40 and < 60, $"gear {r.Car.Gear}, {r.Kmh:F0} km/h");
+    }),
+    ("engine note follows the revs", () =>
+    {
+        // The loudest order of an even-firing V6 with one pipe per bank must be a multiple of 1.5 per turn.
+        var text = new List<string>(); bool ok = true;
+        foreach (int rpm in new[] { 2500, 4500, 7500 })
+        {
+            const int Fs = 44100, N = 32768; var e = new EngineSound(Fs) { Rpm = rpm, Throttle = 1, Load = 1 }; var l = new float[N]; var r = new float[N];
+            for (int i = 0; i < 3; i++) e.Fill(l, r);
+            float Power(float hz) { double a = 0, b = 0; for (int i = 0; i < N; i++) { double w = 0.5 - 0.5 * Math.Cos(Math.Tau * i / N), p = Math.Tau * hz * i / Fs; a += (l[i] + r[i]) * w * Math.Cos(p); b += (l[i] + r[i]) * w * Math.Sin(p); } return (float)(a * a + b * b); }
+            var orders = Enumerable.Range(1, 48).Select(k => (order: k * 0.25f, p: Power(k * 0.25f * rpm / 60))).OrderByDescending(x => x.p).ToArray();
+            float peak = l.Max(MathF.Abs), rms = MathF.Sqrt(l.Average(x => x * x));
+            ok &= orders[0].order % 1.5f == 0 && peak < 1 && rms is > 0.03f and < 0.6f;
+            text.Add($"{rpm} rpm: order {orders[0].order}, level {rms:F2}");
+        }
+        return (ok, string.Join("; ", text));
+    }),
+    ("sound is cheap enough and never breaks", () =>
+    {
+        var e = new EngineSound(44100); var l = new float[512]; var r = new float[512]; var rng = new Random(1); bool sane = true; var sw = Stopwatch.StartNew();
+        for (int i = 0; i < 860; i++)
+        {
+            e.Rpm = rng.Next(0, 9500); e.Throttle = rng.NextSingle(); e.Load = rng.NextSingle(); e.Slide = rng.NextSingle() * 2; e.Speed = rng.Next(0, 60);
+            e.Limiter = rng.Next(4) == 0; e.OnGravel = rng.Next(2) == 0; e.Rolling = rng.Next(5) > 0; e.Cabin = rng.Next(2); if (rng.Next(20) == 0) e.Thump(1);
+            e.Fill(l, r); foreach (float x in l) sane &= float.IsFinite(x) && MathF.Abs(x) <= 1;
+        }
+        double ms = sw.Elapsed.TotalMilliseconds; return (sane && ms < 3000, $"10 s of sound in {ms:F0} ms");
     }),
     ("same inputs give the same result", () =>
     {

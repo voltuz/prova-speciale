@@ -193,6 +193,30 @@ public sealed class Vehicle
         }
     }
 
+    /// <summary>Hands the sound everything it needs to know about this moment.</summary>
+    public void Feed(EngineSound sound, float speed, float cabin)
+    {
+        // Tooth counts of the driving gears: rally set and drop gear from page 9 of the homologation form.
+        ReadOnlySpan<int> teeth = [14, 17, 21, 24, 26];
+        sound.GearTeethPerRev = teeth[Math.Clamp(Gear, 1, teeth.Length) - 1] / Spec.DropGear;
+        sound.Rpm = Rpm;
+        sound.Throttle = Throttle;
+        sound.Load = Throttle * Spec.TorqueAt(Rpm) / 257f;
+        sound.Limiter = Rpm > Spec.LimiterRpm - 40 && Throttle > 0.5f;
+        sound.Speed = speed;
+        sound.Cabin = cabin;
+        float slide = 0; int gravel = 0;
+        foreach (var w in Wheels)
+        {
+            if (!w.Grounded) continue;
+            slide = MathF.Max(slide, MathF.Min(w.SlipTotal * 0.55f, 1.2f) * MathF.Min(1, w.SlideSpeed / 4));
+            if (w.Surface != Surface.Tarmac) gravel++;
+        }
+        sound.Slide = slide;
+        sound.OnGravel = gravel >= 2;
+        sound.Rolling = GroundedWheels > 0;
+    }
+
     static void Add(in BodyState s, Vector3 f, Vector3 at, ref Vector3 force, ref Vector3 torque)
     {
         force += f;

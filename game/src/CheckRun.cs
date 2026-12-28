@@ -103,6 +103,23 @@ public partial class CheckRun(PlayerCar car, TestArea area, Controls controls, C
         GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: {car.Setup} tyres, lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / area.Road.Points.Length}%")}, length {area.Road.Length:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps");
         if (_shots != null)
         {
+            // Portraits of the car on the skidpad, from the same angles as the reference photos.
+            controls.AutoDriver = _ => new CarInput { Brake = 0.04f };
+            hud.Visible = false;
+            car.Fit("tarmac");
+            car.Teleport(new Transform3D(Basis.Identity, area.PadPoint + Vector3.Up * 0.6f));
+            await ToSignal(GetTree().CreateTimer(2.5), SceneTreeTimer.SignalName.Timeout);
+            camera.SetProcess(false);
+            camera.Fov = 34;
+            var c = car.GlobalPosition;
+            foreach (var (name, from) in new[] { ("front", new Vector3(-3.6f, 1.35f, -4.2f)), ("rear", new Vector3(-3.6f, 1.6f, 4.0f)), ("side", new Vector3(-5.6f, 0.5f, 0)), ("tail", new Vector3(0.5f, 0.8f, 5.6f)) })
+            {
+                camera.LookAtFromPosition(c + from, c + Vector3.Up * 0.08f, Vector3.Up);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                GetViewport().GetTexture().GetImage().SavePng($"{_shots}/{name}.png");
+            }
+            hud.Visible = true;
             var tabs = menu.FindChildren("*", "TabContainer", true, false)[0] as TabContainer;
             menu.Visible = true;
             for (int t = 0; t < tabs!.GetTabCount(); t++)

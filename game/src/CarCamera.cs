@@ -45,7 +45,6 @@ public partial class CarCamera : Camera3D
         _height = Mathf.Lerp(_height, t.Origin.Y, 1 - Mathf.Exp(-12 * dt));
 
         _push = _push.Lerp(Car.Push, 1 - Mathf.Exp(-10 * dt));
-        Car.Cabin.Visible = View != 2;
         if (View == 2)
         {
             // Left-hand drive seat. The real cabin arrives in step 4.

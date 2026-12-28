@@ -68,6 +68,8 @@ public partial class Menu : PanelContainer
         Slider(picture, "Dithering", 0, 1, Settings.Dither, v => Settings.Dither = v);
         Slider(picture, "Fog", 0, 1, Settings.Fog, v => Settings.Fog = v);
 
+        Slider(Page(tabs, "Sound"), "Volume", 0, 1, Settings.Volume, v => Settings.Volume = v);
+
         var bottom = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         root.AddChild(bottom);
         _resume = new Button { Text = "Drive", CustomMinimumSize = new(120, 28) };

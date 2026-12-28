@@ -68,6 +68,8 @@ public partial class TestArea : Node3D
         return new Transform3D(Basis.LookingAt(new Vector3(d.X, 0, d.Y), Vector3.Up), pos);
     }
 
+    public Vector3 PadPoint => new(PadCentre.X, _padY, PadCentre.Y);
+
     float TerrainHeight(float x, float z)
     {
         var p = new Vector2(x, z);

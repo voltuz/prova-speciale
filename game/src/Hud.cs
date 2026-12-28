@@ -45,7 +45,7 @@ public partial class Hud : Control
 
         if (_messageTime > 0)
         {
-            float line = size.Y * 0.62f;
+            float line = size.Y * 0.14f;
             foreach (string s in Message.Split('\n')) { Text(new(0, line), s, 16, Colors.White, HorizontalAlignment.Center, size.X); line += 22; }
         }
         if (Telemetry) DrawTelemetry(car);

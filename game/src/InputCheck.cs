@@ -25,7 +25,10 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         for (int i = 0; i < 100 && ffb.Status == "Off"; i++) await Task.Delay(50); // real time, it runs on its own thread
         Expect(ffb.Status.StartsWith("No force") || ffb.Status.StartsWith("Active"), $"force feedback library loads: {ffb.Status}");
         ffb.Use(null);
+        var audio = (CarAudio)GetTree().Root.FindChild("CarAudio", true, false);
+        Expect(audio.Running, "the sound thread is running");
         await Wait(1);
+        int startGaps = audio.Gaps; // the first moments don't count
         Key(Godot.Key.Up, true);
         await Wait(3);
         Expect(car.Sim.ForwardSpeed > 8, $"Up accelerates, {car.Sim.ForwardSpeed * 3.6f:F0} km/h");
@@ -91,6 +94,7 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         await Wait(1.5);
         var p = car.GlobalPosition;
         Expect(car.GlobalBasis.Y.Y > 0.95f && area.Road.Nearest(new(p.X, p.Z)).distance < 1, "R puts an overturned car back on the road");
+        if (OS.GetCmdlineUserArgs().Contains("--realtime")) Expect(audio.Gaps == startGaps, $"no gaps in the sound, {audio.Gaps - startGaps} counted");
         GetTree().Quit(_failed == 0 ? 0 : 1);
     }
 }

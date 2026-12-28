@@ -20,6 +20,8 @@ public sealed class Settings
     public float ForceFeedback { get; set; } = 0.6f;
     public bool InvertForce { get; set; }
 
+    public float Volume { get; set; } = 0.8f;
+
     public float Wobble { get; set; } = 0.35f;
     public float Warp { get; set; } = 0.25f;
     public float Dither { get; set; } = 0.5f;
