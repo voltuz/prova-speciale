@@ -120,6 +120,17 @@ public partial class CheckRun(PlayerCar car, TestArea area, Controls controls, C
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 GetViewport().GetTexture().GetImage().SavePng($"{_shots}/{name}.png");
             }
+            car.Cockpit.Visible = true;
+            for (int k = 0; k < 4; k++)
+            {
+                camera.Fov = k == 0 ? 60 : 72;
+                var eye = car.GlobalTransform * (car.Cockpit.Eye + (k == 3 ? new Vector3(0.75f, -0.05f, 0.05f) : Vector3.Zero));
+                var turn = new[] { new Vector2(0, -0.17f), new(-0.75f, -0.38f), new(0.95f, -0.25f), new(0.75f, -0.42f) }[k];
+                camera.GlobalTransform = new Transform3D(car.GlobalBasis * Basis.FromEuler(new Vector3(turn.Y, turn.X, 0)), eye);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                GetViewport().GetTexture().GetImage().SavePng($"{_shots}/cabin{k}.png");
+            }
             hud.Visible = true;
             var tabs = menu.FindChildren("*", "TabContainer", true, false)[0] as TabContainer;
             menu.Visible = true;

@@ -1,0 +1,155 @@
+"""Builds the Stratos Group 4 cabin and its moving parts. Run with Blender:
+     blender -b --factory-startup -P tools/build_cockpit.py
+Left-hand drive. Layout follows the photos in reference/photos/interior; same coordinates as build_stratos.py.
+Also writes game/data/cockpit.json, which tells the game where gauges and controls sit.
+"""
+import bpy, json, math, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from meshkit import Mesh, V, ROOT, export
+
+DX = -.34                      # driver's centre line
+DZ = .690                      # dash face
+CENTRE = (0, .66, 1.10)        # a point inside the cabin; lining faces it
+EYE = (DX, .935, 1.30)
+CELL = {"rev": (0, 0, 256), "water": (256, 0, 128), "oil": (384, 0, 128), "oiltemp": (256, 128, 128), "fuel": (384, 128, 128), "speed": (0, 256, 128), "horn": (128, 256, 128), "watch1": (256, 256, 128), "watch2": (384, 256, 128)}
+GAUGES = [  # name, x, y, radius, scale angles, range
+    ("rev", DX - .006, .700, .066, 200, -30, 0, 10000), ("water", DX - .106, .712, .029, 215, -35, 50, 150), ("oil", DX + .094, .712, .029, 215, -35, 0, 100),
+    ("speed", DX - .104, .642, .034, 215, -35, 0, 200), ("oiltemp", DX + .203, .742, .031, 215, -35, 50, 150), ("fuel", DX + .273, .742, .034, 215, -35, 0, 1)]
+
+def cell_uv(name, u, v):
+    x, y, s = CELL[name]; return ((x + s * u) / 512, 1 - (y + s * (1 - v)) / 512)
+
+def inner(m, mat, pts, sym=True, uv=None):
+    mid = [sum(p[k] for p in pts) / len(pts) for k in range(3)]
+    away = tuple(2 * mid[k] - CENTRE[k] for k in range(3))
+    if sym:
+        for s in (1, -1): q = [(p[0] * s, p[1], p[2]) for p in pts]; m.face(mat, q, (away[0] * s, away[1], away[2]))
+    else: m.face(mat, pts, away, uv=uv)
+
+def dial(m, name, x, y, r, z, n=16):
+    ring = [(math.cos(math.tau * (i + .5) / n), math.sin(math.tau * (i + .5) / n)) for i in range(n)]
+    m.tube("switch", (x, y, z - .02), (x, y, z), r * 1.10, r * 1.10, n)
+    k = r * 1.0
+    m.face("dial", [(x + a * k, y + b * k, z) for a, b in ring], (x, y, z - 1), uv=[cell_uv(name, .5 + a * .5, .5 + b * .5) for a, b in ring])
+
+def cabin():
+    m = Mesh()
+    # --- Dash ---
+    top, low, w = .812, .570, .705
+    m.face("dash", [(-w, top, DZ), (w, top, DZ), (w, low + .02, DZ), (-w, low, DZ)], (0, .7, 0))
+    base = [(0, .806, .215), (.36, .803, .290), (.60, .800, .475), (.712, .806, .670)]
+    edge = [(x, top + .010, DZ + .022) for x in (0, .36, .60, .712)]
+    for i in range(3): m.sym("pad", [base[i], base[i + 1], edge[i + 1], edge[i]], (0, 0, .5))
+    m.face("pad", [(-w, top + .010, DZ + .022), (w, top + .010, DZ + .022), (w, top - .012, DZ + .018), (-w, top - .012, DZ + .018)], (0, .8, 0))
+    m.face("pad", [(-w, top - .012, DZ + .018), (w, top - .012, DZ + .018), (w, top - .012, DZ), (-w, top - .012, DZ)], (0, 2, DZ))
+    m.face("lining", [(-w, low, DZ), (w, low + .02, DZ), (w, low, DZ - .30), (-w, low, DZ - .30)], (0, 2, DZ))
+    for g in GAUGES: dial(m, g[0], g[1], g[2], g[3], DZ + .006)
+    # Switches in two columns, lamps, heater slider
+    for i, y in enumerate((.770, .728, .686, .644, .602)):
+        for x in (.020, .085): m.tube("switch", (x, y, DZ), (x, y, DZ + .026), .009, .011, 6, cap="switch")
+        m.tube("red" if i in (1, 3) else "amber" if i == 2 else "metal", (.135, y, DZ), (.135, y, DZ + .008), .006, .006, 6, cap="red" if i in (1, 3) else "amber" if i == 2 else "metal")
+        for k, x in enumerate((-.020, .050)):
+            c = (i * 2 + k) % 8; u0, v0 = (c % 4) * 64 / 512, 1 - (384 + (c // 4) * 24) / 512
+            m.face("dial", [(x - .014, y + .022, DZ + .002), (x + .042, y + .022, DZ + .002), (x + .042, y + .008, DZ + .002), (x - .014, y + .008, DZ + .002)], (0, .7, 0), uv=[(u0, v0), (u0 + .121, v0), (u0 + .121, v0 - .039), (u0, v0 - .039)])
+    m.tube("metal", (DX + .140, .775, DZ), (DX + .140, .775, DZ + .010), .013, .013, 8); m.disc("red", (DX + .140, .775, DZ + .012), .010, (0, 0, 1), 8)
+    m.box("alu", (.180, .610, DZ), (.200, .720, DZ + .004)); m.box("switch", (.174, .665, DZ), (.206, .678, DZ + .022))
+    # Co-driver: stopwatches, trip meter, fuse box, relay row
+    m.box("alu", (.255, .700, DZ), (.395, .790, DZ + .012))
+    for n, x in (("watch1", .290), ("watch2", .360)): dial(m, n, x, .746, .031, DZ + .020, 12)
+    m.box("switch", (.430, .690, DZ), (.610, .795, DZ + .070)); m.box("white", (.450, .752, DZ + .07), (.510, .772, DZ + .072)); m.box("white", (.530, .752, DZ + .07), (.590, .772, DZ + .072))
+    m.box("lining", (.400, .610, DZ), (.660, .660, DZ + .018))
+    for i in range(10): m.box(("amber", "red", "white", "alu")[i % 4], (.412 + i * .024, .620, DZ + .018), (.424 + i * .024, .650, DZ + .026))
+    for i in range(9): m.box("tape", (.085 + i * .062, .575, DZ - .01), (.135 + i * .062, .604, DZ + .035))
+    # --- Lining: pillars, header, roof, doors, rear ---
+    B0, U0, U1, U2, B1 = (.735, .820, .80), (.535, 1.030, 1.075), (.550, 1.022, 1.44), (.630, .940, 1.52), (.745, .858, 1.44)
+    sb, st = (.708, .803, .670), (.505, 1.036, .990)
+    inner(m, "lining", [sb, st, U0, B0]); inner(m, "lining", [sb, B0, (.738, .70, .80), (.712, .70, .690)])
+    head = [(0, 1.076, .835), (.25, 1.073, .85), (.425, 1.058, .90), st]
+    r1 = [(0, 1.090, 1.06), (.27, 1.086, 1.06), (.45, 1.068, 1.065), U0]; r2 = [(0, 1.092, 1.44), (.27, 1.088, 1.44), (.46, 1.068, 1.44), U1]; r3 = [(0, 1.080, 1.62), (.27, 1.076, 1.62), (.46, 1.056, 1.62), (.545, 1.015, 1.62)]
+    for A, B in ((head, r1), (r1, r2), (r2, r3)):
+        for i in range(3): inner(m, "lining", [A[i], A[i + 1], B[i + 1], B[i]])
+    for i in range(3):  # red strip across the top of the screen
+        a, b = head[i], head[i + 1]; drop = lambda p: (p[0] * 1.02, p[1] - .016, p[2] - .040); inner(m, "red", [a, b, drop(b), drop(a)])
+    R = (.735, .858, 1.62)
+    inner(m, "lining", [U1, r3[3], R, U2]); inner(m, "lining", [U2, R, B1])
+    # Doors: flat top, deep bin below
+    inner(m, "lining", [B0, B1, (.752, .60, 1.40), (.748, .60, .74), (.738, .70, .80)])
+    inner(m, "lining", [(.712, .70, .690), (.738, .70, .80), (.748, .60, .74), (.748, .30, .60), (.72, .30, .60)])
+    inner(m, "pad", [(.748, .60, .74), (.752, .60, 1.40), (.800, .57, 1.38), (.800, .57, .76)]); inner(m, "well", [(.800, .57, .76), (.800, .57, 1.38), (.800, .36, 1.30), (.800, .36, .70)])
+    inner(m, "lining", [(.720, .44, .66), (.720, .44, 1.36), (.720, .24, 1.30), (.720, .24, .62)]); inner(m, "pad", [(.720, .44, .66), (.720, .44, 1.36), (.800, .44, 1.36), (.800, .44, .66)])
+    for zt, zo, zb, zl, zi in ((.74, .76, .70, .62, .66), (1.40, 1.38, 1.30, 1.30, 1.36)):  # ends of the bins
+        m.sym("well", [(.750, .60, zt), (.800, .57, zo), (.800, .36, zb), (.720, .24, zl), (.720, .44, zi)], both=True)
+    inner(m, "well", [(.800, .36, .70), (.800, .36, 1.30), (.720, .24, 1.30), (.720, .24, .62)])
+    inner(m, "lining", [B1, R, (.735, .24, 1.62), (.735, .24, 1.32), (.752, .60, 1.40)])
+    m.box("alu", (.700, .700, 1.18), (.735, .725, 1.27), True); m.tube("metal", (.742, .690, .98), (.700, .690, .98), .022, .018, 8, True, "metal")
+    # Rear wall and its little window
+    inner(m, "lining", [(0, .24, 1.62), (.735, .24, 1.62), R, (.46, .87, 1.62), (0, .87, 1.62)]); inner(m, "lining", [(.46, .87, 1.62), R, r3[3], (.44, 1.02, 1.62)])
+    inner(m, "glass", [(0, .87, 1.62), (.46, .87, 1.62), (.44, 1.02, 1.62), (0, 1.03, 1.62)]); inner(m, "lining", [(0, 1.03, 1.62), (.44, 1.02, 1.62), r3[3], r3[2], r3[1], r3[0]])
+    # Floor, footwells, front bulkhead
+    m.sym("floor", [(0, .205, .10), (.76, .205, .10), (.76, .205, 1.62), (0, .205, 1.62)], (0, 0, 1))
+    m.face("lining", [(-.75, .20, .16), (.75, .20, .16), (.75, .80, .30), (-.75, .80, .30)], (0, .5, -1))
+    m.box("lining", (.46, .20, .16), (.75, .56, .60), True)   # wheel arches reach into the footwells
+    m.box("floor", (-.075, .20, .30), (.075, .33, 1.60))      # tunnel
+    # --- Roll cage, padded where people sit ---
+    for a, b, r in (((.690, .790, .735), (.500, 1.018, 1.01), .019), ((.500, 1.018, 1.01), (.520, 1.008, 1.55), .019), ((.520, 1.008, 1.55), (.690, .24, 1.56), .021), ((.690, .790, .735), (.700, .24, .60), .019)):
+        m.tube("tube", a, b, r, r, 7, True)
+    m.tube("tube", (-.520, 1.008, 1.55), (.520, 1.008, 1.55), .021, .021, 7); m.tube("tube", (-.66, .62, 1.56), (.66, .62, 1.56), .019, .019, 7)
+    for i in range(7): z = .66 + i * .115; m.tube("tape" if i % 2 else "tube", (.700, .415 - i * .004, z), (.700, .411 - i * .004, z + .115), .027, .027, 7, True)
+    # --- Seats and harnesses ---
+    for x in (DX, -DX):
+        def seat(mat, pts): m.face(mat, [(x + p[0], p[1], p[2]) for p in pts], (x, pts[0][1] - 1, pts[0][2] + .4))
+        for s in (-1, 1):
+            m.face("cloth", [(x, .34, .92), (x + s * .19, .36, .92), (x + s * .19, .33, 1.32), (x, .30, 1.32)], (x, 0, 1.1))                # cushion
+            m.face("cloth", [(x + s * .19, .36, .92), (x + s * .235, .44, .96), (x + s * .235, .47, 1.34), (x + s * .19, .33, 1.32)], (x + s, .2, 1.1))
+            m.face("cloth", [(x + s * .235, .44, .96), (x + s * .245, .21, .96), (x + s * .245, .21, 1.40), (x + s * .235, .47, 1.34)], (x, .3, 1.1))
+            m.face("cloth", [(x, .30, 1.32), (x + s * .19, .33, 1.32), (x + s * .21, .72, 1.46), (x, .72, 1.48)], (x, .5, 2))                  # back
+            m.face("cloth", [(x + s * .19, .33, 1.32), (x + s * .235, .47, 1.34), (x + s * .25, .74, 1.40), (x + s * .21, .72, 1.46)], (x + s, .5, 1.8))
+            m.face("cloth", [(x, .72, 1.48), (x + s * .21, .72, 1.46), (x + s * .13, .97, 1.53), (x, .985, 1.54)], (x, .8, 2))
+            m.face("belt", [(x + s * .055, .74, 1.462), (x + s * .100, .74, 1.458), (x + s * .055, .42, 1.300), (x + s * .015, .42, 1.300)], (x, .4, 2))
+        m.face("cloth", [(x - .19, .36, .92), (x + .19, .36, .92), (x + .20, .21, .93), (x - .20, .21, .93)], (x, .3, 2))
+        m.disc("metal", (x, .405, 1.285), .030, (0, .5, -1), 8)
+    # --- Small things ---
+    for x, tall, tilt in ((-.500, .080, 0), (-.395, .065, 0), (-.300, .065, 0), (-.215, .105, .03)):  # footrest, clutch, brake, throttle
+        m.face("alu", [(x - .028, .30, .345), (x + .028, .30, .345), (x + .028 + tilt, .30 + tall, .315), (x - .028 + tilt, .30 + tall, .315)], (x, .3, 0))
+        m.tube("metal", (x, .32 + tall, .310), (x, .56, .36), .008, .008, 5)
+    m.face("alu", [(.16, .22, .52), (.46, .22, .52), (.46, .44, .30), (.16, .44, .30)], (.3, .2, 0))                                          # co-driver's footrest
+    for i in range(4):
+        for j in range(3): t = .15 + j * .28; m.disc("well", (.205 + i * .070, .22 + .22 * t + .004, .52 - .22 * t + .004), .018, (0, 1, 1), 6)
+    m.tube("red", (.16, .275, .78), (.42, .275, .74), .052, .052, 8, cap="red"); m.tube("switch", (.13, .275, .785), (.16, .275, .78), .018, .025, 6)
+    m.box("white", (-.012, .33, 1.06), (.010, .36, 1.26)); m.tube("white", (0, .35, 1.06), (0, .47, .99), .011, .011, 6); m.tube("switch", (0, .47, .99), (0, .56, .95), .015, .015, 6, cap="switch")  # hydraulic handbrake
+    m.tube("tube", (DX, .610, .55), (DX, .669, .875), .024, .024, 7)                                                                           # steering column
+    m.tube("switch", (DX, .650, .80), (DX + .15, .680, .79), .006, .006, 5); m.tube("switch", (DX, .650, .80), (DX - .15, .680, .79), .006, .006, 5)
+    return m
+
+def steering_wheel():
+    """Faces +z, toward the driver. Four spokes: two level, two low, as on the works cars."""
+    m = Mesh(); R, r, N, K = .165, .0145, 24, 7
+    P = lambda i, k: ((R + r * math.cos(math.tau * k / K)) * math.cos(math.tau * i / N), (R + r * math.cos(math.tau * k / K)) * math.sin(math.tau * i / N), r * math.sin(math.tau * k / K))
+    for i in range(N):
+        c = (R * math.cos(math.tau * (i + .5) / N), R * math.sin(math.tau * (i + .5) / N), 0)
+        for k in range(K): m.face("pad", [P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1)], c)
+    m.box("amber", (-.008, R - .016, -.016), (.008, R + .016, .016))   # centre mark
+    for deg in (8, 172, 232, 308):
+        a = math.radians(deg); u = V((math.cos(a), math.sin(a), 0)); w = V((-u.y, u.x, 0))
+        for s in (-1, 1):  # two bars with a slot between them
+            q = lambda t, o, z: tuple(u * t + w * (s * o) + V((0, 0, z)))
+            m.face("tube", [q(.045, .010, -.012), q(.045, .030, -.012), q(R - .010, .022, .002), q(R - .010, .008, .002)], (0, 0, -1), both=True)
+        q = lambda t, o, z: tuple(u * t + w * o + V((0, 0, z)))
+        m.face("tube", [q(.125, -.022, -.002), q(.125, .022, -.002), q(R - .010, .022, .003), q(R - .010, -.022, .003)], (0, 0, -1), both=True)
+    m.disc("tube", (0, 0, -.008), .058, (0, 0, 1), 14); m.disc("tube", (0, 0, -.012), .058, (0, 0, -1), 14)
+    for i in range(6): a = math.tau * i / 6; m.disc("metal", (.046 * math.cos(a), .046 * math.sin(a), -.006), .005, (0, 0, 1), 5)
+    ring = [(math.cos(math.tau * i / 14), math.sin(math.tau * i / 14)) for i in range(14)]
+    m.tube("switch", (0, 0, -.008), (0, 0, .006), .036, .033, 14)
+    m.face("dial", [(a * .033, b * .033, .006) for a, b in ring], (0, 0, -1), uv=[cell_uv("horn", .5 + a * .5, .5 + b * .5) for a, b in ring])
+    return m
+
+def lever():
+    m = Mesh(); m.tube("metal", (0, 0, 0), (0, .20, -.03), .007, .006, 6); m.tube("white", (0, .185, -.028), (0, .225, -.034), .012, .022, 8); m.tube("white", (0, .225, -.034), (0, .245, -.037), .022, .010, 8, cap="white")
+    return m
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+for name, mesh, deg in (("Cockpit", cabin(), 30), ("SteeringWheel", steering_wheel(), 60), ("GearLever", lever(), 60)):
+    export(mesh.build(name, deg), os.path.join(ROOT, "game", "models", {"Cockpit": "cockpit", "SteeringWheel": "steering_wheel", "GearLever": "gear_lever"}[name] + ".glb"))
+json.dump({"eye": EYE, "wheel": [DX, .674, .895], "wheelTilt": -18, "lever": [-.030, .325, .985],
+           "gauges": [dict(name=n, at=[x, y, DZ + .012], length=r * .80, start=a, end=b, min=lo, max=hi) for n, x, y, r, a, b, lo, hi in GAUGES]},
+          open(os.path.join(ROOT, "game", "data", "cockpit.json"), "w"), indent=1)

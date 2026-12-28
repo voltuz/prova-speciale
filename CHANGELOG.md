@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.2 (2026-12-28)
+- **Cockpit:** full Group 4 cabin in the driver's view, built from photos: working rev counter, speedometer, temperatures and oil pressure, a steering wheel and gear lever that move, roll cage, seats, harnesses and door bins.
+- **Looking around:** right stick, or hold the right mouse button. The on-screen speed and revs can be switched off in the driver's view.
+
 ## 0.0.1 (2026-12-28)
 First version: one car on a test loop.
 

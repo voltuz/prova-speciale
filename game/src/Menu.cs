@@ -67,6 +67,7 @@ public partial class Menu : PanelContainer
         Slider(picture, "Texture warping", 0, 1, Settings.Warp, v => Settings.Warp = v);
         Slider(picture, "Dithering", 0, 1, Settings.Dither, v => Settings.Dither = v);
         Slider(picture, "Fog", 0, 1, Settings.Fog, v => Settings.Fog = v);
+        Toggle(picture, "Show speed and revs on screen in the driver's view", Settings.CockpitReadout, v => Settings.CockpitReadout = v);
 
         var sound = Page(tabs, "Sound");
         Slider(sound, "Volume", 0, 1, Settings.Volume, v => Settings.Volume = v);

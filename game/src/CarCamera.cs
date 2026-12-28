@@ -9,7 +9,7 @@ public partial class CarCamera : Camera3D
     public int View; // 0 near chase, 1 far chase, 2 driver's eye
     Vector3 _dir = Vector3.Forward;
     float _height;
-    Vector2 _push;
+    Vector2 _push, _look, _mouse;
 
     public override void _Ready()
     {
@@ -17,6 +17,12 @@ public partial class CarCamera : Camera3D
         Near = 0.08f;
         Far = 700;
         Snap();
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (View == 2 && e is InputEventMouseMotion m && m.ButtonMask.HasFlag(MouseButtonMask.Right))
+            _mouse = new(Mathf.Clamp(_mouse.X + m.Relative.X * 0.006f, -2.6f, 2.6f), Mathf.Clamp(_mouse.Y + m.Relative.Y * 0.006f, -0.7f, 0.9f));
     }
 
     public void Snap()
@@ -32,7 +38,7 @@ public partial class CarCamera : Camera3D
         bool back = Controls.Value("Look back") > 0.5f;
         var t = Car.GetGlobalTransformInterpolated();
         float speed = Car.LinearVelocity.Length();
-        Fov = Mathf.Lerp(Fov, (View == 2 ? 68 : 62) + Mathf.Min(speed * 0.22f, 12), 1 - Mathf.Exp(-4 * dt));
+        Fov = Mathf.Lerp(Fov, View == 2 ? 58 + Mathf.Min(speed * 0.12f, 6) : 62 + Mathf.Min(speed * 0.22f, 12), 1 - Mathf.Exp(-4 * dt));
 
         // Follow a mix of where the car points and where it is going, so slides stay in view.
         // Keep following in every view, so switching back never starts from an old position.
@@ -45,14 +51,19 @@ public partial class CarCamera : Camera3D
         _height = Mathf.Lerp(_height, t.Origin.Y, 1 - Mathf.Exp(-12 * dt));
 
         _push = _push.Lerp(Car.Push, 1 - Mathf.Exp(-10 * dt));
+        Car.Cockpit.Visible = View == 2;
+        if (!Input.IsMouseButtonPressed(MouseButton.Right)) _mouse = Vector2.Zero;
         if (View == 2)
         {
-            // Left-hand drive seat. The real cabin arrives in step 4.
             // The driver's head is thrown forward under braking and outward in bends.
             var head = new Vector3(-_push.X * 0.045f, Mathf.Min(_push.Y, 0) * 0.02f, _push.Y * 0.07f);
-            var eye = t * (new Vector3(-0.34f, 0.50f, -0.16f) + head);
-            var look = back ? t.Basis.Z : -t.Basis.Z;
-            LookAtFromPosition(eye, eye + look + t.Basis.Y * (-0.05f + _push.Y * 0.05f), t.Basis.Y);
+            var eye = t * (Car.Cockpit.Eye + head);
+            // Look around with the right stick, or the mouse while its right button is held. The view swings back by itself.
+            var stick = new Vector2(Controls.Value("Look right") - Controls.Value("Look left"), Controls.Value("Look down") - Controls.Value("Look up"));
+            Vector2 wantLook = back ? new(Mathf.Pi, 0) : _mouse != Vector2.Zero ? _mouse : new(stick.X * 1.9f, stick.Y * 0.6f);
+            _look = _look.Lerp(wantLook, 1 - Mathf.Exp(-14 * dt));
+            var b = t.Basis * Basis.FromEuler(new Vector3(-0.115f + _push.Y * 0.05f - _look.Y, -_look.X, 0));
+            GlobalTransform = new Transform3D(b.Orthonormalized(), eye);
             return;
         }
 

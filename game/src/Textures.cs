@@ -15,6 +15,18 @@ public static class Textures
         return m;
     }
 
+    /// <summary>For small lettering such as gauges: filtered, so it stays readable when it is only a few pixels tall.</summary>
+    public static ShaderMaterial SmoothMaterial(string path)
+    {
+        var image = GD.Load<Texture2D>(path).GetImage();
+        image.GenerateMipmaps();
+        var shader = new Shader { Code = Ps1.Code.Replace("filter_nearest", "filter_linear_mipmap") };
+        var m = new ShaderMaterial { Shader = shader };
+        m.SetShaderParameter("tex", ImageTexture.CreateFromImage(image));
+        m.SetShaderParameter("tint", new Color(1.5f, 1.5f, 1.5f)); // lit from behind
+        return m;
+    }
+
     /// <summary>Speckled colour. Patches repeat seamlessly.</summary>
     public static ImageTexture Speckle(Color a, Color b, float grain, int seed, Func<int, int, Color, Color>? extra = null)
     {

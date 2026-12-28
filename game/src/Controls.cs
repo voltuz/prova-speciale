@@ -45,7 +45,7 @@ public sealed class Controls(Settings settings)
     public static readonly string[] Actions =
     [
         "Throttle", "Brake", "Steer left", "Steer right", Wheel, "Handbrake", "Clutch", "Shift up", "Shift down",
-        "Gear 1", "Gear 2", "Gear 3", "Gear 4", "Gear 5", "Gear R", "Camera", "Look back", "Reset car", "Change tyres", "Next surface", "Telemetry",
+        "Gear 1", "Gear 2", "Gear 3", "Gear 4", "Gear 5", "Gear R", "Camera", "Look back", "Look left", "Look right", "Look up", "Look down", "Reset car", "Change tyres", "Next surface", "Telemetry",
     ];
 
     public static Dictionary<string, List<Binding>> Defaults()
@@ -64,6 +64,7 @@ public sealed class Controls(Settings settings)
             ["Shift up"] = [K(Key.E), B(JoyButton.RightShoulder)],
             ["Shift down"] = [K(Key.Q), B(JoyButton.LeftShoulder)],
             ["Camera"] = [K(Key.C), B(JoyButton.Y)],
+            ["Look left"] = [A(JoyAxis.RightX, -1)], ["Look right"] = [A(JoyAxis.RightX, 1)], ["Look up"] = [A(JoyAxis.RightY, -1)], ["Look down"] = [A(JoyAxis.RightY, 1)],
             ["Look back"] = [K(Key.B), B(JoyButton.X)],
             ["Reset car"] = [K(Key.R), B(JoyButton.Back)],
             ["Change tyres"] = [K(Key.F), B(JoyButton.DpadRight)],

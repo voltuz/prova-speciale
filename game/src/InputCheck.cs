@@ -45,6 +45,15 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         await Tap(Godot.Key.C);
         Expect(camera.View == (view + 1) % 3, "C changes the camera once");
 
+        await Tap(Godot.Key.C);
+        Key(Godot.Key.Up, true);
+        Key(Godot.Key.Right, true);
+        await Wait(1.2);
+        float off = Mathf.Abs(car.Cockpit.ShownRpm - car.Sim.Rpm);
+        Expect(camera.View == 2 && car.Cockpit.Visible && off < 900 && car.Cockpit.WheelTurn > 5, $"the cabin works: rev counter {car.Cockpit.ShownRpm:F0} for {car.Sim.Rpm:F0} rpm, wheel turned {car.Cockpit.WheelTurn:F0} deg");
+        Key(Godot.Key.Up, false);
+        Key(Godot.Key.Right, false);
+        await Tap(Godot.Key.C);
         string tyres = car.Setup;
         await Tap(Godot.Key.F);
         await Wait(1.5);

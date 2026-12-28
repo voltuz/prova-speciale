@@ -27,6 +27,8 @@ public sealed class Settings
     public float Warp { get; set; } = 0.25f;
     public float Dither { get; set; } = 0.5f;
     public float Fog { get; set; } = 0.5f;
+    /// <summary>Speed, gear and revs on screen while in the driver's seat, on top of the real gauges.</summary>
+    public bool CockpitReadout { get; set; } = true;
 
     public Dictionary<string, List<Binding>> Bindings { get; set; } = [];
 

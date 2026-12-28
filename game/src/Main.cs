@@ -57,7 +57,7 @@ public partial class Main : Node3D
         var rect = new ColorRect { Material = _post, MouseFilter = Control.MouseFilterEnum.Ignore };
         ui.AddChild(rect);
         rect.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _hud = new Hud { Car = _car };
+        _hud = new Hud { Car = _car, Camera = _camera, Settings = _settings };
         ui.AddChild(_hud);
         _menu = new Menu { Settings = _settings, Ffb = _ffb, Changed = Apply, Resume = () => Pause(false), Fit = Fit, Setups = _car.Setups, Visible = false };
         ui.AddChild(_menu);

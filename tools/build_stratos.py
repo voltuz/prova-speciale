@@ -4,15 +4,8 @@ Coordinates are the game's: x right, y up, z backwards, in metres, with the fron
 Proportions are traced from the three-view drawing on page 2 of FIA form 640; details from the photos in reference/.
 """
 import bpy, math, os, sys
-from mathutils import Vector
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-V = Vector
-COLORS = {  # also the material names the game looks up
-    "paint": (0.90, 0.90, 0.87), "black": (0.05, 0.05, 0.055), "glass": (0.07, 0.10, 0.13), "lamp": (0.95, 0.93, 0.78),
-    "red": (0.75, 0.06, 0.04), "amber": (0.95, 0.45, 0.05), "metal": (0.45, 0.45, 0.47), "well": (0.02, 0.02, 0.022),
-    "rim": (0.93, 0.74, 0.10), "tyre": (0.06, 0.058, 0.055), "flap": (0.62, 0.62, 0.58), "seam": (0.25, 0.25, 0.25),
-}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from meshkit import Mesh, V, ROOT, export
 
 PX, SIZE = 112, 512  # livery texture: pixels per metre, and its side length. tools/paint_livery.py uses the same layout.
 
@@ -29,107 +22,11 @@ def panel_for(n, mid):
     if n.z > .45 and mid.z > 2.6 and n.y < .6: return "rear"
     return ("right" if n.x > 0 else "left") if abs(n.x) > .62 else "top"
 
-class Mesh:
-    def __init__(self):
-        self.verts, self.faces, self.mats, self.index, self.used = [], [], [], {}, set()
-
-    def vert(self, p):
-        key = tuple(round(c, 4) for c in p)
-        if key not in self.index:
-            self.index[key] = len(self.verts)
-            self.verts.append(V(p))
-        return self.index[key]
-
-    def face(self, mat, pts, away=None, both=False):
-        """Adds a polygon facing away from a point (default: the car's centre line)."""
-        ids = []
-        for p in pts:
-            i = self.vert(p)
-            if i not in ids: ids.append(i)
-        if len(ids) < 3: return
-        ps = [self.verts[i] for i in ids]
-        mid = sum(ps, V((0, 0, 0))) / len(ps)
-        n = V((0, 0, 0))
-        for a, b in zip(ps, ps[1:] + ps[:1]): n += (a - mid).cross(b - mid)
-        out = mid - (V(away) if away is not None else V((0, 0.5, mid.z)))
-        if n.dot(out) < 0: ids.reverse()
-        self.add(ids, mat)
-        if both: self.add(ids[::-1], mat)
-
-    def add(self, ids, mat):
-        # Blender drops a second face on the same corners, so the back of a two-sided part gets corners of its own,
-        # one millimetre out so the two never flicker.
-        key = frozenset(ids)
-        if key in self.used:
-            ps = [self.verts[i] for i in ids]; n = V((0, 0, 0)); fresh = []
-            for a, b in zip(ps, ps[1:] + ps[:1]): n += (a - ps[0]).cross(b - ps[0])
-            for q in ps: fresh.append(len(self.verts)); self.verts.append(q + n.normalized() * .001)
-            ids = fresh
-        self.used.add(key); self.faces.append(ids); self.mats.append(mat)
-
-    def sym(self, mat, pts, away=None, both=False):
-        self.face(mat, pts, away, both)
-        m = [(-p[0], p[1], p[2]) for p in pts]
-        self.face(mat, m, (-away[0], away[1], away[2]) if away is not None else None, both)
-
-    def box(self, mat, lo, hi, mirror=False, taper=1.0):
-        """Axis-aligned box. taper shrinks the front (low z) face in height and width."""
-        c = [(a + b) / 2 for a, b in zip(lo, hi)]
-        def corner(ix, iy, iz):
-            p = [hi[0] if ix else lo[0], hi[1] if iy else lo[1], hi[2] if iz else lo[2]]
-            if not iz: p[0], p[1] = c[0] + (p[0] - c[0]) * taper, c[1] + (p[1] - c[1]) * taper
-            return tuple(p)
-        for axis in range(3):
-            for s in (0, 1):
-                q = []
-                for a, b in ((0, 0), (1, 0), (1, 1), (0, 1)):
-                    k = [a, b]; k.insert(axis, s); q.append(corner(*k))
-                (self.sym if mirror else self.face)(mat, q, c)
-
-    def disc(self, mat, c, r, normal=(0, 0, -1), n=10, mirror=False, squash=1.0):
-        nrm = V(normal).normalized(); u = nrm.orthogonal().normalized()
-        if abs(nrm.x) < 0.9: u = V((1, 0, 0)); u = (u - nrm * u.dot(nrm)).normalized()
-        w = nrm.cross(u)
-        pts = [tuple(V(c) + u * r * math.cos(t) + w * r * squash * math.sin(t)) for t in (math.tau * (i + .5) / n for i in range(n))]
-        (self.sym if mirror else self.face)(mat, pts, tuple(V(c) - nrm))
-        return pts
-
-    def tube(self, mat, a, b, ra, rb, n=8, mirror=False, cap=None):
-        """Cone or cylinder from a to b."""
-        A, B = V(a), V(b); d = (B - A).normalized(); u = d.orthogonal().normalized(); w = d.cross(u)
-        ring = lambda c, r: [tuple(c + u * r * math.cos(t) + w * r * math.sin(t)) for t in (math.tau * i / n for i in range(n))]
-        ra_, rb_ = ring(A, ra), ring(B, rb); f = self.sym if mirror else self.face
-        for i in range(n):
-            j = (i + 1) % n; f(mat, [ra_[i], ra_[j], rb_[j], rb_[i]], tuple((A + B) / 2))
-        if cap: f(cap, rb_, tuple(A)); f(cap, ra_, tuple(B))
-
-    def build(self, name, smooth_deg=26):
-        me = bpy.data.meshes.new(name)
-        # game (x, y, z) -> Blender (x, -z, y); the glTF exporter turns it back
-        me.from_pydata([(p.x, -p.z, p.y) for p in self.verts], [], self.faces)
-        names = sorted(set(self.mats))
-        for m in names:
-            mat = bpy.data.materials.get(m) or bpy.data.materials.new(m)
-            mat.use_nodes = True
-            mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*COLORS[m], 1)
-            mat.diffuse_color = (*COLORS[m], 1)
-            me.materials.append(mat)
-        for f, m in zip(me.polygons, self.mats): f.material_index = names.index(m); f.use_smooth = True
-        uv = me.uv_layers.new(name="UVMap")
-        for f, m in zip(me.polygons, self.mats):
-            if m != "paint": continue
-            ps = [self.verts[i] for i in f.vertices]; mid = sum(ps, V((0, 0, 0))) / len(ps)
-            n = V((f.normal.x, f.normal.z, -f.normal.y))
-            for li, p in zip(f.loop_indices, ps): uv.data[li].uv = livery_uv(panel_for(n, mid), p)
-        me.validate(); me.update()
-        me.set_sharp_from_angle(angle=math.radians(smooth_deg))
-        ob = bpy.data.objects.new(name, me)
-        bpy.context.scene.collection.objects.link(ob)
-        return ob
+def paint_uv(n, mid, p): return livery_uv(panel_for(n, mid), p)
 
 
 def body():
-    m = Mesh()
+    m = Mesh(paint_uv)
     AY = 0.304                      # axle height
     FR, RR, RZ = 0.375, 0.395, 2.18  # arch radii, rear axle
 
@@ -171,7 +68,7 @@ def body():
     for a, b in zip(S, S[1:]):
         for r in range(6):
             q = [a[r], a[r + 1], b[r + 1], b[r]]
-            if None in q: continue
+            if None in q or (b[0][2] < 1.81 and (r == 0 and a[0][2] > .35 or r == 1 and a[0][2] > .5)): continue  # open under the cabin, where the driver sits
             m.sym("paint", q)
         # Floor
         fa, fb = a[6] or (.44, .17, a[5][2]), b[6] or (.44, .17, b[5][2])
@@ -360,12 +257,6 @@ def find_holes(ob):
                     key = ("THROUGH" if seen is None else "inside " + name(seen), round(abs(first.x), 1), round(first.z, 1), round(-first.y, 1), name(index))
                     found[key] = found.get(key, 0) + 1
     return sorted(found.items(), key=lambda kv: -kv[1])
-
-
-def export(ob, path):
-    bpy.ops.object.select_all(action="DESELECT"); ob.select_set(True); bpy.context.view_layer.objects.active = ob
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=True, export_apply=True)
-    ob.data.calc_loop_triangles(); print("BUILT", ob.name, len(ob.data.loop_triangles), "triangles")
 
 
 def preview(folder, car, whl):

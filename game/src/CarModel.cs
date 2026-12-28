@@ -10,6 +10,8 @@ public partial class CarModel : Node3D
     {
         ["paint"] = Colors.White, ["black"] = new("1b1b1f"), ["glass"] = new("26323e"), ["lamp"] = new("fff6cf"),
         ["red"] = new("8c1810"), ["amber"] = new("f08a1c"), ["metal"] = new("85858c"), ["well"] = new("0b0b0d"),
+        ["lining"] = new("5a5856"), ["dash"] = new("77746f"), ["pad"] = new("413f3e"), ["cloth"] = new("4d4b52"), ["belt"] = new("ff3226"),
+        ["alu"] = new("e4e2dc"), ["white"] = new("fff9e8"), ["tape"] = new("8f979c"), ["tube"] = new("66645f"), ["floor"] = new("3b3937"), ["switch"] = new("26252a"),
         ["rim"] = new("f2c21e"), ["flap"] = new("b5b5aa"), ["seam"] = new("4a4a4a"),
     };
     readonly ShaderMaterial _tail = Textures.Material(Palette["red"]);
@@ -17,14 +19,16 @@ public partial class CarModel : Node3D
     public CarModel(CarSpec spec)
     {
         var body = Load("res://models/stratos.glb", new() { ["red"] = _tail, ["paint"] = Textures.Material(Palette["paint"], GD.Load<Texture2D>("res://models/livery_alitalia.png")) });
-        // The model has its front axle at z = 0 and the ground at y = 0; this node sits at the centre of gravity.
-        body.Position = new(0, -(spec.CgHeight - spec.RideHeight), -spec.Wheelbase * (1 - spec.FrontWeight));
+        body.Position = Origin(spec);
         AddChild(body);
     }
 
+    /// <summary>The models have the front axle at z = 0 and the ground at y = 0; the car node is the centre of gravity.</summary>
+    public static Vector3 Origin(CarSpec spec) => new(0, -(spec.CgHeight - spec.RideHeight), -spec.Wheelbase * (1 - spec.FrontWeight));
+
     public void BrakeLights(bool on) => _tail.SetShaderParameter("tint", on ? new Color(2.6f, 0.35f, 0.2f) : Palette["red"]);
 
-    static Node3D Load(string path, Dictionary<string, ShaderMaterial> own)
+    public static Node3D Load(string path, Dictionary<string, ShaderMaterial> own)
     {
         var root = GD.Load<PackedScene>(path).Instantiate<Node3D>();
         foreach (var node in root.FindChildren("*", "MeshInstance3D", true, false))

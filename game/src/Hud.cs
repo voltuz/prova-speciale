@@ -7,6 +7,8 @@ public partial class Hud : Control
 {
     public PlayerCar Car = null!;
     public bool Telemetry;
+    public CarCamera Camera = null!;
+    public Settings Settings = null!;
     public string Message = "";
     double _messageTime;
 
@@ -31,6 +33,18 @@ public partial class Hud : Control
     {
         var car = Car.Sim; Vector2 size = Size;
         float x = size.X - 176, y = size.Y - 24;
+        if (Camera.View != 2 || Settings.CockpitReadout) DrawReadout(car, x, y);
+
+        if (_messageTime > 0)
+        {
+            float line = size.Y * 0.14f;
+            foreach (string s in Message.Split('\n')) { Text(new(0, line), s, 16, Colors.White, HorizontalAlignment.Center, size.X); line += 22; }
+        }
+        if (Telemetry) DrawTelemetry(car);
+    }
+
+    void DrawReadout(Vehicle car, float x, float y)
+    {
         string gear = car.Gear switch { -1 => "R", 0 => "N", _ => car.Gear.ToString() };
         Text(new(x, y - 26), gear, 44, new Color("ffd54a"));
         Text(new(x + 40, y - 26), $"{Car.LinearVelocity.Length() * 3.6f:F0}", 44, Colors.White, HorizontalAlignment.Right, 84);
@@ -42,13 +56,6 @@ public partial class Hud : Control
         DrawRect(new Rect2(x + 160 * red, y - 16, 2, 14), new Color("ff4030"));
         Text(new(x, y + 12), $"{car.Rpm:F0} rpm", 12, Colors.White);
         Text(new(x, y + 12), $"{car.Spec.Tyre} tyres", 12, new Color("ffd54a"), HorizontalAlignment.Right, 160);
-
-        if (_messageTime > 0)
-        {
-            float line = size.Y * 0.14f;
-            foreach (string s in Message.Split('\n')) { Text(new(0, line), s, 16, Colors.White, HorizontalAlignment.Center, size.X); line += 22; }
-        }
-        if (Telemetry) DrawTelemetry(car);
     }
 
     void DrawTelemetry(Vehicle car)

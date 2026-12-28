@@ -13,6 +13,7 @@ public partial class PlayerCar : RigidBody3D, IGround
     public ForceFeedback Ffb = null!;
     public Settings Settings = null!;
     public CarModel Model { get; private set; } = null!;
+    public Cockpit Cockpit { get; private set; } = null!;
     public Dictionary<Rid, Surface> Surfaces = null!;
 
     readonly Node3D[] _hubs = new Node3D[4], _spin = new Node3D[4];
@@ -50,6 +51,8 @@ public partial class PlayerCar : RigidBody3D, IGround
         _ray = new PhysicsRayQueryParameters3D { Exclude = [GetRid()] };
         Model = new CarModel(spec);
         AddChild(Model);
+        Cockpit = new Cockpit(spec) { Visible = false };
+        AddChild(Cockpit);
         for (int i = 0; i < 4; i++)
         {
             _hubs[i] = new Node3D { PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
@@ -137,6 +140,8 @@ public partial class PlayerCar : RigidBody3D, IGround
     public override void _Process(double delta)
     {
         Model.BrakeLights(LastInput.Brake > 0.05f);
+        float hands = LastInput.Steer * Sim.Spec.SteerTurns * 180 / Sim.Spec.MaxSteerDeg / Settings.WheelQuickness;
+        if (Cockpit.Visible) Cockpit.Update((float)delta, Sim, LinearVelocity.Length(), hands);
         for (int i = 0; i < 4; i++)
         {
             var w = Sim.Wheels[i];
