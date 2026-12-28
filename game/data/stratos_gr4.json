@@ -1,0 +1,64 @@
+{
+  // Lancia Stratos HF Group 4, rally trim.
+  // [S] = sourced from FIA homologation form 640 (page given)
+  // [W] = published elsewhere, sources differ
+  // [E] = my estimate, free to tune for feel
+  "name": "Lancia Stratos HF Gr.4",
+
+  "mass": 1060,              // [S p2] 880 kg without fuel, + [E] crew 150 kg and 30 kg fuel
+  "frontWeight": 0.40,       // [E] no published split found
+  "cgHeight": 0.43,          // [E]
+  "inertiaPitch": 1050,      // [E]
+  "inertiaYaw": 1120,        // [E]
+  "inertiaRoll": 330,        // [E]
+
+  "wheelbase": 2.18,         // [S p2]
+  "trackFront": 1.43,        // [S p2]
+  "trackRear": 1.46,         // [S p2]
+  "wheelRadius": 0.31,       // [E] 15 inch rally wheel; the p2 drawing scales to about 0.32
+  "wheelInertia": 1.1,       // [E]
+
+  "bumpTravel": 0.12,        // [E] long-travel gravel setup
+  "droopTravel": 0.11,       // [E]
+  "springFront": 21000,      // [E] about 1.6 Hz
+  "springRear": 33000,       // [E] about 1.6 Hz
+  "bumpFront": 1700,         // [E]
+  "bumpRear": 2600,          // [E]
+  "reboundFront": 2900,      // [E]
+  "reboundRear": 4400,       // [E]
+  "antirollFront": 9000,     // [S p4] bar fitted, [E] rate
+  "antirollRear": 5000,      // [S p4] bar fitted, [E] rate
+  "rollCentreFront": 0.05,   // [E]
+  "rollCentreRear": 0.09,    // [E]
+
+  "gripFront": 1.0,          // [E]
+  "gripRear": 1.05,          // [E] wider rear tyres
+  "stiffRear": 1.25,         // [E] same reason
+
+  "maxSteerDeg": 33,         // [E]
+  "steerTurns": 3.3,         // [S p3] lock to lock
+
+  "brakeFront": 1500,        // [E] Nm per wheel
+  "brakeRear": 850,          // [E] Nm per wheel
+  "handbrake": 2200,         // [S p34] acts on the rear discs, [E] torque
+
+  // [W] 265 bhp at 7800 rpm; other sources say 275 to 280. Shape of the curve is [E].
+  "torque": [[0,90],[1000,120],[2000,155],[3000,188],[4000,218],[5000,241],[6000,255],[6500,257],[7000,253],[7800,242],[8300,222],[8800,180]],
+  "idleRpm": 1100,           // [E]
+  "limiterRpm": 8300,        // [E]
+  "shiftUpRpm": 7900,        // [E]
+  "engineInertia": 0.13,     // [E] from the 15.7 kg flywheel and clutch on p5
+  "clutchTorque": 420,       // [E]
+
+  "gears": [3.143, 2.240, 1.762, 1.417, 1.154], // [S p9] the "Rally" set
+  "reverse": 3.3,            // [S p9]
+  "dropGear": 1.10,          // [S p9] options 0.937, 1.100, 1.375
+  "finalDrive": 3.824,       // [S p9] options 3.824, 3.42
+  "driveEfficiency": 0.90,   // [E]
+  "diffPreload": 60,         // [E] [S p9] plate-type limited-slip
+  "diffLock": 0.45,          // [E]
+
+  "dragArea": 0.75,          // [E] m2, with light pod and spoilers
+  "downforceFront": 0.03,    // [E]
+  "downforceRear": 0.12      // [E]
+}

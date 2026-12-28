@@ -1,0 +1,7 @@
+# Reference photos and scans: local only, never shipped
+/reference/
+.godot/
+bin/
+obj/
+*.user
+/build/

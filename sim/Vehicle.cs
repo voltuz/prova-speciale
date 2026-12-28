@@ -1,0 +1,422 @@
+using System.Numerics;
+
+namespace RallySim;
+
+// Axes match Godot: +X right, +Y up, -Z forward. Body origin is the centre of gravity.
+
+public struct BodyState
+{
+    public Vector3 Position;
+    public Quaternion Rotation;
+    public Vector3 Velocity;
+    public Vector3 AngularVelocity;
+}
+
+public struct GroundHit
+{
+    public float Distance;
+    public Vector3 Point;
+    public Vector3 Normal;
+    public Surface Surface;
+}
+
+public interface IGround
+{
+    bool Raycast(Vector3 from, Vector3 dir, float length, out GroundHit hit);
+}
+
+public struct CarInput
+{
+    public float Throttle, Brake, Handbrake;
+    /// <summary>Clutch pedal, 1 = pressed. Only used when AutoClutch is off.</summary>
+    public float ClutchPedal;
+    /// <summary>Road wheel angle in radians, positive = right.</summary>
+    public float Steer;
+}
+
+public sealed class Assists
+{
+    public bool AutoGears = true;
+    public bool AutoClutch = true;
+    public float Abs = 0.5f;
+    public float Traction;
+    public float Stability;
+}
+
+public sealed class Wheel
+{
+    public bool Front, Left;
+    public Vector3 Mount;          // hub position at full bump, body space
+    public float Steer;
+    public float Omega;            // rad/s, positive = forward
+    public float Angle;            // for drawing
+    public float Compression;      // 0 = full droop
+    public bool Grounded;
+    public float Load;
+    public Surface Surface;
+    public Vector3 ContactPoint, ContactNormal;
+    public float SlipX, SlipY;     // normalised, 1 = grip peak
+    public float SlideSpeed;       // m/s between tread and ground
+    public float ForceX, ForceY;
+    internal float Ux, Uy;         // tyre deflection states
+    internal float Vx, Vy, SlipForce, AbsGain = 1;
+    internal Vector3 Fwd, Right;
+    public float SlipTotal => MathF.Sqrt(SlipX * SlipX + SlipY * SlipY);
+}
+
+/// <summary>
+/// Turns driver input and wheel contacts into one force and torque on the body.
+/// The caller owns the rigid body, so the same code runs in Godot and in the tests.
+/// </summary>
+public sealed class Vehicle
+{
+    const int Substeps = 8;
+    const float RelaxX = 0.15f, RelaxY = 0.35f; // tyre relaxation lengths, m
+    const float RpmPerRad = 60f / (2f * MathF.PI);
+    const float Gravity = 9.81f;
+
+    public readonly CarSpec Spec;
+    public readonly Assists Assists = new();
+    public readonly Wheel[] Wheels = new Wheel[4]; // FL FR RL RR
+
+    public int Gear { get; private set; } = 1;     // -1 reverse, 0 neutral
+    public float EngineOmega { get; private set; }
+    public float Rpm => EngineOmega * RpmPerRad;
+    public float Throttle { get; private set; }
+    public float ClutchGrip { get; private set; }
+    public bool Shifting => _shiftTimer > 0;
+    /// <summary>Torque the front tyres feed back to the steering, Nm. Positive pulls to the right.</summary>
+    public float SteerTorque { get; private set; }
+    public float ForwardSpeed { get; private set; }
+    /// <summary>Angle between where the car points and where it goes, rad. Positive = moving to its right.</summary>
+    public float SlipAngle { get; private set; }
+    /// <summary>rad/s, positive = turning right.</summary>
+    public float YawRate { get; private set; }
+    public int GroundedWheels { get; private set; }
+
+    readonly float _a, _b, _loadF, _loadR, _travel;
+    float _shiftTimer, _shiftCooldown, _reverseTimer, _overRevTimer, _roadSpeed;
+    int _nextGear = 1;
+
+    public Vehicle(CarSpec spec)
+    {
+        Spec = spec;
+        _a = spec.Wheelbase * (1 - spec.FrontWeight);
+        _b = spec.Wheelbase * spec.FrontWeight;
+        _loadF = spec.Mass * Gravity * spec.FrontWeight / 2;
+        _loadR = spec.Mass * Gravity * (1 - spec.FrontWeight) / 2;
+        _travel = spec.BumpTravel + spec.DroopTravel;
+        float hubTop = -(spec.CgHeight - spec.WheelRadius) + spec.BumpTravel;
+        for (int i = 0; i < 4; i++)
+        {
+            bool front = i < 2, left = i % 2 == 0;
+            float half = (front ? spec.TrackFront : spec.TrackRear) / 2;
+            Wheels[i] = new Wheel { Front = front, Left = left, Mount = new(left ? -half : half, hubTop, front ? -_a : _b) };
+        }
+        Reset();
+    }
+
+    public void Reset()
+    {
+        EngineOmega = Spec.IdleRpm / RpmPerRad;
+        Gear = _nextGear = 1;
+        _shiftTimer = _shiftCooldown = _reverseTimer = _overRevTimer = 0;
+        Throttle = 0;
+        foreach (var w in Wheels) { w.Omega = w.Ux = w.Uy = 0; w.AbsGain = 1; w.Compression = Spec.DroopTravel; }
+    }
+
+    public void ShiftUp() => RequestGear(Math.Min((Shifting ? _nextGear : Gear) + 1, Spec.Gears.Length));
+    public void ShiftDown() => RequestGear(Math.Max((Shifting ? _nextGear : Gear) - 1, -1));
+
+    public void RequestGear(int gear)
+    {
+        gear = Math.Clamp(gear, -1, Spec.Gears.Length);
+        if (gear == _nextGear) return;
+        _nextGear = gear;
+        _shiftTimer = 0.16f;
+        _shiftCooldown = 0.45f;
+    }
+
+    /// <summary>Hub position in body space, for drawing the wheel.</summary>
+    public Vector3 HubPosition(int i) =>
+        Wheels[i].Mount - new Vector3(0, _travel - Math.Clamp(Wheels[i].Compression, 0, _travel), 0);
+
+    public void Step(float dt, in BodyState s, CarInput input, IGround ground, out Vector3 force, out Vector3 torque)
+    {
+        Vector3 up = Vector3.Transform(Vector3.UnitY, s.Rotation);
+        Vector3 fwd = Vector3.Transform(-Vector3.UnitZ, s.Rotation);
+        Vector3 right = Vector3.Transform(Vector3.UnitX, s.Rotation);
+        ForwardSpeed = Vector3.Dot(s.Velocity, fwd);
+        float side = Vector3.Dot(s.Velocity, right);
+        SlipAngle = MathF.Abs(ForwardSpeed) + MathF.Abs(side) < 1.5f ? 0 : MathF.Atan2(side, MathF.Abs(ForwardSpeed));
+        YawRate = -Vector3.Dot(s.AngularVelocity, up);
+        _roadSpeed = MathF.Sqrt(ForwardSpeed * ForwardSpeed + side * side);
+        force = torque = Vector3.Zero;
+
+        Gearbox(dt, ref input);
+        Suspension(dt, s, input, ground, up, fwd, ref force, ref torque);
+        Drivetrain(dt, input);
+
+        // Tyre forces, averaged over the substeps, go in at each contact patch.
+        SteerTorque = 0;
+        foreach (var w in Wheels)
+        {
+            w.Angle = (w.Angle + w.Omega * dt) % (2 * MathF.PI);
+            if (!w.Grounded) continue;
+            float roll = SurfaceProps.Of(w.Surface).Rolling * w.Load * Math.Clamp(w.Vx / 0.5f, -1, 1);
+            Add(s, w.Fwd * (w.ForceX - roll), w.ContactPoint, ref force, ref torque);
+            float rc = w.Front ? Spec.RollCentreFront : Spec.RollCentreRear;
+            Add(s, w.Right * w.ForceY, w.ContactPoint + w.ContactNormal * rc, ref force, ref torque);
+            if (w.Front)
+            {
+                // Pneumatic trail fades as the tyre reaches its limit, so the wheel goes light. Caster remains.
+                float trail = 0.035f * MathF.Max(0, 1 - w.SlipTotal) + 0.018f;
+                SteerTorque -= w.ForceY * trail;
+            }
+        }
+
+        // Aero
+        float speed = s.Velocity.Length(), q = 0.6f * speed;
+        force -= s.Velocity * (q * Spec.DragArea);
+        float df = q * MathF.Max(0, ForwardSpeed);
+        Add(s, -up * (df * Spec.DownforceFront), s.Position + fwd * _a, ref force, ref torque);
+        Add(s, -up * (df * Spec.DownforceRear), s.Position - fwd * _b, ref force, ref torque);
+
+        if (Assists.Stability > 0 && GroundedWheels >= 3 && ForwardSpeed > 4)
+        {
+            float mu = SurfaceProps.Of(Wheels[2].Surface).Mu;
+            float limit = mu * Gravity / ForwardSpeed;
+            float want = Math.Clamp(ForwardSpeed * MathF.Tan(input.Steer) / Spec.Wheelbase, -limit, limit);
+            float m = Math.Clamp((want - YawRate) * 3500f, -2500f, 2500f) * Assists.Stability;
+            torque -= up * m;
+        }
+    }
+
+    static void Add(in BodyState s, Vector3 f, Vector3 at, ref Vector3 force, ref Vector3 torque)
+    {
+        force += f;
+        torque += Vector3.Cross(at - s.Position, f);
+    }
+
+    void Suspension(float dt, in BodyState s, in CarInput input, IGround ground, Vector3 up, Vector3 fwd,
+                    ref Vector3 force, ref Vector3 torque)
+    {
+        const float Lift = 0.35f; // start rays above the wheel so a hard landing can't miss the ground
+        GroundedWheels = 0;
+        Span<float> rate = stackalloc float[4];
+        for (int i = 0; i < 4; i++)
+        {
+            var w = Wheels[i];
+            Vector3 from = s.Position + Vector3.Transform(w.Mount, s.Rotation) + up * Lift;
+            w.Grounded = ground.Raycast(from, -up, Lift + _travel + Spec.WheelRadius, out var hit)
+                         && Vector3.Dot(hit.Normal, up) > 0.2f;
+            if (!w.Grounded)
+            {
+                w.Compression = MathF.Max(0, w.Compression - 2f * dt);
+                w.Load = w.ForceX = w.ForceY = w.SlipX = w.SlipY = w.Ux = w.Uy = w.SlideSpeed = 0;
+                continue;
+            }
+            GroundedWheels++;
+            w.Compression = _travel - (hit.Distance - Lift - Spec.WheelRadius);
+            w.ContactPoint = hit.Point;
+            w.ContactNormal = hit.Normal;
+            w.Surface = hit.Surface;
+
+            Vector3 v = s.Velocity + Vector3.Cross(s.AngularVelocity, hit.Point - s.Position);
+            rate[i] = -Vector3.Dot(v, hit.Normal) / Vector3.Dot(up, hit.Normal);
+
+            w.Steer = w.Front ? input.Steer : 0;
+            Vector3 dir = w.Front ? Vector3.Transform(fwd, Quaternion.CreateFromAxisAngle(up, -w.Steer)) : fwd;
+            w.Right = Vector3.Normalize(Vector3.Cross(dir, hit.Normal));
+            w.Fwd = Vector3.Cross(hit.Normal, w.Right);
+            w.Vx = Vector3.Dot(v, w.Fwd);
+            w.Vy = Vector3.Dot(v, w.Right);
+        }
+
+        for (int i = 0; i < 4; i++)
+        {
+            var w = Wheels[i];
+            if (!w.Grounded) continue;
+            var other = Wheels[i ^ 1];
+            float spring = w.Front ? Spec.SpringFront : Spec.SpringRear;
+            float damp = rate[i] > 0 ? (w.Front ? Spec.BumpFront : Spec.BumpRear) : (w.Front ? Spec.ReboundFront : Spec.ReboundRear);
+            float bar = w.Front ? Spec.AntirollFront : Spec.AntirollRear;
+
+            float f = (w.Front ? _loadF : _loadR) + spring * (w.Compression - Spec.DroopTravel);
+            f = MathF.Max(0, f);
+            f += damp * rate[i] / (1 + MathF.Abs(rate[i]) / 1.5f); // blow-off on sharp hits
+            f += bar * (w.Compression - (other.Grounded ? other.Compression : 0));
+            float stop = w.Compression - (_travel - 0.03f);
+            if (stop > 0) f += stop * 160000f + MathF.Max(0, rate[i]) * 4000f;
+            w.Load = Math.Clamp(f, 0, 60000f);
+            Add(s, w.ContactNormal * w.Load, w.ContactPoint, ref force, ref torque);
+        }
+    }
+
+    void Gearbox(float dt, ref CarInput input)
+    {
+        float wheelRpm = MathF.Abs(ForwardSpeed / Spec.WheelRadius) * RpmPerRad;
+
+        if (Assists.AutoGears)
+        {
+            // Hold the brake at a standstill to select reverse. In reverse the pedals swap over.
+            bool still = MathF.Abs(ForwardSpeed) < 0.8f;
+            float toSwap = _nextGear < 0 ? input.Throttle : input.Brake;
+            _reverseTimer = still && toSwap > 0.3f && input.Handbrake < 0.5f ? _reverseTimer + dt : 0;
+            if (_reverseTimer > 0.35f) { RequestGear(_nextGear < 0 ? 1 : -1); _reverseTimer = 0; }
+            if (_nextGear == 0) RequestGear(1);
+            if (_nextGear < 0) (input.Throttle, input.Brake) = (input.Brake, input.Throttle);
+
+            _shiftCooldown -= dt;
+            if (Gear > 0 && !Shifting && _shiftCooldown <= 0 && GroundedWheels >= 2)
+            {
+                // Judge by road speed in any direction, so neither wheelspin nor a slide confuses it.
+                float roadRpm = _roadSpeed / Spec.WheelRadius * RpmPerRad, rpm = roadRpm * Spec.Ratio(Gear);
+                _overRevTimer = Rpm > Spec.ShiftUpRpm ? _overRevTimer + dt : 0;
+                bool spinning = _overRevTimer > 0.5f;
+                bool overRev = Rpm > Spec.ShiftUpRpm && rpm > Spec.ShiftUpRpm * 0.72f;
+                if (Gear < Spec.Gears.Length && (rpm > Spec.ShiftUpRpm || overRev || spinning))
+                {
+                    ShiftUp();
+                    if (spinning) _shiftCooldown = 1.5f;
+                    _overRevTimer = 0;
+                }
+                else if (Gear > 1)
+                {
+                    float lower = roadRpm * Spec.Ratio(Gear - 1);
+                    float want = input.Throttle > 0.7f || input.Brake > 0.2f ? 0.78f : 0.55f;
+                    if (lower < Spec.ShiftUpRpm * want) ShiftDown();
+                }
+            }
+        }
+
+        if (_shiftTimer > 0)
+        {
+            _shiftTimer -= dt;
+            if (_shiftTimer <= 0.08f) Gear = _nextGear;
+        }
+
+        float throttle = input.Throttle;
+        if (Assists.Traction > 0 && Gear > 0)
+        {
+            float spin = MathF.Max(Wheels[2].SlipX, Wheels[3].SlipX);
+            throttle *= 1 - Assists.Traction * Math.Clamp((spin - 1f) / 1.5f, 0, 0.9f);
+        }
+        if (_shiftTimer > 0 && Assists.AutoClutch)
+        {
+            // Cut on the way up, blip on the way down.
+            float target = wheelRpm * MathF.Abs(Spec.Ratio(_nextGear));
+            throttle = Rpm < target - 200 ? 0.8f : 0;
+        }
+        Throttle += (throttle - Throttle) * (1 - MathF.Exp(-dt / 0.04f));
+
+        if (!Assists.AutoClutch) { ClutchGrip = 1 - Math.Clamp(input.ClutchPedal, 0, 1); return; }
+        if (_shiftTimer > 0 || Gear == 0 || input.Handbrake > 0.5f) { ClutchGrip = 0; return; }
+        float shaft = wheelRpm * MathF.Abs(Spec.Ratio(Gear));
+        float hi = 2600 + 2600 * Throttle;
+        float slip = Smooth((Rpm - Spec.IdleRpm * 1.15f) / (hi - Spec.IdleRpm * 1.15f));
+        ClutchGrip = MathF.Max(slip, Smooth((shaft - 1500) / 1500));
+    }
+
+    static float Smooth(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+
+    void Drivetrain(float dt, in CarInput input)
+    {
+        float h = dt / Substeps, r = Spec.WheelRadius, iw = Spec.WheelInertia, ie = Spec.EngineInertia;
+        float ratio = Spec.Ratio(Gear), eff = Spec.DriveEfficiency;
+        Wheel rl = Wheels[2], rr = Wheels[3];
+
+        foreach (var w in Wheels)
+        {
+            w.ForceX = w.ForceY = 0;
+            // ABS assist: ease off a wheel that is locking.
+            float locking = w.Grounded && ForwardSpeed > 3 ? Math.Clamp((-w.SlipX - 1f) / 1.0f, 0, 1) : 0;
+            float target = 1 - Assists.Abs * locking;
+            w.AbsGain += (target - w.AbsGain) * MathF.Min(1, dt / 0.02f);
+        }
+
+        for (int n = 0; n < Substeps; n++)
+        {
+            // Engine
+            float rpm = Rpm;
+            float drag = (18 + rpm * 0.0055f) * (1 - Throttle);
+            float te = rpm > Spec.LimiterRpm ? -drag - 20 : Spec.TorqueAt(rpm) * Throttle - drag;
+            if (rpm < Spec.IdleRpm) te += (Spec.IdleRpm - rpm) * 0.25f + drag;
+            EngineOmega = MathF.Max(0, EngineOmega + te / ie * h);
+
+            foreach (var w in Wheels)
+            {
+                if (w.Grounded) Tyre(w, h);
+                w.Omega -= w.Grounded ? w.SlipForce * r / iw * h : w.Omega * 0.05f * h;
+            }
+
+            // Clutch and gears: an impulse that locks the two sides, limited by what the clutch can hold.
+            float carried = 0;
+            if (ratio != 0 && ClutchGrip > 0)
+            {
+                float rel = EngineOmega - ratio * (rl.Omega + rr.Omega) / 2;
+                float j = rel / (1 / ie + ratio * ratio / (2 * iw));
+                float cap = Spec.ClutchTorque * ClutchGrip * h;
+                j = Math.Clamp(j, -cap, cap);
+                EngineOmega = MathF.Max(0, EngineOmega - j / ie);
+                float toWheels = j * ratio * (j * ratio * (rl.Omega + rr.Omega) > 0 ? eff : 1);
+                rl.Omega += toWheels / 2 / iw;
+                rr.Omega += toWheels / 2 / iw;
+                carried = MathF.Abs(toWheels) / h;
+            }
+
+            // Plate-type limited-slip differential
+            {
+                float cap = (Spec.DiffPreload + Spec.DiffLock * carried) * h;
+                float j = Math.Clamp((rl.Omega - rr.Omega) * iw / 2, -cap, cap);
+                rl.Omega -= j / iw;
+                rr.Omega += j / iw;
+            }
+
+            foreach (var w in Wheels)
+            {
+                float tb = input.Brake * (w.Front ? Spec.BrakeFront : Spec.BrakeRear) * w.AbsGain;
+                if (!w.Front) tb += input.Handbrake * Spec.Handbrake;
+                float dw = tb / iw * h;
+                w.Omega = MathF.Abs(w.Omega) <= dw ? 0 : w.Omega - MathF.Sign(w.Omega) * dw;
+            }
+        }
+        foreach (var w in Wheels) { w.ForceX /= Substeps; w.ForceY /= Substeps; }
+    }
+
+    /// <summary>Combined-slip tyre with relaxation, so it behaves like a spring at a standstill.</summary>
+    void Tyre(Wheel w, float h)
+    {
+        var p = SurfaceProps.Of(w.Surface);
+        float r = Spec.WheelRadius;
+        float vr = w.Omega * r, sx = vr - w.Vx, sy = -w.Vy;
+        float vref = MathF.Max(MathF.Abs(w.Vx), MathF.Abs(vr));
+        w.Ux = (w.Ux + sx * h) / (1 + vref * h / RelaxX);
+        w.Uy = (w.Uy + sy * h) / (1 + vref * h / RelaxY);
+
+        float anglePeak = w.Front ? p.AnglePeak : p.AnglePeak / Spec.StiffRear;
+        float x = w.Ux / RelaxX / p.SlipPeak, y = w.Uy / RelaxY / anglePeak;
+        float len = MathF.Sqrt(x * x + y * y);
+        if (len > 4) { float k = 4 / len; x *= k; y *= k; w.Ux *= k; w.Uy *= k; }
+
+        // Extra damping near standstill stops the car rocking on its tyres.
+        float calm = 0.08f * Math.Clamp(1 - vref / 4, 0, 1);
+        x += calm * sx / p.SlipPeak * 0.5f;
+        y += calm * sy / anglePeak;
+        len = MathF.Sqrt(x * x + y * y);
+
+        float nominal = w.Front ? _loadF : _loadR;
+        float mu = p.Mu * (w.Front ? Spec.GripFront : Spec.GripRear)
+                   * Math.Clamp(1 - 0.09f * (w.Load / nominal - 1), 0.72f, 1.06f);
+        // curve(len)/len, with curve(1) = 1 at the peak, then easing down to the sliding share
+        float bell = 2 / (1 + len * len);
+        float g = len <= 1 ? bell : (p.Slide + (1 - p.Slide) * bell * len) / len;
+        float f = mu * w.Load * g;
+        w.SlipForce = f * x;
+        w.ForceX += f * x;
+        w.ForceY += f * y;
+        w.SlipX = x;
+        w.SlipY = y;
+        w.SlideSpeed = MathF.Sqrt(sx * sx + sy * sy);
+    }
+}
