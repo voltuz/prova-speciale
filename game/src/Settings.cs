@@ -1,0 +1,53 @@
+using System.Text.Json;
+using Godot;
+
+namespace RallyGame;
+
+/// <summary>Player options, saved to user://settings.json.</summary>
+public sealed class Settings
+{
+    public bool AutoGears { get; set; } = true;
+    public bool AutoClutch { get; set; } = true;
+    public float SteeringHelp { get; set; } = 0.6f;
+    public float Abs { get; set; } = 0.5f;
+    public float Traction { get; set; }
+    public float Stability { get; set; }
+
+    public float WheelRotation { get; set; } = 900;  // degrees, lock to lock, as set in the wheel's driver
+    public float WheelQuickness { get; set; } = 1.5f; // 1 = the real car's 3.3 turns
+    public float ForceFeedback { get; set; } = 0.6f;
+    public bool InvertForce { get; set; }
+
+    public float Wobble { get; set; } = 0.35f;
+    public float Warp { get; set; } = 0.25f;
+    public float Dither { get; set; } = 0.5f;
+    public float Fog { get; set; } = 0.5f;
+
+    public Dictionary<string, List<Binding>> Bindings { get; set; } = [];
+
+    static string FilePath => ProjectSettings.GlobalizePath("user://settings.json");
+
+    public static Settings Load()
+    {
+        Settings s = new();
+        try
+        {
+            if (File.Exists(FilePath)) s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? s;
+        }
+        catch (Exception e) when (e is JsonException or IOException)
+        {
+            // Keep the unreadable file so nothing is lost, then start from defaults.
+            GD.PushWarning($"Settings could not be read, using defaults: {e.Message}");
+            try { File.Copy(FilePath, FilePath + ".bad", true); } catch (IOException) { }
+            s = new();
+        }
+        foreach (var (name, list) in Controls.Defaults()) s.Bindings.TryAdd(name, list);
+        return s;
+    }
+
+    public void Save()
+    {
+        try { File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); }
+        catch (IOException e) { GD.PushWarning($"Settings could not be saved: {e.Message}"); }
+    }
+}

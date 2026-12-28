@@ -1,0 +1,66 @@
+using Godot;
+
+namespace RallyGame;
+
+/// <summary>Started with "-- --check-input". Presses real keys and confirms the game reacts.</summary>
+public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Settings settings, ForceFeedback ffb, TestArea area) : Node
+{
+    int _failed;
+
+    static void Key(Key k, bool down) => Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = k, Keycode = k, Pressed = down });
+
+    async Task Wait(double s) => await ToSignal(GetTree().CreateTimer(s, true, true), SceneTreeTimer.SignalName.Timeout);
+    async Task Tap(Key k) { Key(k, true); await Wait(0.1); Key(k, false); await Wait(0.1); }
+
+    void Expect(bool ok, string what)
+    {
+        if (!ok) _failed++;
+        GD.Print($"INPUT {(ok ? "PASS" : "FAIL")}: {what}");
+    }
+
+    public override async void _Ready()
+    {
+        ProcessMode = ProcessModeEnum.Always;
+        ffb.Use("check");
+        for (int i = 0; i < 100 && ffb.Status == "Off"; i++) await Task.Delay(50); // real time, it runs on its own thread
+        Expect(ffb.Status.StartsWith("No force") || ffb.Status.StartsWith("Active"), $"force feedback library loads: {ffb.Status}");
+        ffb.Use(null);
+        await Wait(1);
+        Key(Godot.Key.Up, true);
+        await Wait(3);
+        Expect(car.Sim.ForwardSpeed > 8, $"Up accelerates, {car.Sim.ForwardSpeed * 3.6f:F0} km/h");
+        Key(Godot.Key.D, true);
+        await Wait(0.4);
+        Expect(car.Sim.YawRate > 0.1f && car.LastInput.Steer > 0, $"D turns right, {car.Sim.YawRate:F2} rad/s");
+        Key(Godot.Key.D, false);
+        Key(Godot.Key.Up, false);
+        Key(Godot.Key.Space, true);
+        await Wait(0.3);
+        Expect(car.Sim.Wheels[2].Omega == 0, "Space locks the rear wheels");
+        Key(Godot.Key.Space, false);
+        int view = camera.View;
+        await Tap(Godot.Key.C);
+        Expect(camera.View == (view + 1) % 3, "C changes the camera once");
+
+        await Tap(Godot.Key.Escape);
+        var at = car.GlobalPosition;
+        await Wait(0.3);
+        Expect(menu.Visible && GetTree().Paused && car.GlobalPosition.IsEqualApprox(at), "Esc opens the menu and freezes the car");
+
+        var cells = menu.FindChildren("*", "Button", true, false).OfType<Button>().ToList();
+        cells.First(b => b.Text == "Space").EmitSignal(BaseButton.SignalName.Pressed);
+        await Tap(Godot.Key.H);
+        Expect(settings.Bindings["Handbrake"].Any(b => b.IsKey && b.Code == (int)Godot.Key.H) && !settings.Bindings["Handbrake"].Any(b => b.Code == (int)Godot.Key.Space),
+               "the handbrake can be moved to another key");
+        await Tap(Godot.Key.Escape);
+        Expect(!menu.Visible && !GetTree().Paused, "Esc closes the menu");
+
+        car.Teleport(new Transform3D(Basis.FromEuler(new Vector3(0, 0, 3)), car.GlobalPosition + Vector3.Up * 2));
+        await Wait(2);
+        await Tap(Godot.Key.R);
+        await Wait(1.5);
+        var p = car.GlobalPosition;
+        Expect(car.GlobalBasis.Y.Y > 0.95f && area.Road.Nearest(new(p.X, p.Z)).distance < 1, "R puts an overturned car back on the road");
+        GetTree().Quit(_failed == 0 ? 0 : 1);
+    }
+}

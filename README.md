@@ -1,0 +1,16 @@
+# Rally Game
+
+A PS1-inspired simcade rally game with one car, the Lancia Stratos HF Group 4. Personal project.
+
+- **Play:** double-click `play.bat`
+- **Check everything:** `sh check.sh` in Git Bash. Add `shots <folder>` to save pictures too.
+
+## Layout
+- `sim/`: car physics in plain C#, no engine code
+- `tests/`: physics tests, run without Godot
+- `game/`: the Godot 4.8 project
+- `game/data/stratos_gr4.json`: the car's numbers. Each one is marked as sourced or estimated; edit and restart to try changes.
+- `reference/`: photos and the FIA form. Local only, never committed or shipped.
+
+## Before any public release
+The Lancia, Stratos and sponsor names and logos would need replacing or licensing.

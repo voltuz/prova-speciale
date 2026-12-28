@@ -1,0 +1,153 @@
+using Godot;
+using RallySim;
+
+namespace RallyGame;
+
+public enum BindKind { Key, Button, Axis }
+
+/// <summary>One input assigned to one action. Pedals and wheels keep their resting value, since many rest at an end stop.</summary>
+public sealed class Binding
+{
+    public BindKind Kind { get; set; }
+    public string Device { get; set; } = "";  // joystick GUID, empty = any gamepad
+    public int Code { get; set; }             // physical key, button or axis number
+    public float From { get; set; }           // axis value at rest
+    public float To { get; set; } = 1;        // axis value when fully applied
+    public bool IsKey => Kind == BindKind.Key;
+
+    public float Read()
+    {
+        if (Kind == BindKind.Key) return Input.IsPhysicalKeyPressed((Key)Code) ? 1 : 0;
+        float best = 0;
+        foreach (int id in Input.GetConnectedJoypads())
+        {
+            if (Device == "" ? !Input.IsJoyKnown(id) : Input.GetJoyGuid(id) != Device) continue;
+            float v = Kind == BindKind.Button
+                ? (Input.IsJoyButtonPressed(id, (JoyButton)Code) ? 1 : 0)
+                : (Input.GetJoyAxis(id, (JoyAxis)Code) - From) / (To - From);
+            if (Mathf.Abs(v) > Mathf.Abs(best)) best = v;
+        }
+        return best;
+    }
+
+    public string Label => Kind switch
+    {
+        BindKind.Key => OS.GetKeycodeString((Key)Code),
+        BindKind.Button => Device == "" ? ((JoyButton)Code).ToString() : $"Button {Code + 1}",
+        _ => $"Axis {Code + 1}{(To > From ? "+" : "-")}",
+    };
+}
+
+/// <summary>Reads keyboard, gamepad and steering wheel and turns them into car input.</summary>
+public sealed class Controls(Settings settings)
+{
+    public const string Wheel = "Wheel steering";
+    public static readonly string[] Actions =
+    [
+        "Throttle", "Brake", "Steer left", "Steer right", Wheel, "Handbrake", "Clutch", "Shift up", "Shift down",
+        "Gear 1", "Gear 2", "Gear 3", "Gear 4", "Gear 5", "Gear R", "Camera", "Look back", "Reset car", "Telemetry",
+    ];
+
+    public static Dictionary<string, List<Binding>> Defaults()
+    {
+        static Binding K(Key k) => new() { Kind = BindKind.Key, Code = (int)k };
+        static Binding B(JoyButton b) => new() { Kind = BindKind.Button, Code = (int)b };
+        static Binding A(JoyAxis a, float to) => new() { Kind = BindKind.Axis, Code = (int)a, To = to };
+        var d = new Dictionary<string, List<Binding>>
+        {
+            ["Throttle"] = [K(Key.Up), K(Key.W), A(JoyAxis.TriggerRight, 1)],
+            ["Brake"] = [K(Key.Down), K(Key.S), A(JoyAxis.TriggerLeft, 1)],
+            ["Steer left"] = [K(Key.Left), K(Key.A), A(JoyAxis.LeftX, -1)],
+            ["Steer right"] = [K(Key.Right), K(Key.D), A(JoyAxis.LeftX, 1)],
+            ["Handbrake"] = [K(Key.Space), B(JoyButton.A)],
+            ["Clutch"] = [K(Key.Shift), B(JoyButton.LeftStick)],
+            ["Shift up"] = [K(Key.E), B(JoyButton.RightShoulder)],
+            ["Shift down"] = [K(Key.Q), B(JoyButton.LeftShoulder)],
+            ["Camera"] = [K(Key.C), B(JoyButton.Y)],
+            ["Look back"] = [K(Key.B), B(JoyButton.X)],
+            ["Reset car"] = [K(Key.R), B(JoyButton.Back)],
+            ["Telemetry"] = [K(Key.T)],
+        };
+        foreach (string a in Actions) d.TryAdd(a, []);
+        return d;
+    }
+
+    readonly Dictionary<string, bool> _down = [];
+    readonly SteeringFilter _filter = new();
+    /// <summary>When set, replaces the player. Used by the automatic check run.</summary>
+    public Func<Vehicle, CarInput>? AutoDriver;
+    public string? WheelDevice => settings.Bindings[Wheel].FirstOrDefault()?.Device;
+
+    public float Value(string action)
+    {
+        float best = 0;
+        foreach (var b in settings.Bindings[action])
+        {
+            float v = b.Read();
+            if (action != Wheel && b.Kind == BindKind.Axis) v = Mathf.Clamp((v - 0.08f) / 0.90f, 0, 1); // dead zone
+            if (Mathf.Abs(v) > Mathf.Abs(best)) best = v;
+        }
+        return Mathf.Clamp(best, -1, 1);
+    }
+
+    /// <summary>True once per press. Call exactly once per tick for each action.</summary>
+    public bool Pressed(string action)
+    {
+        bool now = Value(action) > 0.5f, before = _down.GetValueOrDefault(action);
+        _down[action] = now;
+        return now && !before;
+    }
+
+    public void ResetSteering() => _filter.Reset();
+
+    public CarInput Read(float dt, Vehicle car)
+    {
+        car.Assists.AutoGears = settings.AutoGears;
+        car.Assists.AutoClutch = settings.AutoClutch;
+        car.Assists.Abs = settings.Abs;
+        car.Assists.Traction = settings.Traction;
+        car.Assists.Stability = settings.Stability;
+        _filter.Help = settings.SteeringHelp;
+        if (AutoDriver != null) return AutoDriver(car);
+
+        if (Pressed("Shift up")) car.ShiftUp();
+        if (Pressed("Shift down")) car.ShiftDown();
+        HShifter(car);
+
+        var input = new CarInput
+        {
+            Throttle = Value("Throttle"), Brake = Value("Brake"), Handbrake = Value("Handbrake"), ClutchPedal = Value("Clutch"),
+        };
+
+        float left = Value("Steer left"), right = Value("Steer right");
+        if (settings.Bindings[Wheel].Count > 0 && left < 0.05f && right < 0.05f)
+        {
+            // A steering wheel drives the front wheels directly through the car's own steering ratio.
+            float handDeg = Value(Wheel) * settings.WheelRotation / 2;
+            float ratio = car.Spec.SteerTurns * 180 / car.Spec.MaxSteerDeg / settings.WheelQuickness;
+            input.Steer = Mathf.Clamp(Mathf.DegToRad(handDeg / ratio), -car.Spec.MaxSteer, car.Spec.MaxSteer);
+        }
+        else
+        {
+            bool digital = settings.Bindings["Steer left"].Concat(settings.Bindings["Steer right"]).Any(b => b.IsKey && b.Read() > 0);
+            float stick = right - left;
+            if (!digital) stick = Mathf.Sign(stick) * Mathf.Pow(Mathf.Abs(stick), 1.5f); // finer control near the centre
+            input.Steer = _filter.Update(dt, stick, digital, car);
+        }
+        return input;
+    }
+
+    int _lever;
+    void HShifter(Vehicle car)
+    {
+        int lever = 0; bool bound = false;
+        for (int g = 1; g <= 6; g++)
+        {
+            string name = g == 6 ? "Gear R" : $"Gear {g}";
+            if (settings.Bindings[name].Count == 0) continue;
+            bound = true;
+            if (Value(name) > 0.5f) lever = g == 6 ? -1 : g;
+        }
+        if (bound && lever != _lever) { _lever = lever; car.RequestGear(lever); }
+    }
+}

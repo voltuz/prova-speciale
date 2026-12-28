@@ -1,0 +1,121 @@
+using Godot;
+using RallySim;
+using N = System.Numerics;
+
+namespace RallyGame;
+
+/// <summary>The car in the world: Godot owns the rigid body and collisions, RallySim supplies the forces.</summary>
+public partial class PlayerCar : RigidBody3D, IGround
+{
+    public Vehicle Sim { get; private set; } = null!;
+    public CarInput LastInput { get; private set; }
+    public Controls Controls = null!;
+    public ForceFeedback Ffb = null!;
+    public Settings Settings = null!;
+    public Node3D Cabin { get; private set; } = null!;
+    public Dictionary<Rid, Surface> Surfaces = null!;
+
+    readonly Node3D[] _hubs = new Node3D[4], _spin = new Node3D[4];
+    PhysicsDirectSpaceState3D _space = null!;
+    PhysicsRayQueryParameters3D _ray = null!;
+    Transform3D? _teleport;
+    float _teleportSpeed;
+
+    static N.Vector3 V(Vector3 v) => new(v.X, v.Y, v.Z);
+    static Vector3 V(N.Vector3 v) => new(v.X, v.Y, v.Z);
+
+    public override void _Ready()
+    {
+        var spec = CarSpec.Parse(Godot.FileAccess.GetFileAsString("res://data/stratos_gr4.json"));
+        Sim = new Vehicle(spec);
+        Mass = spec.Mass;
+        Inertia = new Vector3(spec.InertiaPitch, spec.InertiaYaw, spec.InertiaRoll);
+        CenterOfMassMode = CenterOfMassModeEnum.Custom;
+        CustomIntegrator = true;
+        CanSleep = false;
+        PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.35f, Bounce = 0.05f };
+
+        // Two boxes: the low wedge body and the cabin. Body origin is the centre of gravity.
+        float ground = -spec.CgHeight;
+        AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.70f, 0.46f, 3.6f) }, Position = new(0, ground + 0.46f, 0.0f) });
+        AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.15f, 0.42f, 1.4f) }, Position = new(0, ground + 0.88f, 0.05f) });
+
+        _ray = new PhysicsRayQueryParameters3D { Exclude = [GetRid()] };
+        var shell = GreyBox.Body(spec);
+        AddChild(shell);
+        Cabin = shell.GetNode<Node3D>("Cabin");
+        for (int i = 0; i < 4; i++)
+        {
+            _hubs[i] = new Node3D { PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
+            _spin[i] = GreyBox.Wheel(spec, i < 2 ? 0.21f : 0.27f);
+            _hubs[i].AddChild(_spin[i]);
+            AddChild(_hubs[i]);
+        }
+    }
+
+    public void Teleport(Transform3D to, float speed = 0) { _teleport = to; _teleportSpeed = speed; }
+
+    public bool Raycast(N.Vector3 from, N.Vector3 dir, float length, out GroundHit hit)
+    {
+        hit = default;
+        _ray.From = V(from);
+        _ray.To = V(from + dir * length);
+        var r = _space.IntersectRay(_ray);
+        if (r.Count == 0) return false;
+        var point = V((Vector3)r["position"]);
+        hit = new GroundHit
+        {
+            Point = point, Normal = V((Vector3)r["normal"]), Distance = N.Vector3.Distance(from, point),
+            Surface = Surfaces.GetValueOrDefault((Rid)r["rid"], Surface.Grass),
+        };
+        return true;
+    }
+
+    public override void _IntegrateForces(PhysicsDirectBodyState3D state)
+    {
+        if (_teleport is { } to)
+        {
+            state.Transform = to;
+            state.LinearVelocity = -to.Basis.Z * _teleportSpeed;
+            state.AngularVelocity = Vector3.Zero;
+            Sim.Reset();
+            foreach (var w in Sim.Wheels) w.Omega = _teleportSpeed / Sim.Spec.WheelRadius;
+            Controls.ResetSteering();
+            _teleport = null;
+            CallDeferred(Node.MethodName.ResetPhysicsInterpolation);
+            return;
+        }
+
+        float dt = state.Step;
+        _space = state.GetSpaceState();
+        var q = state.Transform.Basis.GetRotationQuaternion();
+        var body = new BodyState
+        {
+            Position = V(state.Transform.Origin), Rotation = new(q.X, q.Y, q.Z, q.W),
+            Velocity = V(state.LinearVelocity), AngularVelocity = V(state.AngularVelocity),
+        };
+        var input = Controls.Read(dt, Sim);
+        LastInput = input;
+        Sim.Step(dt, body, input, this, out var force, out var torque);
+
+        state.LinearVelocity += (V(force) / Mass + Vector3.Down * 9.81f) * dt;
+        Vector3 local = state.Transform.Basis.Inverse() * V(torque) / Inertia;
+        state.AngularVelocity += state.Transform.Basis * local * dt;
+
+        // About 11 Nm at the front tyres' limit feels like full strength on a typical wheel.
+        float ratio = Sim.Spec.SteerTurns * 180 / Sim.Spec.MaxSteerDeg / Settings.WheelQuickness;
+        float pull = Sim.SteerTorque / ratio / 11f * Settings.ForceFeedback;
+        Ffb.Force = GetTree().Paused ? 0 : Settings.InvertForce ? -pull : pull;
+    }
+
+    public override void _Process(double delta)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            var w = Sim.Wheels[i];
+            _hubs[i].Position = V(Sim.HubPosition(i));
+            _hubs[i].Rotation = new Vector3(0, -w.Steer, 0);
+            _spin[i].Rotation = new Vector3(-w.Angle, 0, 0);
+        }
+    }
+}

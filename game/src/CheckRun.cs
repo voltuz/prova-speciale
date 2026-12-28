@@ -1,0 +1,116 @@
+using Godot;
+using RallySim;
+
+namespace RallyGame;
+
+/// <summary>
+/// Automatic check, started with "-- --check". Drives a lap of the loop inside the real engine and reports problems.
+/// With "--shots folder" it also saves pictures.
+/// </summary>
+public partial class CheckRun(PlayerCar car, TestArea area, Controls controls, CarCamera camera, Hud hud, Menu menu) : Node
+{
+    const float MaxTime = 110;
+    readonly Dictionary<Surface, float> _top = [];
+    readonly SteeringFilter _filter = new();
+    float _time, _air, _maxAir, _worstTilt = 1, _maxOff, _slowest = 99;
+    int _start = -1, _last, _progress, _shot;
+    string? _shots;
+    bool _trace;
+    float _nextTrace;
+
+    public override void _Ready()
+    {
+        var args = OS.GetCmdlineUserArgs();
+        int i = Array.IndexOf(args, "--shots");
+        if (i >= 0 && i + 1 < args.Length) _shots = args[i + 1];
+        _trace = args.Contains("--trace");
+        hud.Telemetry = true;
+        controls.AutoDriver = Drive;
+        // Headless there is nothing to look at, so run faster than real time.
+        if (DisplayServer.GetName() == "headless") Engine.TimeScale = 1;
+    }
+
+    CarInput Drive(Vehicle v)
+    {
+        const float dt = 1f / 240;
+        var p3 = car.GlobalPosition; var p = new Vector2(p3.X, p3.Z);
+        var road = area.Road; int n = road.Points.Length;
+        var (i, off) = road.Nearest(p);
+        if (_start < 0) _start = _last = i;
+        int step = Mathf.PosMod(i - _last, n);
+        if (step < n / 2) { _progress += step; _last = i; }
+
+        _time += dt;
+        if (_time > 1) _maxOff = Mathf.Max(_maxOff, off);
+        _worstTilt = Mathf.Min(_worstTilt, car.GlobalBasis.Y.Y);
+        _air = v.GroundedWheels == 0 ? _air + dt : 0;
+        _maxAir = Mathf.Max(_maxAir, _air);
+        if (_time > 6) _slowest = Mathf.Min(_slowest, v.ForwardSpeed);
+        foreach (var w in v.Wheels) if (w.Grounded) _top[w.Surface] = Mathf.Max(_top.GetValueOrDefault(w.Surface), v.ForwardSpeed * 3.6f);
+
+        // Steer at a point ahead; pick a speed from the tightest bend within braking distance.
+        float speed = Mathf.Max(v.ForwardSpeed, 0);
+        int ahead = (int)((5 + speed * 0.45f) / road.Spacing);
+        Vector2 to = road.Points[(i + ahead) % n] - p, fwd = new(-car.GlobalBasis.Z.X, -car.GlobalBasis.Z.Z);
+        float angle = fwd.AngleTo(to);
+        float target = 33;
+        for (int k = 2; k < 70; k += 2)
+        {
+            int j = (i + k) % n;
+            float turn = Mathf.Abs(road.Dirs[(j - 3 + n) % n].AngleTo(road.Dirs[(j + 3) % n])) / (6 * road.Spacing);
+            float mu = SurfaceProps.Of(area.SurfaceAt(j)).Mu * 0.68f;
+            float corner = Mathf.Sqrt(mu * 9.81f / Mathf.Max(turn, 0.001f));
+            target = Mathf.Min(target, Mathf.Sqrt(corner * corner + 2 * mu * 0.7f * 9.81f * k * road.Spacing));
+        }
+        float e = target - speed;
+        float spin = Mathf.Max(Mathf.Max(v.Wheels[2].SlipX, v.Wheels[3].SlipX), Mathf.Abs(v.SlipAngle) * 2.5f);
+        float feather = Mathf.Clamp(1.9f - spin, 0.15f, 1); // back off as the rear tyres let go
+        if (_trace && _time >= _nextTrace)
+        {
+            _nextTrace += 0.5f;
+            GD.Print($"t{_time:F1} at {i * 100 / n}% off {off:F1} v {speed * 3.6f:F0}/{target * 3.6f:F0} gear {v.Gear} steer {Mathf.RadToDeg(car.LastInput.Steer):F0} slide {Mathf.RadToDeg(v.SlipAngle):F0} aim {Mathf.RadToDeg(angle):F0} wheels {v.GroundedWheels} {v.Wheels[2].Surface}");
+        }
+        return new CarInput
+        {
+            // Ease off when pointing the wrong way, or the car just spins on the spot.
+            Throttle = feather * Mathf.Clamp(e * 0.35f + 0.15f, 0, Mathf.Clamp(1.4f - Mathf.Abs(angle) * 1.6f, 0.25f, 1)), Brake = Mathf.Clamp(-e * 0.25f - 0.1f, 0, 1),
+            Steer = _filter.Update(dt, Mathf.Clamp(angle * 3.5f, -1, 1), false, v),
+        };
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_shots != null && _shot < 9 && _time > 3 + _shot * 7) { camera.View = _shot % 3; Capture($"drive{_shot++}"); }
+        int n = area.Road.Points.Length;
+        if (_progress < n && _time < MaxTime) return;
+        SetProcess(false);
+        Finish(_progress >= n);
+    }
+
+    async void Capture(string name)
+    {
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        GetViewport().GetTexture().GetImage().SavePng($"{_shots}/{name}.png");
+    }
+
+    async void Finish(bool lap)
+    {
+        string tops = string.Join(", ", _top.Select(t => $"{t.Key} {t.Value:F0}"));
+        bool ok = lap && _worstTilt > 0.8f && _maxOff < 6 && _maxAir > 0.1f && _maxAir < 1.5f;
+        GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / area.Road.Points.Length}%")}, length {area.Road.Length:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps");
+        if (_shots != null)
+        {
+            var tabs = menu.FindChildren("*", "TabContainer", true, false)[0] as TabContainer;
+            menu.Visible = true;
+            for (int t = 0; t < tabs!.GetTabCount(); t++)
+            {
+                tabs.CurrentTab = t;
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                GetViewport().GetTexture().GetImage().SavePng($"{_shots}/menu{t}.png");
+            }
+        }
+        GetTree().Quit(ok ? 0 : 1);
+    }
+}
