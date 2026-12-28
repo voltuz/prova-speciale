@@ -93,6 +93,28 @@ if (args is ["--wav", var folder])
     return 0;
 }
 
+if (args.Contains("--assists"))
+{
+    // What does each driving help actually change, from off to full, with the player's manual gears and clutch?
+    foreach (var surf in new[] { Surface.Tarmac, Surface.Gravel })
+        foreach (float a in new[] { 0f, 1 / 3f, 2 / 3f, 1f })
+        {
+            Rig New(float v) { var q = new Rig(G4(surf), Flat(surf), v); q.Car.Assists.AutoGears = q.Car.Assists.AutoClutch = false; return q; }
+            // ABS: panic stop from 100 in third
+            var r = New(28); r.Car.Assists.Abs = a; r.Car.RequestGear(4); r.Run(0.3f, q => Straight(q, 0.2f)); float z = r.S.Position.Z, locked = 0, moving = 0;
+            while (r.Speed > 1 && r.Time < 15) { r.Step(new CarInput { Brake = 1, ClutchPedal = 1 }); if (r.Speed > 4) { moving++; if (r.Car.Wheels.Any(w => w.Omega < 1)) locked++; } }
+            float stop = z - r.S.Position.Z;
+            // ABS while steering
+            var t = New(25); t.Car.Assists.Abs = a; t.Car.RequestGear(3); t.Run(0.3f, q => Straight(q, 0.2f)); t.Run(1.5f, _ => new CarInput { Brake = 1, ClutchPedal = 1, Steer = 0.15f }); float turned = t.S.Position.X;
+            // Traction control: floor it in first and second
+            var c = New(3); c.Car.Assists.Traction = a; c.Run(1f, _ => new CarInput { Throttle = 0.4f }); float worst = 0; c.Run(4, q => { if (q.Time > 2.5f) q.Car.RequestGear(2); worst = MathF.Max(worst, MathF.Max(q.Car.Wheels[2].SlipX, q.Car.Wheels[3].SlipX)); return Straight(q, 1); });
+            // Traction and stability in a bend: floor it mid-corner
+            float Slide(Action<Assists> set) { var b = New(14); set(b.Car.Assists); b.Car.RequestGear(2); float m = 0; b.Run(3.5f, q => { m = MathF.Max(m, MathF.Abs(q.Car.SlipAngle)); return new CarInput { Throttle = q.Time > 0.8f ? 1 : 0.2f, Steer = 0.12f }; }); return m * 57.3f; }
+            Console.WriteLine(FormattableString.Invariant($"{surf,-7} at {a:F2} | ABS: stop {stop,4:F0} m, a wheel locked {100 * locked / MathF.Max(moving, 1),3:F0}% of the time, steers {turned,4:F1} m | TC: peak wheelspin {worst,4:F1}, {c.Kmh,3:F0} km/h after 5 s, slide {Slide(x => x.Traction = a),3:F0} deg | stability: slide {Slide(x => x.Stability = a),3:F0} deg"));
+        }
+    return 0;
+}
+
 if (args.Contains("--brake"))
 {
     // How the car reacts to the brake: pitch, load on the rear axle, and whether it turns the car in.
@@ -174,6 +196,27 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
     ("braking swings the tail and it can be caught, gravel", () => TailOut(Surface.Gravel, 22)),
     ("full braking stays straight, tarmac", () => StraightStop(Surface.Tarmac, 0.5f)),
     ("full braking stays straight, gravel", () => StraightStop(Surface.Gravel, 0.5f)),
+    ("traction and stability control tame a floored throttle in a gravel bend, more at each level", () =>
+    {
+        float Slide(Action<Assists, float> set, float level)
+        {
+            var r = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel), 14); r.Car.Assists.AutoGears = false; set(r.Car.Assists, level); r.Car.RequestGear(2); float m = 0;
+            r.Run(3.5f, q => { m = MathF.Max(m, MathF.Abs(q.Car.SlipAngle) * 57.3f); return new CarInput { Throttle = q.Time > 0.8f ? 1 : 0.2f, Steer = 0.12f }; }); return m;
+        }
+        bool Falls(float[] v) => v[0] > 60 && v[1] < v[0] - 20 && v[2] < v[1] - 10 && v[3] < v[2] - 4 && v[3] < 12;
+        float[] levels = [0, 1 / 3f, 2 / 3f, 1]; var tc = levels.Select(l => Slide((a, v) => a.Traction = v, l)).ToArray(); var st = levels.Select(l => Slide((a, v) => a.Stability = v, l)).ToArray();
+        return (Falls(tc) && Falls(st), $"slide with traction control {string.Join(" / ", tc.Select(v => v.ToString("F0")))} deg, with stability {string.Join(" / ", st.Select(v => v.ToString("F0")))} deg");
+    }),
+    ("ABS lets you steer under full braking, more at each level", () =>
+    {
+        float Steered(float level)
+        {
+            var r = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel), 25); r.Car.Assists.AutoGears = r.Car.Assists.AutoClutch = false; r.Car.Assists.Abs = level; r.Car.RequestGear(3);
+            r.Run(0.3f, q => Straight(q, 0.2f)); r.Run(1.5f, _ => new CarInput { Brake = 1, ClutchPedal = 1, Steer = 0.15f }); return r.S.Position.X;
+        }
+        var v = new[] { 0, 1 / 3f, 2 / 3f, 1 }.Select(Steered).ToArray();
+        return (v[0] < 0.3f && v[1] > v[0] + 0.6f && v[2] > v[1] + 1 && v[3] > v[2] + 0.2f, $"moves aside {string.Join(" / ", v.Select(x => x.ToString("F1")))} m in 1.5 s");
+    }),
     ("nose dives clearly under braking on gravel", () =>
     {
         var r = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel), 25); r.Car.RequestGear(3); r.Run(1, q => Straight(q, 0.2f)); float dive = 0;

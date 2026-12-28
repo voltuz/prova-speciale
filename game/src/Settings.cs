@@ -9,7 +9,7 @@ public sealed class Settings
     public bool AutoGears { get; set; } = true;
     public bool AutoClutch { get; set; } = true;
     public float SteeringHelp { get; set; } = 0.6f;
-    public float Abs { get; set; } = 0.5f;
+    public float Abs { get; set; } = 2 / 3f;
     public float Traction { get; set; }
     public float Stability { get; set; }
     /// <summary>Added to the front brake share. Negative = more rear.</summary>

@@ -50,6 +50,19 @@ public partial class Hud : Control
         Text(new(x + 40, y - 26), $"{Car.LinearVelocity.Length() * 3.6f:F0}", 44, Colors.White, HorizontalAlignment.Right, 84);
         Text(new(x + 128, y - 26), "km/h", 14, Colors.White);
 
+        // Driving helps: hidden when off, white when on, orange while stepping in.
+        float lx = x;
+        foreach (var (name, level, acting) in new[] { ("ABS", car.Assists.Abs, car.AbsActing), ("TC", car.Assists.Traction, car.TractionActing), ("STAB", car.Assists.Stability, car.StabilityActing) })
+        {
+            if (level > 0.01f)
+            {
+                float w = name.Length * 9 + 8;
+                DrawRect(new Rect2(lx, y - 84, w, 15), acting ? new Color("ff8a1e") : new Color(0, 0, 0, 0.45f));
+                DrawString(ThemeDB.FallbackFont, new(lx, y - 72), name, HorizontalAlignment.Center, w, 12, acting ? new Color("1a1a1e") : Colors.White);
+                lx += w + 5;
+            }
+        }
+
         float rev = Mathf.Clamp(car.Rpm / 9000, 0, 1), red = car.Spec.ShiftUpRpm / 9000;
         DrawRect(new Rect2(x, y - 14, 160, 10), new Color(0, 0, 0, 0.55f));
         DrawRect(new Rect2(x, y - 14, 160 * rev, 10), rev > red ? new Color("ff4030") : new Color("6fd0ff"));

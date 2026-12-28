@@ -128,5 +128,11 @@ public partial class Main : Node3D
         _camera.CallDeferred(CarCamera.MethodName.Snap);
     }
 
+    public override void _Notification(int what)
+    {
+        // Closing the window with the menu open must not lose changes.
+        if (what == NotificationWMCloseRequest && !_checking) _settings?.Save();
+    }
+
     public override void _ExitTree() => _ffb.Dispose();
 }

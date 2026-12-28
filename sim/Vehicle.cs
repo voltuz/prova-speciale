@@ -86,6 +86,10 @@ public sealed class Vehicle
     public float Throttle { get; private set; }
     public float ClutchGrip { get; private set; }
     public bool Shifting => _shiftTimer > 0;
+    /// <summary>True while a driving help is stepping in.</summary>
+    public bool AbsActing { get; private set; }
+    public bool TractionActing { get; private set; }
+    public bool StabilityActing { get; private set; }
     /// <summary>True while the rev limiter has cut the ignition.</summary>
     public bool IgnitionCut { get; private set; }
     /// <summary>Torque the front tyres feed back to the steering, Nm. Positive pulls to the right.</summary>
@@ -98,7 +102,7 @@ public sealed class Vehicle
     public int GroundedWheels { get; private set; }
 
     readonly float _a, _b, _loadF, _loadR, _travel;
-    float _shiftTimer, _shiftCooldown, _reverseTimer, _overRevTimer, _roadSpeed, _limiterTimer;
+    float _shiftTimer, _shiftCooldown, _reverseTimer, _overRevTimer, _roadSpeed, _limiterTimer, _tractionGain = 1, _stabilityGain = 1;
     int _nextGear = 1;
 
     public Vehicle(CarSpec spec)
@@ -124,6 +128,7 @@ public sealed class Vehicle
         EngineOmega = Spec.IdleRpm / RpmPerRad;
         Gear = _nextGear = 1;
         _shiftTimer = _shiftCooldown = _reverseTimer = _overRevTimer = _limiterTimer = 0;
+        _tractionGain = _stabilityGain = 1;
         IgnitionCut = false;
         Throttle = 0;
         foreach (var w in Wheels) { w.Omega = w.Ux = w.Uy = 0; w.AbsGain = 1; w.Compression = Spec.DroopTravel; }
@@ -186,13 +191,22 @@ public sealed class Vehicle
         Add(s, -up * (df * Spec.DownforceFront), s.Position + fwd * _a, ref force, ref torque);
         Add(s, -up * (df * Spec.DownforceRear), s.Position - fwd * _b, ref force, ref torque);
 
+        // Stability control: turns the car back when it rotates more than the steering asks for or slides too far,
+        // and eases the throttle while it does.
+        StabilityActing = false;
+        _stabilityGain = MathF.Min(1, _stabilityGain + 2.5f * dt);
         if (Assists.Stability > 0 && GroundedWheels >= 3 && ForwardSpeed > 4)
         {
-            float mu = Spec.On(Wheels[2].Surface).Mu;
-            float limit = mu * Gravity / ForwardSpeed;
+            float a = Assists.Stability, limit = Spec.On(Wheels[2].Surface).Mu * Gravity / ForwardSpeed;
             float want = Math.Clamp(ForwardSpeed * MathF.Tan(input.Steer) / Spec.Wheelbase, -limit, limit);
-            float m = Math.Clamp((want - YawRate) * 3500f, -2500f, 2500f) * Assists.Stability;
+            float free = 0.42f - 0.32f * a; // slide it leaves alone: about 18 degrees on low, 6 on full
+            float slide = MathF.Sign(SlipAngle) * MathF.Max(0, MathF.Abs(SlipAngle) - free);
+            float spin = YawRate - want;
+            spin = MathF.Sign(spin) * MathF.Max(0, MathF.Abs(spin) - 0.25f * (1.2f - a));
+            float m = Math.Clamp(slide * 26000 - spin * 5000, -7000, 7000) * a;
             torque -= up * m;
+            if (MathF.Abs(slide) > 0.01f) _stabilityGain = MathF.Max(1 - a, _stabilityGain - 9 * dt);
+            StabilityActing = MathF.Abs(slide) > 0.01f || MathF.Abs(m) > 900;
         }
     }
 
@@ -324,11 +338,24 @@ public sealed class Vehicle
         }
 
         float throttle = input.Throttle;
-        if (Assists.Traction > 0 && Gear > 0)
+        // Traction control: closes the throttle until the driven tyres are back near their grip limit. Sideways load
+        // counts too, so in a bend it steps in earlier than on a straight.
+        TractionActing = false;
+        if (Assists.Traction > 0 && Gear != 0)
         {
-            float spin = MathF.Max(Wheels[2].SlipX, Wheels[3].SlipX);
-            throttle *= 1 - Assists.Traction * Math.Clamp((spin - 1f) / 1.5f, 0, 0.9f);
+            float tyreSlip = 0;
+            for (int i = 2; i < 4; i++)
+            {
+                var w = Wheels[i];
+                if (w.Grounded && w.SlipX * Gear > 0.15f) tyreSlip = MathF.Max(tyreSlip, w.SlipTotal);
+            }
+            float allowed = 2.3f - 1.5f * Assists.Traction;
+            float rate = tyreSlip > allowed ? -(6 + 14 * MathF.Min(tyreSlip - allowed, 1.5f)) : 2.2f;
+            _tractionGain = Math.Clamp(_tractionGain + rate * dt, 0.04f, 1);
+            TractionActing = _tractionGain < 0.9f && throttle > 0.1f;
         }
+        else _tractionGain = 1;
+        throttle *= MathF.Min(_tractionGain, _stabilityGain);
         if (_shiftTimer > 0 && Assists.AutoClutch)
         {
             // Cut on the way up, blip on the way down.
@@ -353,14 +380,16 @@ public sealed class Vehicle
         float ratio = Spec.Ratio(Gear), eff = Spec.DriveEfficiency;
         Wheel rl = Wheels[2], rr = Wheels[3];
 
+        AbsActing = false;
         foreach (var w in Wheels)
         {
             w.ForceX = w.ForceY = 0;
             // ABS assist: hold a locking wheel near its grip peak. The rear is allowed a little more slip than
             // the front, so braking into a corner still loosens the tail.
-            float limit = w.Front ? 0.85f : 1.15f;
+            float limit = (w.Front ? 0.70f : 1.0f) + 0.45f * (1 - Assists.Abs);
             bool locking = w.Grounded && ForwardSpeed > 3 && -w.SlipX > limit;
-            w.AbsGain = Math.Clamp(w.AbsGain + (locking ? -14f : 5f) * dt, MathF.Max(0.1f, 1 - 1.6f * Assists.Abs), 1);
+            w.AbsGain = Math.Clamp(w.AbsGain + (locking ? -14f : 5f) * dt, MathF.Max(0.08f, 1 - 1.20f * Assists.Abs), 1);
+            AbsActing |= locking && Assists.Abs > 0 && input.Brake > 0.1f;
         }
 
         float brakes = Spec.BrakeFront + Spec.BrakeRear;

@@ -35,10 +35,10 @@ public partial class Menu : PanelContainer
         Toggle(driving, "Automatic gears", Settings.AutoGears, v => Settings.AutoGears = v);
         Toggle(driving, "Automatic clutch", Settings.AutoClutch, v => Settings.AutoClutch = v);
         Slider(driving, "Steering help (keyboard and gamepad)", 0, 1, Settings.SteeringHelp, v => Settings.SteeringHelp = v);
-        Slider(driving, "ABS", 0, 1, Settings.Abs, v => Settings.Abs = v);
-        Slider(driving, "Traction control", 0, 1, Settings.Traction, v => Settings.Traction = v);
-        Slider(driving, "Stability help", 0, 1, Settings.Stability, v => Settings.Stability = v);
-        Note(driving, "Set the four sliders to 0 for the full simulation.");
+        Levels(driving, "ABS (keeps the wheels turning under braking)", Settings.Abs, v => Settings.Abs = v);
+        Levels(driving, "Traction control (limits wheelspin)", Settings.Traction, v => Settings.Traction = v);
+        Levels(driving, "Stability (catches slides and spins)", Settings.Stability, v => Settings.Stability = v);
+        Note(driving, "Turn everything off for the full simulation. In the corner of the screen, ABS, TC and STAB show what is on and light up orange while it steps in.");
 
         var setup = Page(tabs, "Setup");
         Note(setup, "Tyres (this also changes springs, ride height and brakes). The car is set down again on the road.");
@@ -109,6 +109,26 @@ public partial class Menu : PanelContainer
         var c = new CheckButton { Text = text, ButtonPressed = value };
         c.Toggled += v => { set(v); Changed(); };
         page.AddChild(c);
+    }
+
+    public static readonly string[] LevelNames = ["Off", "Low", "Medium", "Full"];
+
+    void Levels(Control page, string text, float value, Action<float> set)
+    {
+        var row = new HBoxContainer();
+        row.AddChild(new Label { Text = text, CustomMinimumSize = new(340, 0) });
+        var group = new ButtonGroup();
+        var chosen = new StyleBoxFlat { BgColor = new Color("ffd54a"), ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 2, ContentMarginBottom = 2 };
+        for (int i = 0; i < LevelNames.Length; i++)
+        {
+            float level = i / 3f;
+            var b = new Button { Text = LevelNames[i], ToggleMode = true, ButtonGroup = group, SizeFlagsHorizontal = SizeFlags.ExpandFill, ButtonPressed = Mathf.RoundToInt(value * 3) == i };
+            foreach (string s in new[] { "pressed", "hover_pressed" }) b.AddThemeStyleboxOverride(s, chosen);
+            foreach (string s in new[] { "font_pressed_color", "font_hover_pressed_color" }) b.AddThemeColorOverride(s, new Color("1a1a1e"));
+            b.Pressed += () => { set(level); Changed(); };
+            row.AddChild(b);
+        }
+        page.AddChild(row);
     }
 
     void Slider(Control page, string text, float min, float max, float value, Action<float> set, float step = 0.05f)

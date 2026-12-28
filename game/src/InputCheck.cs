@@ -12,6 +12,18 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
     async Task Wait(double s) => await ToSignal(GetTree().CreateTimer(s, true, true), SceneTreeTimer.SignalName.Timeout);
     async Task Tap(Key k) { Key(k, true); await Wait(0.1); Key(k, false); await Wait(0.1); }
 
+    async Task Click(Vector2 at)
+    {
+        Vector2 p = GetViewport().GetScreenTransform() * at;
+        Input.ParseInputEvent(new InputEventMouseMotion { Position = p, GlobalPosition = p });
+        await Wait(0.05);
+        foreach (bool down in new[] { true, false })
+        {
+            Input.ParseInputEvent(new InputEventMouseButton { Position = p, GlobalPosition = p, ButtonIndex = MouseButton.Left, Pressed = down, ButtonMask = down ? MouseButtonMask.Left : 0 });
+            await Wait(0.05);
+        }
+    }
+
     void Expect(bool ok, string what)
     {
         if (!ok) _failed++;
@@ -89,6 +101,18 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         await Wait(0.3);
         Expect(menu.Visible && GetTree().Paused && car.GlobalPosition.IsEqualApprox(at), "Esc opens the menu and freezes the car");
 
+        // Click every level of every driving help with the mouse; the car must get exactly that value.
+        var levels = menu.FindChildren("*", "Button", true, false).OfType<Button>().Where(b => Menu.LevelNames.Contains(b.Text)).ToList();
+        bool stuck = levels.Count != 12; string seen = "";
+        for (int i = 0; i < levels.Count; i++)
+        {
+            await Click(levels[i].GetGlobalRect().GetCenter());
+            float set = (i / 4) switch { 0 => settings.Abs, 1 => settings.Traction, _ => settings.Stability };
+            stuck |= Mathf.Abs(set - i % 4 / 3f) > 0.01f || !levels[i].ButtonPressed;
+            seen += $"{set:F2} ";
+        }
+        Expect(!stuck, $"ABS, traction and stability each switch through off, low, medium and full: {seen}");
+
         var cells = menu.FindChildren("*", "Button", true, false).OfType<Button>().ToList();
         cells.First(b => b.Text == "Space").EmitSignal(BaseButton.SignalName.Pressed);
         await Tap(Godot.Key.H);
@@ -96,6 +120,9 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
                "the handbrake can be moved to another key");
         await Tap(Godot.Key.Escape);
         Expect(!menu.Visible && !GetTree().Paused, "Esc closes the menu");
+        await Wait(0.1);
+        var help = car.Sim.Assists;
+        Expect(help.Abs == 1 && help.Traction == 1 && help.Stability == 1, "the car uses the new settings straight away");
 
         car.Teleport(new Transform3D(Basis.FromEuler(new Vector3(0, 0, 3)), car.GlobalPosition + Vector3.Up * 2));
         await Wait(2);
