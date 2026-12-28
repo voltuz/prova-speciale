@@ -8,7 +8,9 @@ namespace RallyGame;
 public partial class Cockpit : Node3D
 {
     sealed record Gauge(string Name, float[] At, float Length, float Start, float End, float Min, float Max);
-    sealed record Layout(float[] Eye, float[] Wheel, float WheelTilt, float[] Lever, Gauge[] Gauges);
+    sealed record Layout(float[] Eye, float[] Wheel, float WheelTilt, float[] Lever, Gauge[] Gauges, Display? Display = null);
+    /// <summary>A digital display: an arc that fills with the revs, and the speed, given by its lower right corner.</summary>
+    sealed record Display(float[] Centre, float Rx, float Ry, float Inner, float Start, float End, float Max, float[] Speed, float Digit);
 
     readonly Layout _layout;
     readonly CarInfo _car;
@@ -53,6 +55,62 @@ public partial class Cockpit : Node3D
             AddChild(needle);
             _needles[g.Name] = (g, needle);
         }
+        if (_layout.Display is { } display) BuildDisplay(display);
+        VisibilityChanged += () => _refresh = 0; // nothing left over from the last time the driver's view was open
+    }
+
+    // --- Digital display ---
+
+    const int Steps = 45; // 200 rpm each on a scale to 9000
+    MeshInstance3D[] _arc = [], _speed = [];
+    int _lit = -1;
+    double _refresh;
+
+    void BuildDisplay(Display d)
+    {
+        // Glows by itself, and without the wobble of everything else: bars of one or two pixels would come and go.
+        static StandardMaterial3D Glow(string colour) => new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(colour), DisableFog = true };
+        var amber = Glow("ffb63c"); var red = Glow("ff4a2a"); var c = _origin + V(d.Centre);
+        MeshInstance3D Lamp(Vector3[] q, Material mat)
+        {
+            var b = new MeshBuffer(); b.Quad(q[0], q[1], q[2], q[3], Colors.White, Vector3.Back);
+            var n = new MeshInstance3D { Mesh = b.Mesh(mat), Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; AddChild(n); return n;
+        }
+        Vector3 On(float share, float r) { float a = Mathf.DegToRad(Mathf.Lerp(d.Start, d.End, share)); return c + new Vector3(d.Rx * r * Mathf.Cos(a), d.Ry * r * Mathf.Sin(a), 0); }
+        _arc = [.. Enumerable.Range(0, Steps).Select(i => { float a = (float)i / Steps, b = (i + 1f) / Steps; return Lamp([On(a, 0.985f), On(b, 0.985f), On(a, d.Inner + 0.015f), On(b, d.Inner + 0.015f)], i * d.Max / Steps >= 6990 ? red : amber); })];
+        // Seven bars per figure: top, upper left, upper right, middle, lower left, lower right, bottom.
+        MeshInstance3D[] Number(float[] corner)
+        {
+            float h = d.Digit, w = h * 0.55f, t = h * 0.15f; var list = new List<MeshInstance3D>();
+            for (int k = 0; k < 3; k++)
+            {
+                var o = _origin + V(corner) + new Vector3(-(3 - k) * w * 1.38f + w * 0.38f, 0, 0);
+                void Bar(float x0, float y0, float x1, float y1) => list.Add(Lamp([o + new Vector3(x0, y0, 0), o + new Vector3(x1, y0, 0), o + new Vector3(x0, y1, 0), o + new Vector3(x1, y1, 0)], amber));
+                Bar(t, h - t, w - t, h); Bar(0, h / 2, t, h - t / 2); Bar(w - t, h / 2, w, h - t / 2); Bar(t, h / 2 - t / 2, w - t, h / 2 + t / 2); Bar(0, t / 2, t, h / 2); Bar(w - t, t / 2, w, h / 2); Bar(t, 0, w - t, t);
+            }
+            return [.. list];
+        }
+        _speed = Number(d.Speed);
+    }
+
+    static readonly byte[] Figures = [0b1110111, 0b0100100, 0b1011101, 0b1101101, 0b0101110, 0b1101011, 0b1111011, 0b0100101, 0b1111111, 0b1101111]; // lowest bit is the top bar
+    static void Write(MeshInstance3D[] bars, int value)
+    {
+        value = Math.Clamp(value, 0, 999);
+        for (int k = 0; k < 3; k++)
+        {
+            int place = k == 0 ? 100 : k == 1 ? 10 : 1; int bits = value < place && place > 1 ? 0 : Figures[value / place % 10];
+            for (int b = 0; b < 7; b++) bars[k * 7 + b].Visible = (bits >> b & 1) == 1;
+        }
+    }
+
+    void Light(float dt, float speed)
+    {
+        if (_layout.Display is not { } d) return;
+        int lit = Mathf.Clamp(Mathf.RoundToInt(_rpm / d.Max * Steps), 0, Steps);
+        if (lit != _lit) { for (int i = 0; i < Steps; i++) _arc[i].Visible = i < lit; _lit = lit; }
+        if ((_refresh -= dt) > 0) return; // figures that change every frame can't be read
+        _refresh = 0.12; ShownSpeed = Mathf.RoundToInt(speed * 3.6f); Write(_speed, ShownSpeed);
     }
 
     void Set(string name, float value)
@@ -63,8 +121,10 @@ public partial class Cockpit : Node3D
         needle.RotationDegrees = new(0, 0, Mathf.Lerp(g.Start, g.End, t));
     }
 
-    /// <summary>What the rev counter shows, read back from its needle. For the automatic check.</summary>
-    public float ShownRpm { get { var (g, n) = _needles["rev"]; return Mathf.Lerp(g.Min, g.Max, (n.RotationDegrees.Z - g.Start) / (g.End - g.Start)); } }
+    /// <summary>What the rev counter shows, read back from its needle or its lit segments. For the automatic check.</summary>
+    public float ShownRpm { get { if (_layout.Display is { } d) return Math.Max(_lit, 0) * d.Max / Steps; var (g, n) = _needles["rev"]; return Mathf.Lerp(g.Min, g.Max, (n.RotationDegrees.Z - g.Start) / (g.End - g.Start)); } }
+    /// <summary>Speed on the digital display, or -1 without one.</summary>
+    public int ShownSpeed { get; private set; } = -1;
     public float WheelTurn => -Mathf.RadToDeg(_wheel.Rotation.Z);
 
     /// <param name="handAngle">Steering wheel angle in radians, positive = right.</param>
@@ -81,6 +141,7 @@ public partial class Cockpit : Node3D
         Set("oil", 12 + Mathf.Min(_rpm / 5500, 1) * 62 - (_oil - 90) * 0.15f);
         Set("fuel", 0.7f);
         Set("boost", car.Boost * car.Spec.BoostBar);
+        Light(dt, speed);
 
         _wheel.Rotation = new(0, 0, -handAngle);
 

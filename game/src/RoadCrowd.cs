@@ -4,9 +4,10 @@ using RallySim;
 namespace RallyGame;
 
 /// <summary>
-/// The daring ones: they stand in the road, watch the car come and run at the last second. Each judges the time left until
-/// the car arrives against the time it takes to get clear, plus a personal safety margin. Nobody can ever be hit: whoever is
-/// still in the way when the car is right there leaps aside and is kept clear of it.
+/// The daring ones: they stand in the road, watch the car come and run off before it arrives. Each judges the time left until
+/// the car is there against the time it takes to get clear, plus a personal safety margin of one to two seconds. Whoever sees
+/// the car heading straight for them, on the road or beside it, runs out of its way. Nobody can ever be hit: as a last resort
+/// someone still in the way is moved clear of the car, which looks like a jump and should not normally happen.
 /// </summary>
 public partial class RoadCrowd(StageWorld world, int level, bool summer) : Node3D
 {
@@ -18,9 +19,11 @@ public partial class RoadCrowd(StageWorld world, int level, bool summer) : Node3
     public sealed class Runner
     {
         internal Mood Mood; internal Node3D Node = null!; internal MeshInstance3D Body = null!; internal ArrayMesh[] Frames = [];
-        internal Vector3 Home, Safe, At; internal int Index; internal float Speed, Nerve, Yaw, Clock, Lift; internal bool Returns; internal int Seed;
+        internal Vector3 Home, Safe, At; internal int Index; internal float Speed, Nerve, Yaw, Clock, Lift; internal bool Returns; internal int Seed, Dodge; internal Vector3 Refuge;
         /// <summary>For the automatic check: smallest gap to the car's body, and seconds left when the runner had cleared the road.</summary>
         public float Closest = 99, Spare = 99; public bool Ran, Leapt, Passed;
+        /// <summary>Largest sudden move, in metres beyond what running explains: the player sees it as teleporting.</summary>
+        public float Jump;
         public float At_m;
         public Vector3 Where => At;
     }
@@ -64,7 +67,7 @@ public partial class RoadCrowd(StageWorld world, int level, bool summer) : Node3
             // Out of the road on their own side, and a little further along it, away from the car.
             int to = Math.Clamp(i + 1 + rng.Next(2), 0, route.Count - 1); Vector3 home = world.OnGround(i, s * on), safe = world.OnGround(to, s * off);
             if (Mathf.Abs(safe.Y - home.Y) > 0.7f || world.Occupied(safe) || Runners.Any(r => r.Home.DistanceTo(home) < 0.8f || r.Safe.DistanceTo(safe) < 0.7f)) return;
-            Runners.Add(new Runner { Home = home, Safe = safe, At = home, Index = i, At_m = route.At(i), Speed = 4.4f + 1.5f * R(), Nerve = 0.10f + 0.50f * R() * R(), Returns = R() < 0.6f, Seed = rng.Next(), Yaw = ToCar(i) + (R() - 0.5f) * 0.6f });
+            Runners.Add(new Runner { Home = home, Safe = safe, Refuge = safe, At = home, Index = i, At_m = route.At(i), Speed = 4.4f + 1.5f * R(), Nerve = 1.0f + 1.1f * R() * R(), Returns = R() < 0.6f, Seed = rng.Next(), Yaw = ToCar(i) + (R() - 0.5f) * 0.6f });
         }
 
         // Every runner gets five pictures of the same person: looking, three steps of running, cheering.
@@ -87,7 +90,7 @@ public partial class RoadCrowd(StageWorld world, int level, bool summer) : Node3
     public void Restart()
     {
         _hint = -1;
-        foreach (var r in Runners) { r.Mood = Mood.Watching; r.At = r.Home; r.Lift = 0; r.Clock = 0; r.Yaw = ToCar(r.Index); r.Closest = r.Spare = 99; r.Ran = r.Leapt = r.Passed = false; Show(r, 0); }
+        foreach (var r in Runners) { r.Mood = Mood.Watching; r.At = r.Home; r.Lift = 0; r.Clock = 0; r.Yaw = ToCar(r.Index); r.Closest = r.Spare = 99; r.Jump = 0; r.Dodge = 0; r.Safe = r.Refuge; r.Ran = r.Leapt = r.Passed = false; Show(r, 0); }
     }
 
     static void Show(Runner r, int frame)
@@ -106,12 +109,13 @@ public partial class RoadCrowd(StageWorld world, int level, bool summer) : Node3
     {
         var route = world.Route;
         _hint = route.Nearest(car.X, car.Z, _hint); float speed = velocity.Length(), along = velocity.X * route.Dir[_hint].X + velocity.Z * route.Dir[_hint].Y;
-        var toLocal = facing.Inverse();
+        var toLocal = facing.Inverse(); float side = route.Side(_hint, car.X, car.Z);
         foreach (var r in Runners)
         {
             float ahead = (r.Index - _hint) * StageRoute.Step; // along the road, positive = the car has yet to come
             if (ahead > 260 || ahead < -140) { if (r.Mood == Mood.Cheering) { r.Mood = Mood.Watching; r.At = r.Safe; } continue; }
-            r.Clock += dt;
+            r.Clock += dt; var stood = r.At;
+            LookOut(r, car, velocity, speed, along > 1 ? (ahead - CarFront) / along : 99, side);
             float gap = Mathf.Max(0, ahead - CarFront), left = along > 1 ? gap / along : 99; // seconds until the car is here
 
             switch (r.Mood)
@@ -121,12 +125,12 @@ public partial class RoadCrowd(StageWorld world, int level, bool summer) : Node3
                     Turn(r, Mathf.Atan2(r.At.X - car.X, r.At.Z - car.Z), dt * 4);
                     // Time to reach the edge of the asphalt, not the safe spot behind it: that is what makes it close.
                     float edge = route.Width[r.Index] / 2 + 0.25f - Mathf.Abs(route.Side(r.Index, r.Home.X, r.Home.Z)), need = Mathf.Max(0.15f, edge) * 1.12f / r.Speed + 0.06f;
-                    if (ahead > -3 && (left < need + r.Nerve || car.DistanceTo(r.At) < 6.5f && speed > 0.7f)) { r.Mood = Mood.Running; r.Ran = true; r.Clock = 0; }
+                    if (ahead > -3 && (left < need + r.Nerve || car.DistanceTo(r.At) < 9 && speed > 0.7f)) { r.Mood = Mood.Running; r.Ran = true; r.Clock = 0; }
                     Show(r, 0);
                     break;
                 case Mood.Running or Mood.Leaping:
                     // Panic helps: the closer the car, the faster they go.
-                    float hurry = r.Mood == Mood.Leaping ? 1.9f : 1 + 0.35f * Mathf.Clamp(1 - left / 0.8f, 0, 1); Vector3 way = r.Safe - r.At; way.Y = 0; float step = r.Speed * hurry * dt;
+                    float hurry = r.Mood == Mood.Leaping ? 1.9f : r.Dodge != 0 ? 1.45f : 1 + 0.35f * Mathf.Clamp(1 - left / 1.2f, 0, 1); Vector3 way = r.Safe - r.At; way.Y = 0; float step = r.Speed * hurry * dt;
                     if (way.Length() <= step) { r.At = r.Safe; r.Mood = Mood.Cheering; r.Clock = 0; r.Lift = 0; if (r.Spare > 98) r.Spare = left; Show(r, 0); break; }
                     r.At += way.Normalized() * step; r.At.Y = Mathf.Lerp(r.At.Y, world.GroundHeight(r.At.X, r.At.Z), 1 - Mathf.Exp(-20 * dt));
                     r.Lift = r.Mood == Mood.Leaping ? Mathf.Max(0, 0.55f * Mathf.Sin(Mathf.Min(r.Clock / 0.45f, 1) * Mathf.Pi)) : 0.05f * Mathf.Abs(Mathf.Sin(r.Clock * 17));
@@ -161,8 +165,41 @@ public partial class RoadCrowd(StageWorld world, int level, bool summer) : Node3
                 }
                 float dx = Mathf.Max(0, Mathf.Abs(p.X) - CarHalfWidth), dz = Mathf.Max(0, Mathf.Max(-p.Z - CarFront, p.Z - CarBack)); r.Closest = Mathf.Min(r.Closest, Mathf.Sqrt(dx * dx + dz * dz));
             }
+            r.Jump = Mathf.Max(r.Jump, new Vector2(r.At.X - stood.X, r.At.Z - stood.Z).Length() - 12 * dt);
             if (ahead < 0) r.Passed = true;
         }
+    }
+
+    /// <summary>
+    /// Is the car heading for this person? Then they run sideways out of its path in good time, off the road if there is time
+    /// for it, whichever side is closer if not. This also saves those beside the road from a car that runs wide.
+    /// </summary>
+    /// <param name="arrives">Seconds until the car is here if it follows the road.</param>
+    /// <param name="side">Where the car is across the road.</param>
+    void LookOut(Runner r, Vector3 car, Vector3 velocity, float speed, float arrives, float side)
+    {
+        const float Early = 1.7f, Wide = CarHalfWidth + Clear + 0.45f;
+        if (speed < 3 || r.Mood == Mood.Leaping) { r.Dodge = 0; return; }
+        Vector3 v = new Vector3(velocity.X, 0, velocity.Z).Normalized(), right = new(-v.Z, 0, v.X), to = r.At - car; to.Y = 0;
+        float left = (to.Dot(v) - CarFront) / speed, miss = to.Dot(right);
+        if (left is < -0.15f or > Early || Mathf.Abs(miss) > Wide)
+        {
+            // Not straight ahead, but perhaps round the bend: the same if it stays on its line along the road.
+            var d = world.Route.Dir[r.Index]; right = new(-d.Y, 0, d.X); left = arrives; miss = world.Route.Side(r.Index, r.At.X, r.At.Z) - side;
+        }
+        if (left is < -0.15f or > Early || Mathf.Abs(miss) > Wide) { if (left < -0.15f || left > Early) r.Dodge = 0; return; }
+        if (r.Dodge == 0)
+        {
+            int off = (r.Refuge - r.At).Dot(right) + Outward(r) >= 0 ? 1 : -1, near = miss >= 0 ? 1 : -1;
+            r.Dodge = (Wide - off * miss) / (r.Speed * 1.45f) < left - 0.25f ? off : near;
+        }
+        var spot = r.At + right * (r.Dodge * (Wide - r.Dodge * miss + 0.4f)); spot.Y = world.GroundHeight(spot.X, spot.Z);
+        // Whoever is already running off the road keeps going if that is far enough.
+        if ((r.Safe - r.At).Dot(right) * r.Dodge < (spot - r.At).Dot(right) * r.Dodge) r.Safe = spot;
+        if (r.Mood != Mood.Running) { r.Mood = Mood.Running; r.Clock = 0; r.Ran = true; }
+
+        // The side of the road they belong to, for someone who already stands at their refuge.
+        float Outward(Runner q) { var d = world.Route.Dir[q.Index]; return 0.5f * (new Vector3(-d.Y, 0, d.X) * world.Route.Side(q.Index, q.Refuge.X, q.Refuge.Z)).Dot(right); }
     }
 
     static void Turn(Runner r, float to, float amount) => r.Yaw += Mathf.Clamp(Mathf.AngleDifference(r.Yaw, to), -amount, amount);

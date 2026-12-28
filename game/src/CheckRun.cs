@@ -72,7 +72,7 @@ public partial class CheckRun(PlayerCar car, World area, Controls controls, CarC
 
         // The daring ones against a driver who aims at them, slow, fast and flat out. Nobody may be touched.
         var daring = stage.Daring!; var route = stage.Route; string aimed = "";
-        foreach (float v in new[] { 6f, 25f, 48f })
+        foreach (float v in new[] { 6f, 25f, 40f, 55f })
         {
             daring.Restart(); float side = 0, s = 0, end = route.FinishIndex * StageRoute.Step;
             for (; s < end; s += v / 60)
@@ -83,8 +83,8 @@ public partial class CheckRun(PlayerCar car, World area, Controls controls, CarC
                 var a = route.Pos[i]; var b = route.Pos[i + 1]; var at = new Vector3(Mathf.Lerp(a.X, b.X, t), Mathf.Lerp(a.Y, b.Y, t) + 0.45f, Mathf.Lerp(a.Z, b.Z, t)) + right * side;
                 daring.Step(1 / 60f, at, Basis.LookingAt(d, Vector3.Up), d * v);
             }
-            float closest = daring.Runners.Min(r => r.Closest); int still = daring.Runners.Count(r => !r.Ran);
-            aimed += $" at {v * 3.6f:F0} km/h {closest:F2} m"; _plantsBad |= closest < 0.25f || still > 0; if (still > 0) aimed += $" ({still} never moved)";
+            float closest = daring.Runners.Min(r => r.Closest); int still = daring.Runners.Count(r => !r.Ran), moved = daring.Runners.Count(r => r.Jump > 0.25f);
+            aimed += $" at {v * 3.6f:F0} km/h {closest:F2} m, {moved} teleported,"; _plantsBad |= closest < 0.25f || still > 0 || moved > 0; if (still > 0) aimed += $" ({still} never moved)";
         }
         daring.Restart();
         _plants += $"; {daring.Runners.Count} in the road, closest call with a car aiming at them:{aimed}";
@@ -180,7 +180,7 @@ public partial class CheckRun(PlayerCar car, World area, Controls controls, CarC
             camera.SetProcess(false);
             camera.Fov = 34;
             var c = car.GlobalPosition;
-            foreach (var (name, from) in new[] { ("front", new Vector3(-3.6f, 1.35f, -4.2f)), ("rear", new Vector3(-3.6f, 1.6f, 4.0f)), ("side", new Vector3(-5.6f, 0.5f, 0)), ("tail", new Vector3(0.5f, 0.8f, 5.6f)), ("corner", new Vector3(1.6f, 0.35f, 3.6f)), ("slats", new Vector3(0.3f, 1.7f, 4.6f)) })
+            foreach (var (name, from) in new[] { ("front", new Vector3(-3.6f, 1.35f, -4.2f)), ("rear", new Vector3(-3.6f, 1.6f, 4.0f)), ("side", new Vector3(-5.6f, 0.5f, 0)), ("tail", new Vector3(0.5f, 0.8f, 5.6f)), ("corner", new Vector3(1.6f, 0.35f, 3.6f)), ("slats", new Vector3(0.3f, 1.7f, 4.6f)), ("wing", new Vector3(-3.1f, 0.95f, -3.0f)), ("above", new Vector3(-0.9f, 2.6f, -3.4f)) })
             {
                 camera.LookAtFromPosition(c + from, c + Vector3.Up * 0.08f, Vector3.Up);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -212,7 +212,7 @@ public partial class CheckRun(PlayerCar car, World area, Controls controls, CarC
         if (area is StageWorld { Daring: { } daring })
         {
             // How it went in the real drive.
-            var ran = daring.Runners.Where(r => r.Ran).ToArray(); var spare = ran.Where(r => r.Spare < 50).Select(r => r.Spare).Order().ToArray(); bool fine = ran.Length >= daring.Runners.Count - 1 && daring.Runners.All(r => r.Closest > 0.25f) && spare.Length > 5 && spare[spare.Length / 2] is > 0.15f and < 0.75f;
+            var ran = daring.Runners.Where(r => r.Ran).ToArray(); var spare = ran.Where(r => r.Spare < 50).Select(r => r.Spare).Order().ToArray(); bool fine = ran.Length >= daring.Runners.Count - 1 && daring.Runners.All(r => r.Closest > 0.25f) && spare.Length > 5 && spare[0] > 0.6f && spare[spare.Length / 2] is > 0.9f and < 2.2f && daring.Runners.All(r => !r.Leapt && r.Jump < 0.25f);
             ok &= fine; GD.Print($"CHECK {(fine ? "PASS" : "FAIL")}: {ran.Length} of {daring.Runners.Count} ran from the road, clear of it {spare.FirstOrDefault():F2} to {spare.LastOrDefault():F2} s before the car, typically {(spare.Length > 0 ? spare[spare.Length / 2] : 0):F2} s; {daring.Runners.Count(r => r.Leapt)} had to leap, nearest {daring.Runners.Min(r => r.Closest):F2} m");
         }
         GetTree().Quit(ok ? 0 : 1);

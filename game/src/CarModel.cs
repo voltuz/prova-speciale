@@ -12,7 +12,7 @@ public partial class CarModel : Node3D
         ["red"] = new("8c1810"), ["amber"] = new("f08a1c"), ["metal"] = new("85858c"), ["well"] = new("0b0b0d"),
         ["lining"] = new("5a5856"), ["dash"] = new("77746f"), ["pad"] = new("413f3e"), ["cloth"] = new("4d4b52"), ["belt"] = new("ff3226"),
         ["alu"] = new("e4e2dc"), ["white"] = new("fff9e8"), ["tape"] = new("8f979c"), ["tube"] = new("66645f"), ["floor"] = new("3b3937"), ["switch"] = new("26252a"),
-        ["rim"] = new("f2c21e"), ["flap"] = new("b5b5aa"), ["seam"] = new("4a4a4a"), ["tyre"] = new("1d1d20"),
+        ["rim"] = new("f2c21e"), ["flap"] = new("b5b5aa"), ["seam"] = new("4a4a4a"), ["tyre"] = new("1d1d20"), ["fan"] = new("131316"), ["gold"] = new("d8ac3a"),
     };
     readonly ShaderMaterial _tail = Textures.Material(Palette["red"]);
 
@@ -49,7 +49,7 @@ public partial class CarModel : Node3D
     {
         // Rubber colour tells the tyres apart: black for tarmac, dusty for gravel.
         var rubber = Textures.Material(spec.Tyre == "Gravel" ? new Color("40352b") : new Color("1d1d20"));
-        var mesh = Load(car, car.Wheel, new() { ["tyre"] = rubber });
+        var mesh = Load(car, front && car.FrontWheel != "" ? car.FrontWheel : car.Wheel, new() { ["tyre"] = rubber });
         mesh.Scale = new(front ? spec.WidthFront : spec.WidthRear, spec.WheelRadius, spec.WheelRadius);
         if (left) mesh.RotationDegrees = new(0, 180, 0);
         var spin = new Node3D();

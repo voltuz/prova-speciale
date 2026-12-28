@@ -19,7 +19,7 @@ A PS1-inspired simcade rally game with two cars, the Lancia Stratos HF Group 4 a
 - `tools/paint_stage.py`: paints the road, ground, house and sign textures.
 - `tools/build_stratos.py`: builds the car model. Rerun it in Blender after changing a shape (command at the top of the file).
 - `tools/build_cockpit.py` and `tools/paint_dials.py`: build the cabin and draw its gauges.
-- `tools/build_delta.py`, `build_delta_cockpit.py`, `paint_delta.py`: the same for the Delta.
+- `tools/build_delta.py`, `build_delta_cockpit.py`, `paint_delta.py`, `paint_delta_dash.py`: the same for the Delta.
 - `tools/paint_livery.py`: draws the Stratos livery (needs Python with Pillow).
 - `tools/paint_icon.py`: draws the app icon and start screen.
 - `reference/`: photos and the FIA form. Local only, never committed or shipped.

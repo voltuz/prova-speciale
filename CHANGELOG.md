@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 (2026-12-28)
+- **Delta cabin:** rebuilt from photos of the works cars: digital display with an arc for the revs and the speed, boost gauge and switches beside it, console with the Martini plaque, fuse board, trip computer, radio, striped door cloth and the six-speed lever.
+- **Delta livery:** the blue and red lines redrawn from photos: they end at the front wheel arch, start again behind it in a sharp V, and flare across the bonnet. The lettering on the bonnet is no longer mirrored, and the crew's names are on the wings.
+- **Delta wheels:** the front wheels carry their brake cooling fans.
+- **Spectators in the road:** they run a second or more earlier, also when you are fast, and get out of the way in time if you head straight for them, on the road or beside it. Nobody jumps aside all at once any more.
+
 ## 0.3.0 (2026-12-28)
 - **Second car:** Lancia Delta HF Integrale Evoluzione, the "Deltona", as the Group A works car of 1992 in Martini colours: number 3, Auriol and Occelli, 1000 Lakes. Own body, cabin, tyres and setups, with gearbox and dimensions from the FIA form.
 - **Four-wheel drive:** centre differential with 47% front and 53% rear and a coupling that holds the axles together, plus one differential per axle. Off the line on gravel it leaves the Stratos behind; braking still swings the tail.

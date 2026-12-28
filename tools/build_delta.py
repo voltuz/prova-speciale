@@ -256,7 +256,7 @@ def body():
 
 def wheel():
     """White multi-spoke Speedline. Radius 1 and width 1; the game scales it to the fitted tyre. Outer face at +x."""
-    m = Mesh(); N = 18; R = .70
+    m = Mesh(); N = 18; R = .75
     ring = lambda x, r, n=N, o=0.0: [(x, r * math.cos(math.tau * (i + o) / n), r * math.sin(math.tau * (i + o) / n)) for i in range(n)]
     rows = [ring(x, r) for x, r in [(-.5, R), (-.5, .94), (-.38, 1.0), (.38, 1.0), (.5, .94), (.5, R)]]
     for a, b in zip(rows, rows[1:]):
@@ -281,6 +281,22 @@ def wheel():
     return m
 
 
+def fan_wheel():
+    """The front wheel with its brake cooling fan, as in photo 20: black blades behind a flat ring that stands out from the rim."""
+    m = wheel(); at = lambda x, r, a: (x, r * math.cos(a), r * math.sin(a)); N = 22; X = .66
+    for i in range(N):
+        a, b = math.tau * i / N, math.tau * (i + 1) / N; mid = lambda p, x: (x, sum(q[1] for q in p) / 4, sum(q[2] for q in p) / 4)
+        ring = [at(X, .30, a), at(X, .30, b), at(X, .57, b), at(X, .57, a)]; m.face("fan", ring, mid(ring, X - 1)); m.face("fan", [(X - .02, *q[1:]) for q in ring], mid(ring, X + 1))
+        edge = [at(X, .57, a), at(X, .57, b), at(X - .02, .57, b), at(X - .02, .57, a)]; m.face("fan", edge, (X, 0, 0)); rim = [at(X, .30, a), at(X, .30, b), at(X - .02, .30, b), at(X - .02, .30, a)]; m.face("fan", rim, (X, rim[0][1] * 3, rim[0][2] * 3))
+        t = a + math.tau / N * .45                                                   # the blades lean, like a turbine's
+        m.face("fan", [at(X - .02, .45, a), at(X - .02, .57, a), at(.42, .61, t), at(.42, .46, t)], (.5, math.cos(a + 1.5) * 2, math.sin(a + 1.5) * 2), both=True)
+    for k in range(3):                                                               # white three-armed carrier in the middle
+        a = math.tau * k / 3 + .3; c, d = math.cos(a), math.sin(a); q = lambda x, r, w: (x, r * c - w * d, r * d + w * c)
+        m.face("rim", [q(X - .03, .06, -.055), q(X - .03, .06, .055), q(X - .03, .34, .040), q(X - .03, .34, -.040)], (-1, 0, 0), both=True)
+    m.face("rim", [at(X - .025, .115, math.tau * i / 10) for i in range(10)], (-1, 0, 0)); m.tube("metal", (.38, 0, 0), (X + .01, 0, 0), .050, .045, 8, cap="metal")
+    return m
+
+
 WHEELS = [(0, 1.540, .235, .315), (2.48, 1.530, .235, .315)]
 SHOTS = [
     ("side", (-8, .68, 1.185), (0, .68, 1.185), dict(ortho=4.3, size=(1290, 480))), ("sideR", (8, .68, 1.185), (0, .68, 1.185), dict(ortho=4.3, size=(1290, 480))),
@@ -291,7 +307,9 @@ SHOTS = [
 
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    car, whl = body().build("Delta"), wheel().build("DeltaWheel", 25)
+    car, whl, front = body().build("Delta"), wheel().build("DeltaWheel", 25), fan_wheel().build("DeltaWheelFront", 25)
+    front.hide_render = True
+    export(front, os.path.join(ROOT, "game", "models", "delta_wheel_front.glb"))
     export(car, os.path.join(ROOT, "game", "models", "delta.glb"))
     export(whl, os.path.join(ROOT, "game", "models", "delta_wheel.glb"))
     report(find_holes(car, 1.185))

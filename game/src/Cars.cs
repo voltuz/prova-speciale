@@ -10,8 +10,8 @@ public sealed class CarInfo(string id, string name, string data)
     public readonly string Id = id, Name = name;
     /// <summary>The numbers of the car, as text for CarSpec.</summary>
     public readonly string Data = Godot.FileAccess.GetFileAsString($"res://data/{data}.json");
-    /// <summary>Models in res://models, without their ending.</summary>
-    public string Body = "", Wheel = "", Livery = "", Cockpit = "", SteeringWheel = "", GearLever = "", Dials = "";
+    /// <summary>Models in res://models, without their ending. FrontWheel only if it differs.</summary>
+    public string Body = "", Wheel = "", FrontWheel = "", Livery = "", Cockpit = "", SteeringWheel = "", GearLever = "", Dials = "";
     /// <summary>Where gauges and controls sit: a file in res://data.</summary>
     public string Cabin = "";
     /// <summary>Collision boxes: size, and the height of the centre above the ground and its distance behind the centre of gravity.</summary>
@@ -44,12 +44,12 @@ public static class Cars
         },
         new("delta", "Delta", "delta_gra")
         {
-            Body = "delta", Wheel = "delta_wheel", Livery = "livery_martini", Cockpit = "delta_cockpit", SteeringWheel = "delta_steering_wheel", GearLever = "delta_gear_lever", Dials = "dials_delta", Cabin = "cockpit_delta",
+            Body = "delta", Wheel = "delta_wheel", FrontWheel = "delta_wheel_front", Livery = "livery_martini", Cockpit = "delta_cockpit", SteeringWheel = "delta_steering_wheel", GearLever = "delta_gear_lever", Dials = "dials_delta", Cabin = "cockpit_delta",
             Boxes = [(new(1.72f, 0.56f, 3.85f), 0.54f, 0.09f), (new(1.22f, 0.42f, 1.9f), 1.10f, 0.66f)],
             // The six-speed gate on page 6 of the FIA form: odd gears forward, reverse far right and forward.
             Gate = new() { [1] = (-1, -1), [2] = (-1, 1), [3] = (0, -1), [4] = (0, 1), [5] = (1, -1), [6] = (1, 1), [-1] = (2, -1) },
             RevScale = 8000,
-            Colours = new() { ["rim"] = new("ecebe4"), ["belt"] = new("b01c1c"), ["dash"] = new("4b4c50"), ["pad"] = new("333438"), ["lining"] = new("8d8c86"), ["cloth"] = new("5a5b60"), ["floor"] = new("4c4a30"), ["metal"] = new("a2a3a6") },
+            Colours = new() { ["rim"] = new("ecebe4"), ["belt"] = new("b01c1c"), ["dash"] = new("313236"), ["pad"] = new("28292d"), ["lining"] = new("8b8e92"), ["cloth"] = new("7b7e79"), ["floor"] = new("514b38"), ["metal"] = new("a2a3a6"), ["switch"] = new("1c1c1f"), ["tube"] = new("303136") },
         },
     ];
     /// <summary>The car with this id. Unknown ones give the first car.</summary>

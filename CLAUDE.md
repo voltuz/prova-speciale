@@ -46,7 +46,7 @@ blender -b --factory-startup -P tools/build_stratos.py -- [preview folder]   # b
 blender -b --factory-startup -P tools/build_cockpit.py                       # cabin, wheel, lever and game/data/cockpit.json
 blender -b --factory-startup -P tools/build_delta.py -- [preview folder]     # Delta body and wheel
 blender -b --factory-startup -P tools/build_delta_cockpit.py                 # Delta cabin and game/data/cockpit_delta.json
-python tools/paint_livery.py   # Stratos; paint_delta.py for the Delta; also paint_dials.py, paint_stage.py, paint_icon.py; need Pillow and Windows fonts
+python tools/paint_livery.py   # Stratos; paint_delta.py and paint_delta_dash.py for the Delta; also paint_dials.py, paint_stage.py, paint_icon.py; need Pillow and Windows fonts
 ```
 
 ## Architecture
@@ -71,7 +71,7 @@ python tools/paint_livery.py   # Stratos; paint_delta.py for the Delta; also pai
 
 A new stage also needs a line in `Stages.All` (`Session.cs`; the order is the rally order), a photo, and its name in the stage tests in `tests/Program.cs`. Signs with place names are painted in `paint_stage.py` and chosen by `townSign` and `topSign`. `theme` (alps or coast) picks ground, rock, plants, houses and horizon; `seaSide` and `seaBelow` add the sea; `wander`, `rolling`, `ease` and per-piece `tighten` make a road irregular. Changing the generator must not move existing roads, or saved best times and ghosts stop fitting: compare `--map` output before and after.
 
-**Spectators** (`StageCrowd`): each person is built from random choices and merged into one mesh per 40 m tile. `BuildCrowd(level)` can be called again at any time; the stage check tests every level. `RoadCrowd` are the ones who stand in the road and run at the last second. Hard rule: nobody can ever be hit. The stage check sends a car aiming at them at three speeds and fails on any contact.
+**Spectators** (`StageCrowd`): each person is built from random choices and merged into one mesh per 40 m tile. `BuildCrowd(level)` can be called again at any time; the stage check tests every level. `RoadCrowd` are the ones who stand in the road and run off one to two seconds before the car comes; `LookOut` also moves anyone the car heads for. Hard rules: nobody can ever be hit, and nobody may teleport (`Runner.Jump`). The stage check sends a car aiming at them at four speeds up to 198 km/h and fails on any contact or sudden move.
 
 **Sound.** `EngineSound` synthesises everything sample by sample with pipe models, no recordings: "V6" or "I4 turbo", named in the car file. `CarAudio` fills the buffer from its own thread; the game thread only sets the volatile inputs through `Vehicle.Feed`.
 

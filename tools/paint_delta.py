@@ -8,7 +8,7 @@ import math, os
 from PIL import Image, ImageDraw, ImageFont
 
 PX, SIZE, SS, X0, TOPY, W = 150, 1024, 4, .80, 1.42, 594
-WHITE, NAVY, SKY, RED, BLACK = (241, 241, 238), (15, 20, 38), (92, 184, 232), (212, 36, 34), (18, 18, 22)
+WHITE, NAVY, SKY, RED, BLACK = (241, 241, 238), (13, 16, 28), (84, 178, 232), (212, 36, 34), (18, 18, 22)
 GOLD, BLUE = (196, 160, 84), (28, 44, 120)
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "game", "models", "livery_martini.png")
 img = Image.new("RGB", (SIZE * SS, SIZE * SS), WHITE); d = ImageDraw.Draw(img)
@@ -29,11 +29,20 @@ def spline(pts, n=12):
             t = k / n; a, b, c, e = p[i - 1:i + 3]
             out.append(tuple(.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - e[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + e[j]) * t ** 3) for j in (0, 1)))
     return out + [pts[-1]]
-def band(f, upper, lower, stripes=((0, 1, NAVY), (.17, .39, SKY), (.61, .83, SKY))):
-    """The team's ribbon between two smooth lines: navy with two light blue stripes."""
-    a, b = spline(upper), spline(lower); n = min(len(a), len(b)); a, b = a[:n - 1] + [a[-1]], b[:n - 1] + [b[-1]]
-    at = lambda t: [tuple(u + (v - u) * t for u, v in zip(p, q)) for p, q in zip(a, b)]
-    for t0, t1, c in stripes: poly(f, c, *at(t0), *at(t1)[::-1])
+def stripe(f, c, *pts):
+    """A line that changes its width along the way. Points are (along, up, width)."""
+    n = 10; line = spline([p[:2] for p in pts], n); w = [pts[min(i // n, len(pts) - 1)][2] + (pts[min(i // n + 1, len(pts) - 1)][2] - pts[min(i // n, len(pts) - 1)][2]) * (i % n) / n for i in range(len(line))]
+    up, down = [], []
+    for i, p in enumerate(line):
+        q, r = line[max(0, i - 1)], line[min(len(line) - 1, i + 1)]; dx, dy = r[0] - q[0], r[1] - q[1]; k = math.hypot(dx, dy) or 1
+        up.append((p[0] - dy / k * w[i] / 2, p[1] + dx / k * w[i] / 2)); down.append((p[0] + dy / k * w[i] / 2, p[1] - dx / k * w[i] / 2))
+    poly(f, c, *up, *down[::-1])
+def fan(f, inner, outer, *cuts):
+    """Area between two smooth lines, divided lengthways: (from, to, colour) as shares of its width, at the first and last point."""
+    a, b = spline(inner), spline(outer); n = len(a)
+    for (s0, e0), (s1, e1), c in cuts:
+        at = lambda t0, t1: [tuple(u + (v - u) * (t0 + (t1 - t0) * i / (n - 1)) for u, v in zip(a[i], b[i])) for i in range(n)]
+        poly(f, c, *at(s0, s1), *at(e0, e1)[::-1])
 def stamp(s, name, c, w, h, turn=0):
     ft = font(name, 220); x0, y0, x1, y1 = ft.getbbox(s); t = Image.new("L", (x1 - x0, y1 - y0)); ImageDraw.Draw(t).text((-x0, -y0), s, fill=255, font=ft)
     t = t.resize((max(1, int(w)), max(1, int(h))), Image.LANCZOS); return t.rotate(turn, expand=True, resample=Image.BICUBIC) if turn else t
@@ -60,18 +69,25 @@ def roundel(f, at, r, c=NAVY):
     ball(f, at, r * .34, RED); box(f, at, w * .86, r * .30, BLACK); text(f, "MARTINI", at, r * .17, WHITE, "ariblk.ttf", .98)
 
 def side(f, left):
-    # Red: a blade over the front wing, a thin line under the windows, then the whole rear quarter up to the roof
-    poly(f, RED, *spline([(-.70, .80), (-.30, .90), (.10, .955), (.50, .985)]), (.50, 1.02), (2.30, 1.02), (2.10, 1.42), (2.62, 1.42), (2.62, .62), *spline([(2.45, .60), (2.20, .72), (1.75, .87), (1.10, .905), (.60, .880), (.10, .845), (-.30, .800), (-.70, .765)]))
-    # Ribbon: nose, over the front wheel, along the doors, down to the rear wheel
-    band(f, [(-.74, .775), (-.35, .806), (.05, .846), (.45, .874), (.95, .905), (1.40, .902), (1.80, .862), (2.10, .775), (2.32, .640)],
-            [(-.74, .690), (-.35, .705), (.05, .742), (.45, .790), (.95, .830), (1.40, .826), (1.72, .782), (1.96, .690), (2.10, .560)])
-    # Its lower branch falls behind the front wheel
-    band(f, [(.02, .800), (.24, .775), (.40, .700), (.50, .580)], [(.02, .742), (.18, .715), (.30, .650), (.38, .560)], ((0, 1, NAVY), (.30, .66, SKY)))
-    # Tail: ribbon from the roof down to the lamps, white behind it
-    poly(f, WHITE, (2.60, 1.42), (3.30, 1.42), (3.30, .2), (2.86, .2), (2.78, .62), (2.66, .95), (2.56, 1.24))
-    band(f, [(2.385, 1.40), (2.52, 1.20), (2.60, .95), (2.62, .60), (2.62, .50)], [(2.60, 1.40), (2.74, 1.20), (2.90, .95), (2.99, .72), (2.99, .50)], ((0, 1, NAVY), (.16, .38, SKY), (.60, .82, SKY)))
-    poly(f, WHITE, (2.30, .50), (3.4, .50), (3.4, .1), (2.3, .1)); poly(f, WHITE, (2.60, .612), (3.4, .612), (3.4, .1), (2.60, .1))
-    poly(f, WHITE, (.36, .36), (2.14, .36), (2.14, .1), (.36, .1))
+    # Traced from photos 20, 22 and 30. Red first: the wing, the belt under the windows, the rear quarter up to the roof.
+    # Black ground of the ribbon. On the wing it has a red tongue pointing down at the V over the wheel; behind the wheel it
+    # climbs to the belt, runs along the doors and falls to the rear arch.
+    top = spline([(-.80, .775), (-.66, .786), (-.45, .806), (-.25, .816), (-.08, .812), (.035, .790)]) + spline([(.035, .790), (.075, .826), (.16, .862), (.30, .888), (.50, .901), (.90, .915), (1.30, .924), (1.60, .913), (1.85, .884), (2.07, .832), (2.28, .757), (2.44, .67)])
+    low = spline([(-.80, .700), (-.66, .714), (-.45, .722), (-.32, .712), (-.21, .680), (-.13, .62)]) + spline([(.13, .62), (.17, .690), (.26, .742), (.42, .783), (.60, .803), (.95, .821), (1.30, .824), (1.53, .806), (1.73, .764), (1.90, .698), (2.03, .612), (2.12, .50)])
+    poly(f, RED, (-.80, .775), (-.66, .81), (-.30, .92), (.10, .99), (.50, 1.02), (2.30, 1.02), (2.10, 1.42), (2.70, 1.42), (2.70, .60), (2.44, .60), *[(z, y - .01) for z, y in top[::-1]])
+    poly(f, NAVY, *top, (2.44, .50), *low[::-1])
+    poly(f, WHITE, (-.80, .700), (-.66, .714), *spline([(-.66, .714), (-.45, .722), (-.32, .712), (-.21, .680), (-.13, .62)]), (-.13, .5), (-.80, .5))
+    # Upper blue line: level over the wing, then a sharp V above the wheel and up to the door
+    stripe(f, SKY, (-.80, .757, .014), (-.66, .763, .016), (-.45, .777, .022), (-.25, .781, .028), (-.08, .768, .034), (.030, .738, .040))
+    stripe(f, SKY, (.030, .738, .040), (.085, .782, .042), (.18, .822, .038), (.32, .850, .032), (.52, .867, .026), (.90, .884, .024), (1.30, .893, .024), (1.60, .881, .028), (1.85, .847, .034), (2.06, .790, .042), (2.24, .712, .048), (2.38, .620, .052))
+    # Lower blue line: one part ends at the wheel arch, the other starts behind it
+    stripe(f, SKY, (-.80, .729, .014), (-.66, .735, .016), (-.45, .744, .022), (-.28, .738, .030), (-.15, .712, .038), (-.06, .660, .042))
+    stripe(f, SKY, (.065, .640, .044), (.105, .712, .044), (.18, .760, .040), (.30, .796, .034), (.48, .820, .028), (.62, .832, .025), (.95, .849, .023), (1.30, .855, .023), (1.55, .838, .027), (1.77, .796, .034), (1.95, .732, .042), (2.09, .645, .048), (2.19, .52, .052))
+    # Rear quarter: the ribbon comes down from the back edge of the roof, narrow at the top, and widens to the lamps
+    poly(f, WHITE, (2.52, 1.42), (3.30, 1.42), (3.30, .2), (2.96, .2), (2.96, .62), (2.90, .90), (2.72, 1.16))
+    fan(f, [(2.40, 1.40), (2.50, 1.20), (2.58, .98), (2.63, .78), (2.65, .50)], [(2.54, 1.40), (2.72, 1.17), (2.90, .95), (2.99, .78), (3.00, .50)],
+        ((0, 1), (0, 1), NAVY), ((.20, .40), (.20, .42), SKY), ((.60, .80), (.58, .80), SKY))
+    poly(f, WHITE, (2.60, .608), (3.4, .608), (3.4, .1), (2.60, .1)); poly(f, WHITE, (.36, .36), (2.14, .36), (2.14, .1), (.36, .1))
     # Start number panel on the front door
     n = (1.175, .600); box(f, n, .300, .415, WHITE, BLACK); box(f, (n[0], .752), .292, .105, BLACK)
     text(f, "OKOBANK", (n[0], .776), .026, WHITE, "arialbd.ttf", 1.1); text(f, "1000 LAKES '92", (n[0], .735), .025, WHITE, "arialbd.ttf", .92); text(f, "3", (n[0], .555), .185, BLACK, "arialbd.ttf", 1.0)
@@ -79,9 +95,7 @@ def side(f, left):
     for i, (s, fill, ink) in enumerate((("ERG", BLUE, WHITE), ("CECOMP", WHITE, BLACK), ("SELENIA", WHITE, BLACK), ("sparco", WHITE, BLACK), ("brembo", WHITE, BLACK), ("TRW Sabelt", WHITE, BLACK))): label(f, s, (.800, .722 - i * .058), .165, .050, ink, fill, "arialbd.ttf")
     roundel(f, (1.785, .565), .185, BLACK)
     # Front wing: tyre maker and the crew
-    text(f, "MICHELIN", (-.460, .648), .050, BLACK, "ariblk.ttf", .80)
-    tilt = -8 if left else 8
-    text(f, "D. AURIOL", (.16, .902), .026, WHITE, "arialbd.ttf", 1.05, -tilt); text(f, "B. OCCELLI", (.17, .866), .026, WHITE, "arialbd.ttf", 1.05, -tilt)
+    text(f, "MICHELIN", (-.450, .660), .060, BLACK, "ariblk.ttf", .72)
     for i, (s, h) in enumerate((("MAGNETI", .105), ("WEBER", .050), ("SELENIA", .075))):
         y = (.520, .425, .345)[i]
         if i == 0: box(f, (-.515, y), .215, h, WHITE, BLACK); text(f, "MAGNETI", (-.515, y + .023), .032, BLACK, "ariblk.ttf", .92); text(f, "MARELLI", (-.515, y - .022), .032, BLACK, "ariblk.ttf", .98)
@@ -90,28 +104,29 @@ def side(f, left):
 side(LEFT, True); side(RIGHT, False)
 
 # --- From above ---
+# This part of the texture lies mirrored on the car (seen from above, z to the right and x up), so lettering is turned over.
+def plan(img_, how, at, c): t = img_.transpose(how); x, y = TOP(*at); img.paste(c, (int(x - t.width / 2), int(y - t.height / 2)), t)
+def words(s, at, height, c, how, name="ariblk.ttf", squeeze=1.0):
+    ft = font(name, 220); x0, y0, x1, y1 = ft.getbbox(s); h = height * PX * SS; plan(stamp(s, name, c, h * (x1 - x0) / (y1 - y0) * squeeze, h), how, at, c)
+FROM_AHEAD, FROM_LEFT, FROM_RIGHT = Image.TRANSVERSE, Image.FLIP_TOP_BOTTOM, Image.FLIP_LEFT_RIGHT
+def round_ahead(at, r):
+    size = int(2 * r * PX * SS) + 8; keep = img.crop((0, 0, size, size)); mask = Image.new("L", (size, size)); ImageDraw.Draw(mask).ellipse((4, 4, size - 4, size - 4), fill=255)
+    img.paste(WHITE, (0, 0, size, size)); roundel(lambda a, b: (size / 2 + a * PX * SS, size / 2 - b * PX * SS), (0, 0), r, BLUE); tile = img.crop((0, 0, size, size)); img.paste(keep, (0, 0))
+    x, y = TOP(*at); img.paste(tile.transpose(FROM_AHEAD), (int(x - size / 2), int(y - size / 2)), mask.transpose(FROM_AHEAD))
 for s in (-1, 1):
-    P = lambda c, *pts: poly(TOP, c, *[(z, x * s) for z, x in pts])
-    f = lambda z, x: TOP(z, x * s)
-    P(RED, (-.80, .60), (-.62, .53), (-.20, .555), (.20, .60), (.52, .66), (.52, .95), (-.80, .95))     # wing tops
-    band(f, [(-.72, .455), (-.45, .435), (-.10, .415), (.20, .365), (.44, .290)], [(-.72, .560), (-.45, .555), (-.10, .580), (.20, .630), (.44, .700)], ((0, 1, NAVY), (.14, .34, SKY), (.52, .72, SKY)))
-    P(NAVY, (-.80, .74), (-.50, .775), (.0, .800), (.50, .80), (.50, .93), (-.80, .93))
-    P(RED, (.45, .74), (2.60, .74), (2.60, .95), (.45, .95))
-def across(s, at, height, c, name="ariblk.ttf", squeeze=1.0):
-    """Lettering read from in front of the car, so it runs across the texture."""
-    ft = font(name, 220); x0, y0, x1, y1 = ft.getbbox(s); h = height * PX * SS; w = h * (x1 - x0) / (y1 - y0) * squeeze
-    t = stamp(s, name, c, w, h).transpose(Image.ROTATE_90); x, y = TOP(*at); img.paste(c, (int(x - t.width / 2), int(y - t.height / 2)), t)
-def round_across(at, r):
-    x, y = TOP(*at); size = int(2 * r * PX * SS) + 8; keep = img.crop((0, 0, size, size)); global d
-    tile = Image.new("RGB", (size, size), WHITE); mask = Image.new("L", (size, size)); ImageDraw.Draw(mask).ellipse((4, 4, size - 4, size - 4), fill=255)
-    was = d; img.paste(tile, (0, 0)); g = lambda a, b: (size / 2 + a * PX * SS, size / 2 - b * PX * SS); roundel(g, (0, 0), r, BLUE)
-    tile = img.crop((0, 0, size, size)); img.paste(keep, (0, 0)); d = was
-    img.paste(tile.transpose(Image.ROTATE_90), (int(x - size / 2), int(y - size / 2)), mask.transpose(Image.ROTATE_90))
-round_across((-.165, 0), .205)
-for x in (-.255, .255): across("MICHELIN", (-.585, x), .032, BLACK)
-ball(TOP, (.262, 0), .050, NAVY); ball(TOP, (.262, 0), .040, WHITE); across("LANCIA", (.262, 0), .020, NAVY, "georgiab.ttf", 1.0)
-for x, c in ((-.13, (30, 70, 170)), (0, WHITE), (.13, RED)): poly(TOP, c, (1.02, x - .065), (1.02, x + .065), (1.46, x + .065), (1.46, x - .065))   # the driver's colours on the roof vent
-for s in (-1, 1): poly(TOP, NAVY, (2.36, .47 * s), (2.60, .43 * s), (2.60, .95 * s), (2.36, .95 * s))
+    g = lambda z, x: TOP(z, x * s)
+    poly(g, RED, (-.80, .47), (-.66, .475), (-.35, .505), (0, .575), (.33, .69), (.45, .72), (2.60, .72), (2.60, .95), (-.80, .95))    # wings and belt
+    # Bonnet: two blue lines on black, a finger wide at the lamps and flaring towards the windscreen
+    fan(g, [(-.80, .405), (-.66, .402), (-.35, .388), (-.05, .362), (.18, .318), (.42, .235)], [(-.80, .470), (-.66, .475), (-.35, .505), (-.05, .562), (.18, .632), (.42, .715)],
+        ((0, 1), (0, 1), NAVY), ((.18, .42), (.17, .36), SKY), ((.60, .84), (.54, .76), SKY))
+    how = FROM_LEFT if s < 0 else FROM_RIGHT
+    for name, x in (("B. OCCELLI", .655), ("D. AURIOL", .700)): words(name, (.10, x * s), .030, WHITE, how, "arialbi.ttf", 1.0)
+    for k, c in enumerate(((40, 70, 170), WHITE, (200, 30, 30))): poly(g, c, (-.075 + k * .012, .640), (-.063 + k * .012, .640), (-.063 + k * .012, .715), (-.075 + k * .012, .715)) if s < 0 else poly(g, c, (.275 - k * .012, .640), (.263 - k * .012, .640), (.263 - k * .012, .715), (.275 - k * .012, .715))
+round_ahead((-.165, 0), .205)
+for x in (-.235, .235): words("MICHELIN", (-.600, x), .034, BLACK, FROM_AHEAD)
+ball(TOP, (.235, 0), .070, NAVY); ball(TOP, (.235, 0), .058, WHITE); words("LANCIA", (.235, 0), .026, NAVY, FROM_AHEAD, "georgiab.ttf", .9)
+for x, c in ((.13, (30, 70, 170)), (0, WHITE), (-.13, RED)): poly(TOP, c, (1.02, x - .065), (1.02, x + .065), (1.46, x + .065), (1.46, x - .065))   # the driver's colours on the roof vent
+for s in (-1, 1): poly(TOP, NAVY, (2.40, .50 * s), (2.60, .46 * s), (2.60, .95 * s), (2.40, .95 * s))
 
 # --- Front and rear ---
 for x, words in ((.49, (("TURBO", BLACK), ("GARRETT", RED))), (-.49, (("GARRETT", RED), ("TURBO", BLACK)))):
@@ -126,7 +141,7 @@ def cell(s, x, y, w, h, ink, fill, name="ariblk.ttf", fillw=.90, fillh=.60, yell
     d.rectangle((x * SS, y * SS, (x + w) * SS, (y + h) * SS), fill=fill); t = stamp(s, name, ink, w * SS * fillw, h * SS * fillh)
     img.paste(ink, (int((x + w / 2) * SS - t.width / 2), int((y + h / 2) * SS - t.height / 2)), t)
 cell("MARTINI RACING", 620, 0, 330, 54, BLACK, WHITE, fillw=.88); cell("MARTINI RACING", 620, 56, 330, 54, BLACK, WHITE, fillw=.88)
-cell("MARTINI RACING", 620, 112, 360, 44, WHITE, NAVY, fillw=.62, fillh=.62); d.rectangle((632 * SS, 124 * SS, 652 * SS, 146 * SS), fill=(240, 210, 40))
+cell("MARTINI RACING", 620, 112, 360, 44, WHITE, (32, 46, 128), fillw=.62, fillh=.62); d.rectangle((632 * SS, 124 * SS, 652 * SS, 146 * SS), fill=(240, 210, 40))
 cell("Fiat Lubrificanti", 620, 160, 280, 26, NAVY, WHITE, "arialbi.ttf", .72, .78)
 cell("TO 76571S", 620, 188, 120, 26, BLACK, WHITE, "arialbd.ttf", .80, .70)
 

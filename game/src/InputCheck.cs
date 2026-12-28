@@ -66,7 +66,7 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         Key(Godot.Key.Right, true);
         await Wait(1.2);
         float off = Mathf.Abs(car.Cockpit.ShownRpm - car.Sim.Rpm);
-        Expect(camera.View == 2 && car.Cockpit.Visible && off < 900 && car.Cockpit.WheelTurn > 5, $"the cabin works: rev counter {car.Cockpit.ShownRpm:F0} for {car.Sim.Rpm:F0} rpm, wheel turned {car.Cockpit.WheelTurn:F0} deg");
+        Expect(camera.View == 2 && car.Cockpit.Visible && off < 900 && car.Cockpit.WheelTurn > 5 && (car.Cockpit.ShownSpeed < 0 || Mathf.Abs(car.Cockpit.ShownSpeed - car.LinearVelocity.Length() * 3.6f) < 6), $"the cabin works:{(car.Cockpit.ShownSpeed < 0 ? "" : $" display {car.Cockpit.ShownSpeed} for {car.LinearVelocity.Length() * 3.6f:F0} km/h,")} rev counter {car.Cockpit.ShownRpm:F0} for {car.Sim.Rpm:F0} rpm, wheel turned {car.Cockpit.WheelTurn:F0} deg");
         Key(Godot.Key.Up, false);
         Key(Godot.Key.Right, false);
         await Tap(Godot.Key.C);
