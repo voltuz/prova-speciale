@@ -80,6 +80,7 @@ public partial class Menu : PanelContainer
         quit.Pressed += () => { Settings.Save(); GetTree().Quit(); };
         bottom.AddChild(_resume);
         bottom.AddChild(quit);
+        bottom.AddChild(new Label { Text = $"  v{ProjectSettings.GetSetting("application/config/version")}", Modulate = new Color(1, 1, 1, 0.5f) });
         VisibilityChanged += () => { if (Visible) _resume.GrabFocus(); else _capture = null; };
         SetProcessInput(true);
     }

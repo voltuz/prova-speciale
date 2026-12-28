@@ -366,16 +366,16 @@ public sealed class Vehicle
         float brakes = Spec.BrakeFront + Spec.BrakeRear;
         float share = Math.Clamp(Spec.BrakeFront / brakes + Assists.BrakeShift, 0.2f, 0.9f);
 
-        // Rev limiter: cuts the ignition for a fixed moment, then lets the engine pull again. The fixed times give
-        // the steady beat of a real one instead of a buzz.
+        // Rev limiter: the moment the engine passes the limit the ignition goes off, and stays off for a fixed time and
+        // until the revs have dropped. The fixed time gives the steady beat of a real one instead of a buzz.
         _limiterTimer -= dt;
-        if (IgnitionCut) { if (_limiterTimer <= 0) { IgnitionCut = false; _limiterTimer = 0.040f; } }
-        else if (Rpm > Spec.LimiterRpm && _limiterTimer <= 0) { IgnitionCut = true; _limiterTimer = 0.080f; }
+        if (IgnitionCut && _limiterTimer <= 0 && (Rpm < Spec.LimiterRpm - 150 || _limiterTimer < -0.08f)) IgnitionCut = false;
 
         for (int n = 0; n < Substeps; n++)
         {
             // Engine
             float rpm = Rpm;
+            if (!IgnitionCut && rpm > Spec.LimiterRpm) { IgnitionCut = true; _limiterTimer = 0.080f; }
             float drag = (20 + rpm * 0.0070f) * (1 - Throttle);
             float te = IgnitionCut ? -(20 + rpm * 0.0070f) : Spec.TorqueAt(rpm) * Throttle - drag;
             if (rpm < Spec.IdleRpm) te += (Spec.IdleRpm - rpm) * 0.25f + drag;

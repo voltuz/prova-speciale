@@ -267,6 +267,14 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         var gaps = cuts.Zip(cuts.Skip(1), (a, b) => b - a).ToArray(); float jump = gaps.Zip(gaps.Skip(1), (a, b) => MathF.Abs(b - a)).Max();
         return (gaps.Length > 8 && gaps.Min() > 0.11f && gaps.Max() < 0.45f && jump < 0.08f && top < 8900, $"{1 / gaps.Max():F1} to {1 / gaps.Min():F1} per second, biggest change between beats {jump * 1000:F0} ms, peak {top:F0} rpm");
     }),
+    ("revs never pass the limiter with the clutch in", () =>
+    {
+        // Clutch held down, throttle flat: the lightest load the engine ever sees.
+        var r = new Rig(G4(Surface.Tarmac), Flat(Surface.Tarmac)); r.Car.Assists.AutoGears = r.Car.Assists.AutoClutch = false; float top = 0; var cuts = new List<float>(); bool was = false;
+        r.Run(6, q => { top = MathF.Max(top, q.Car.Rpm); if (q.Car.IgnitionCut && !was) cuts.Add(q.Time); was = q.Car.IgnitionCut; return new CarInput { Throttle = 1, ClutchPedal = 1 }; });
+        float limit = r.Car.Spec.LimiterRpm, fastest = 1 / cuts.Zip(cuts.Skip(1), (a, b) => b - a).Min();
+        return (top < limit + 30 && fastest < 9.5f, $"peak {top:F0} rpm with the limit at {limit:F0}, {fastest:F1} beats per second");
+    }),
     ("sound is cheap enough and never breaks", () =>
     {
         var e = new EngineSound(44100); var l = new float[512]; var r = new float[512]; var rng = new Random(1); bool sane = true; var sw = Stopwatch.StartNew();

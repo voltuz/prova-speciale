@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.0.1 (2026-12-28)
+First version: one car on a test loop.
+
+- **Car:** Lancia Stratos HF Group 4 in Alitalia colours, with gearing, weight and dimensions from the FIA form.
+- **Driving:** own tyre, suspension and drivetrain physics. Braking loads the front and can swing the tail. Separate tarmac and gravel setups.
+- **Test area:** 1.6 km loop of tarmac and gravel with jumps, bumps and hairpins, plus a skidpad.
+- **Controls:** keyboard, gamepad and steering wheel, all rebindable. Force feedback is written but untested on a real wheel.
+- **Sound:** engine, exhaust, intake, gears, tyres and wind, all synthesised live.
+- **Picture:** PS1-inspired, with a slider for each effect.
+- **Fixed:** the rev limiter now holds with the clutch pressed.
