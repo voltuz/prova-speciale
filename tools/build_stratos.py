@@ -31,7 +31,7 @@ def panel_for(n, mid):
 
 class Mesh:
     def __init__(self):
-        self.verts, self.faces, self.mats, self.index = [], [], [], {}
+        self.verts, self.faces, self.mats, self.index, self.used = [], [], [], {}, set()
 
     def vert(self, p):
         key = tuple(round(c, 4) for c in p)
@@ -53,8 +53,19 @@ class Mesh:
         for a, b in zip(ps, ps[1:] + ps[:1]): n += (a - mid).cross(b - mid)
         out = mid - (V(away) if away is not None else V((0, 0.5, mid.z)))
         if n.dot(out) < 0: ids.reverse()
-        self.faces.append(ids); self.mats.append(mat)
-        if both: self.faces.append(ids[::-1]); self.mats.append(mat)
+        self.add(ids, mat)
+        if both: self.add(ids[::-1], mat)
+
+    def add(self, ids, mat):
+        # Blender drops a second face on the same corners, so the back of a two-sided part gets corners of its own,
+        # one millimetre out so the two never flicker.
+        key = frozenset(ids)
+        if key in self.used:
+            ps = [self.verts[i] for i in ids]; n = V((0, 0, 0)); fresh = []
+            for a, b in zip(ps, ps[1:] + ps[:1]): n += (a - ps[0]).cross(b - ps[0])
+            for q in ps: fresh.append(len(self.verts)); self.verts.append(q + n.normalized() * .001)
+            ids = fresh
+        self.used.add(key); self.faces.append(ids); self.mats.append(mat)
 
     def sym(self, mat, pts, away=None, both=False):
         self.face(mat, pts, away, both)
@@ -152,6 +163,7 @@ def body():
             t = math.degrees((ang(a[k]) + ang(b[k])) / 2); out.append(arch(z0, rad, t, (a[k][0] + b[k][0]) / 2))
         return out + [None]
     F2, R2 = S[2:7], S[10:15]
+    S0F = {0: (F2[0][6], F2[-1][6]), RZ: (R2[0][6], R2[-1][6])}
     dense = lambda rows, z0, R, lip: sum([[a, between(a, b, z0, R, lip)] for a, b in zip(rows, rows[1:])], []) + [rows[-1]]
     F2, R2 = dense(F2, 0, FR, .046), dense(R2, RZ, RR, .07)
     S = S[:2] + F2 + S[7:10] + R2 + S[15:]
@@ -173,6 +185,8 @@ def body():
         edge = [s[5] for s in rows]
         for a, b in zip(edge, edge[1:]):
             m.sym("well", [a, b, (.42, b[1], b[2]), (.42, a[1], a[2])], (.6, 2 * a[1], 2 * a[2] - z0))
+        for end, floor in ((edge[0], S0F[z0][0]), (edge[-1], S0F[z0][1])):  # close the well at both ends
+            m.sym("well", [end, (.42, end[1], end[2]), (.42, .150, end[2]), floor], (.6, .3, z0), both=True)
         m.sym("well", [(.42, .17, edge[0][2])] + [(.42, e[1], e[2]) for e in edge] + [(.42, .17, edge[-1][2])], (.2, .5, z0))
 
     # --- Cabin ---
@@ -181,7 +195,7 @@ def body():
     for i in range(3): m.sym("glass", [base[i], base[i + 1], top[i + 1], top[i]])
     for i in range(3):  # black seal under the screen
         a, b = base[i], base[i + 1]
-        m.sym("black", [a, b, (b[0], b[1] + .012, b[2] - .035), (a[0], a[1] + .012, a[2] - .035)], (0, 0, a[2]))
+        m.sym("black", [a, b, (b[0], b[1] - .008, b[2] - .035), (a[0], a[1] - .008, a[2] - .035)], (0, 0, a[2]))
     # Side window, framed by pillar and door top
     B0, U0, U1, U2, B1 = (.742, .822, .80), (.545, 1.040, 1.075), (.560, 1.033, 1.44), (.640, .945, 1.530), (.752, .862, 1.44)
     m.sym("glass", [B0, U0, U1, U2, B1])
@@ -204,12 +218,16 @@ def body():
     m.sym("well", [(.592, .985, 1.795), (.703, .885, 1.80), (.655, .878, 2.10)], (.3, .6, 1.9))   # side vent, sunk look
     # Rear window opening with slats
     m.sym("well", [(0, 1.060, 1.72), (.470, 1.040, 1.72), (.500, .850, 2.40), (0, .866, 2.40)])
-    m.face("black", [(-.46, 1.098, 1.70), (.46, 1.074, 1.70), (.47, 1.030, 1.72), (-.47, 1.030, 1.72)], (0, 1, 1.5))
-    for k in range(5):
-        z = 1.755 + k * .125; y = 1.078 - k * .046; w = .475 + k * .008
-        a, b, c, d = (0, y + .012, z), (w, y - .004, z), (w, y - .022, z + .125), (0, y - .006, z + .125)
-        m.sym("paint", [a, b, c, d], (0, .5, z)); m.sym("black", [a, b, c, d], (0, 2, z))
-        m.sym("black", [d, c, (w, c[1] - .02, c[2]), (0, d[1] - .02, d[2])], (0, 1, 1.0))
+    # Five painted steps from the roof down to the deck. Tops and risers both carry the stripes.
+    N, z0, z1, y0, y1 = 5, 1.70, 2.42, 1.098, .884
+    for k in range(N):
+        za, zb = (z0 + (z1 - z0) * i / N for i in (k, k + 1)); ya, yb = (y0 + (y1 - y0) * i / N for i in (k, k + 1))
+        wa, wb = .474 + .036 * k / N, .474 + .036 * (k + 1) / N; lift = .026  # the back edge of each step stands proud of the next
+        a, b, c, d = (0, ya, za), (wa, ya - .020, za), (wb, yb - .020 + lift, zb), (0, yb + lift, zb)
+        c2, d2 = (wb, yb - .020, zb), (0, yb, zb)
+        m.sym("paint", [a, b, c, d], (0, .3, za)); m.sym("paint", [d, c, c2, d2], (0, yb, 1.0))
+        m.sym("paint", [b, c, c2], (0, yb, za))   # side of the step
+    m.sym("paint", [(0, y1, z1), (.510, y1 - .020, z1), (.500, .850, z1 + .03), (0, .862, z1 + .03)], (0, .5, 1.5))
 
     # --- Spoilers ---
     # Roof hoop
@@ -226,13 +244,15 @@ def body():
     under = [(0, .772, 2.81), (.50, .772, 2.81), (.770, .735, 2.79)]
     for i in range(2): m.sym("paint", [under[i], under[i + 1], tip[i + 1], tip[i]], (0, .9, 2.0))
     fin = [(.812, .660, 2.42), (.800, .605, 2.79), tip[2], lip[2]]
-    m.sym("paint", fin); m.sym("paint", [(.812, .660, 2.42), lip[2], (.775, .775, 2.60)])
+    m.sym("paint", [fin[0], fin[1], fin[2]], both=True); m.sym("paint", [fin[0], fin[2], fin[3]], both=True)
+    m.sym("paint", [lip[2], tip[2], under[2]], both=True); m.sym("paint", [(.812, .660, 2.42), lip[2], (.775, .775, 2.60)], both=True)
     m.sym("paint", [(.800, .605, 2.79), tip[2], under[2]], (.7, .8, 2.0))
 
     # --- Tail ---
     t = S[-1]
     m.sym("paint", [(0, .772, 2.805), (.50, .772, 2.805), (.765, .735, 2.785), (.782, .620, 2.77), (.735, .400, 2.74), (.42, .400, 2.755), (.34, .555, 2.79), (0, .560, 2.795)], (0, .6, 2.0))
     m.sym("well", [(0, .560, 2.795), (.34, .555, 2.79), (.42, .400, 2.755), (.62, .330, 2.72), (0, .330, 2.72)], (0, .5, 2.0))
+    m.sym("paint", [(.735, .400, 2.74), (.42, .400, 2.755), (.62, .330, 2.72)], (.6, .6, 2.0))  # lower corner
     m.disc("black", (.625, .640, 2.800), .098, (0, 0, 1), 12, True)
     m.disc("red", (.625, .640, 2.812), .066, (0, 0, 1), 10, True)
     m.disc("amber", (.625, .672, 2.818), .034, (0, 0, 1), 8, True, .6)
@@ -248,6 +268,7 @@ def body():
     m.sym("paint", [n[1], n[2], n[6], (.36, .405, -.830)], front)
     m.sym("paint", [n[2], n[3], n[4], n[5], n[6]], front)
     m.sym("well", [(0, .405, -.850), (.36, .405, -.830), (.36, .215, -.640), (0, .215, -.655)], front)
+    m.sym("well", [(0, .215, -.655), (.36, .215, -.640), (.36, .195, -.56), (0, .195, -.56)], (0, .5, -.6))
     m.box("black", (-.37, .195, -.72), (.37, .225, -.56))
     m.disc("lamp", (.53, .350, -.765), .036, (.15, -.25, -1), 8, True)
     m.box("amber", (.765, .445, -.60), (.805, .468, -.52), True)
@@ -313,6 +334,34 @@ def wheel():
     return m
 
 
+def find_holes(ob):
+    """Looks at the car from all round, above and slightly below, as the game does (faces are invisible from behind).
+    Follows each ray past invisible backs to what the player really sees. Returns the spots that show the ground or sky
+    through the body, or a panel from deep inside it."""
+    from mathutils.bvhtree import BVHTree
+    me = ob.data; tree = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(f.vertices) for f in me.polygons])
+    found = {}
+    for elevation in (-4, 3, 12, 25, 45, 75):
+        for turn in range(0, 360, 10):
+            e, t = math.radians(elevation), math.radians(turn)
+            back = V((math.cos(e) * math.sin(t), math.cos(e) * math.cos(t), math.sin(e))); centre = V((0, -.96, .6))
+            u = V((0, 0, 1)).cross(back).normalized(); w = back.cross(u)
+            for i in range(-50, 51):
+                for j in range(-22, 23):
+                    hit, n, index, _ = tree.ray_cast(centre + back * 8 + u * (i * .042) + w * (j * .042), -back)
+                    if hit is None or n.dot(back) > -1e-3 or hit.z < .17: continue  # nothing, a proper face, or under the floor
+                    name = lambda k: me.materials[me.polygons[k].material_index].name
+                    first, seen = hit, None
+                    for _ in range(40):
+                        hit, n, k, _ = tree.ray_cast(hit - back * 1e-4, -back)
+                        if hit is None: break
+                        if n.dot(back) > 0: seen = k; break
+                    if seen is not None and ((first - hit).length < .03 or name(seen) == "well"): continue  # two-sided part, or dark inside
+                    key = ("THROUGH" if seen is None else "inside " + name(seen), round(abs(first.x), 1), round(first.z, 1), round(-first.y, 1), name(index))
+                    found[key] = found.get(key, 0) + 1
+    return sorted(found.items(), key=lambda kv: -kv[1])
+
+
 def export(ob, path):
     bpy.ops.object.select_all(action="DESELECT"); ob.select_set(True); bpy.context.view_layer.objects.active = ob
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=True, export_apply=True)
@@ -351,5 +400,8 @@ car, whl = body().build("Stratos"), wheel().build("Wheel", 25)
 os.makedirs(os.path.join(ROOT, "game", "models"), exist_ok=True)
 export(car, os.path.join(ROOT, "game", "models", "stratos.glb"))
 export(whl, os.path.join(ROOT, "game", "models", "wheel.glb"))
+holes = find_holes(car)
+print("HOLES", sum(n for _, n in holes), "rays see the inside of the body")
+for (what, x, y, z, m), n in holes[:16]: print(f"  {what}: near x {x} y {y} z {z}, past the back of {m}, {n} rays")
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if args: preview(args[0], car, whl)

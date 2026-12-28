@@ -113,7 +113,7 @@ public partial class CheckRun(PlayerCar car, TestArea area, Controls controls, C
             camera.SetProcess(false);
             camera.Fov = 34;
             var c = car.GlobalPosition;
-            foreach (var (name, from) in new[] { ("front", new Vector3(-3.6f, 1.35f, -4.2f)), ("rear", new Vector3(-3.6f, 1.6f, 4.0f)), ("side", new Vector3(-5.6f, 0.5f, 0)), ("tail", new Vector3(0.5f, 0.8f, 5.6f)) })
+            foreach (var (name, from) in new[] { ("front", new Vector3(-3.6f, 1.35f, -4.2f)), ("rear", new Vector3(-3.6f, 1.6f, 4.0f)), ("side", new Vector3(-5.6f, 0.5f, 0)), ("tail", new Vector3(0.5f, 0.8f, 5.6f)), ("corner", new Vector3(1.6f, 0.35f, 3.6f)), ("slats", new Vector3(0.3f, 1.7f, 4.6f)) })
             {
                 camera.LookAtFromPosition(c + from, c + Vector3.Up * 0.08f, Vector3.Up);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
