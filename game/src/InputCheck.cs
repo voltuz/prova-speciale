@@ -102,10 +102,9 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         Expect(menu.Visible && GetTree().Paused && car.GlobalPosition.IsEqualApprox(at), "Esc opens the menu and freezes the car");
 
         // Click every level of every driving help with the mouse; the car must get exactly that value.
-        var tabs = menu.FindChildren("*", "TabContainer", true, false).OfType<TabContainer>().First();
-        tabs.CurrentTab = Enumerable.Range(0, tabs.GetTabCount()).First(t => tabs.GetTabTitle(t) == "Driving");
+        menu.Tab = 1;
         await Wait(0.1);
-        var levels = menu.FindChildren("*", "Button", true, false).OfType<Button>().Where(b => Menu.LevelNames.Contains(b.Text)).ToList();
+        var levels = menu.FindChildren("*", "Button", true, false).OfType<Button>().Where(b => Menu.LevelNames.Contains(b.Text) && b.GetParent().GetChildren().OfType<Button>().Count() == 4).ToList();
         bool stuck = levels.Count != 12; string seen = "";
         for (int i = 0; i < levels.Count; i++)
         {
@@ -116,8 +115,11 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         }
         Expect(!stuck, $"ABS, traction and stability each switch through off, low, medium and full: {seen}");
 
-        var cells = menu.FindChildren("*", "Button", true, false).OfType<Button>().ToList();
-        cells.First(b => b.Text == "Space").EmitSignal(BaseButton.SignalName.Pressed);
+        menu.Tab = 3;
+        await Wait(0.1);
+        menu.Rows.OfType<BindingRow>().First(r => r.Action == "Handbrake").GrabFocus();
+        await Tap(Godot.Key.Left);
+        await Tap(Godot.Key.Enter);
         await Tap(Godot.Key.H);
         Expect(settings.Bindings["Handbrake"].Any(b => b.IsKey && b.Code == (int)Godot.Key.H) && !settings.Bindings["Handbrake"].Any(b => b.Code == (int)Godot.Key.Space),
                "the handbrake can be moved to another key");

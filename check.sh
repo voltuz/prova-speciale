@@ -13,14 +13,15 @@ OUT=$(mktemp -d)
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check-input > "$OUT/keys.txt" 2>&1; echo $? > "$OUT/c") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --track passo_del_falco > "$OUT/stage.txt" 2>&1; echo $? > "$OUT/e") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check-switch > "$OUT/switch.txt" 2>&1; echo $? > "$OUT/f") &
+(timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check-pad > "$OUT/pad.txt" 2>&1; echo $? > "$OUT/g") &
 [ "$1" = shots ] && (timeout 60 "$GODOT" --fixed-fps 60 --disable-vsync --path game -- --check --shots "$2" > "$OUT/shots.txt" 2>&1) &
 [ "$1" = shots ] && (timeout 40 "$GODOT" --path game -- --check-input --realtime > "$OUT/sound.txt" 2>&1) &
 wait
 grep -E 'FAIL|passed' "$OUT/physics.txt"
 grep -E 'CHECK|SWITCH|ERROR|Exception' "$OUT/lap.txt" "$OUT/lap2.txt" "$OUT/stage.txt" "$OUT/switch.txt" -h | sort -u | head -20
-grep -E 'INPUT|ERROR|Exception' "$OUT/keys.txt" | sort -u | head -20
+grep -hE 'INPUT|PAD|ERROR|Exception' "$OUT/keys.txt" "$OUT/pad.txt" | sort -u | head -40
 [ -f "$OUT/shots.txt" ] && grep -hE 'gaps in' "$OUT/sound.txt"
 [ -f "$OUT/shots.txt" ] && grep -E 'ERROR|WARNING|Exception' "$OUT/shots.txt" | sort -u | head
 cp "$OUT/lap.txt" "${TMPDIR:-/tmp}/rally_lap.txt"
-[ "$(cat "$OUT/a")$(cat "$OUT/b")$(cat "$OUT/c")$(cat "$OUT/d")$(cat "$OUT/e")$(cat "$OUT/f")" = 000000 ]
+[ "$(cat "$OUT/a")$(cat "$OUT/b")$(cat "$OUT/c")$(cat "$OUT/d")$(cat "$OUT/e")$(cat "$OUT/f")$(cat "$OUT/g")" = 0000000 ]
 R=$?; rm -rf "$OUT"; exit $R

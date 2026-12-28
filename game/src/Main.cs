@@ -29,10 +29,13 @@ public partial class Main : Node3D
         var args = OS.GetCmdlineUserArgs();
         bool lap = args.Contains("--check"), keys = args.Contains("--check-input");
         bool switching = args.Contains("--check-switch");
-        _checking = lap || keys || switching || args.Contains("--tour"); // checks never read or change the player's settings
+        bool pad = args.Contains("--check-pad");
+        _checking = lap || keys || switching || pad || args.Contains("--tour"); // checks never read or change the player's settings
         _settings = _checking ? DefaultSettings() : Settings.Load();
         if (_checking) { _settings.Volume = 0; _settings.Track = _next ?? (Array.IndexOf(args, "--track") is var t and >= 0 ? args[t + 1] : "test"); } // checks stay silent
         _controls = new Controls(_settings);
+        Prompts.Settings = _settings;
+        AddChild(new Prompts());
 
         var sky = new Color("9cc8e8");
         _env = new Godot.Environment
@@ -76,7 +79,7 @@ public partial class Main : Node3D
         }
 
         Apply();
-        if (_run == null) _hud.Say("Arrows or WASD drive, Space handbrake\nF change tyres, N next surface, C camera, R reset\nT telemetry, Esc menu", 8);
+        if (_run == null) _hud.Say("{Throttle} {Brake} {Steer} drive   {Handbrake} handbrake   {Camera} camera\n{Change tyres} change tyres   {Next surface} next surface   {Reset car} reset   {Menu} menu", 9);
         if (Array.IndexOf(args, "--tour") is var q and >= 0 && _world is StageWorld sw) AddChild(new StageTour(sw, _camera, _car, _hud, args[q + 1]));
         if (switching)
         {
@@ -84,6 +87,7 @@ public partial class Main : Node3D
             SwitchCheck.Current = this;
         }
         if (lap) AddChild(new CheckRun(_car, _world, _controls, _camera, _hud, _menu, _run));
+        if (pad) AddChild(new PadCheck(_menu, _settings, _hud));
         if (keys) AddChild(new InputCheck(_car, _camera, _menu, _settings, _ffb, (TestArea)_world));
     }
 
@@ -103,12 +107,14 @@ public partial class Main : Node3D
     {
         GetTree().Paused = on;
         _menu.Visible = on;
-        if (on) _ffb.Force = 0;
-        else if (!_checking) _settings.Save();
+        if (on) { _ffb.Force = 0; return; }
+        _controls.Settle();
+        if (!_checking) _settings.Save();
     }
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if (e is InputEventJoypadButton && !Prompts.IsGamepad(e.Device)) return;
         bool menu = e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape }
                     or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start };
         if (menu && !_menu.Capturing) Pause(!GetTree().Paused);

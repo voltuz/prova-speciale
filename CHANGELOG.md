@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.5 (2026-12-28)
+- **Menu for controllers:** every row now reacts to the accept button (Cross or A), left and right change values, L1 and R1 switch tabs, Circle or B goes back, Triangle or Y clears a control. Holding a direction repeats.
+- **Button icons:** hints show PlayStation, Xbox or keyboard icons for your own controls and follow the device you used last. The style can also be set by hand under Picture.
+- **Start line:** the main controls are shown during the countdown.
+- **Controls tab:** new row to restore the default controls. Setting a control gives up after six seconds, so you can't get stuck without a keyboard.
+- **Fixed:** the button that closes the menu no longer also acts on the car.
+
 ## 0.0.4 (2026-12-28)
 - **First stage:** Passo del Falco, 3.9 km of Alpine tarmac: river valley, village, stone bridge, forest climb, four hairpins, cliff road, gorge bridge and high pastures.
 - **Rally:** countdown, two split times, finish, saved best time, a ghost of your best run and pace notes on screen.

@@ -38,8 +38,7 @@ public partial class Hud : Control
 
         if (_messageTime > 0)
         {
-            float line = size.Y * 0.14f;
-            foreach (string s in Message.Split('\n')) { Text(new(0, line), s, 16, Colors.White, HorizontalAlignment.Center, size.X); line += 22; }
+            Prompts.Text(this, new(0, size.Y * 0.14f - 14), Message, 15, Colors.White, size.X, true);
         }
         if (Telemetry) DrawTelemetry(car);
         if (Run != null) DrawStage(Run, size);
@@ -52,6 +51,8 @@ public partial class Hud : Control
             int n = Mathf.CeilToInt(run.CountdownLeft);
             Text(new(0, size.Y * 0.30f), run.World.Route.File.Name, 26, Colors.White, HorizontalAlignment.Center, size.X);
             Text(new(0, size.Y * 0.30f + 24), $"{run.World.Route.Length / 1000:F1} km" + (run.Best is { } b ? $"   best {StageRun.Format(b.Time)}" : ""), 15, new Color("ffd54a"), HorizontalAlignment.Center, size.X);
+            string gears = Settings.AutoGears ? "" : "   {Shift down} {Shift up} gears" + (Settings.AutoClutch ? "" : "   {Clutch} clutch");
+            Prompts.Text(this, new(185, size.Y * 0.80f), "{Throttle} throttle   {Brake} brake   {Handbrake} handbrake" + gears + "\n{Camera} camera   {Look back} look back   {Reset car} back to the road   {Menu} menu", 13, Colors.White, size.X - 370, true); // clear of the speedometer
             if (n > 0) Text(new(0, size.Y * 0.58f), n.ToString(), 72, n <= 3 ? new Color("ff5a3c") : Colors.White, HorizontalAlignment.Center, size.X);
         }
         else if (run.State == StageRun.Phase.Running && run.Clock < 1.2f) Text(new(0, size.Y * 0.58f), "VIA!", 72, new Color("5fe07a"), HorizontalAlignment.Center, size.X);
@@ -99,7 +100,7 @@ public partial class Hud : Control
         string gap = run.PreviousBest is { } p ? $"   {run.Clock - p:+0.00;-0.00}" : "";
         Text(new(x, y + 58), StageRun.Format(run.Clock) + gap, 26, Colors.White, HorizontalAlignment.Center, w);
         for (int i = 0; i < run.Splits.Count; i++) Text(new(x, y + 78 + 18 * i), $"Split {i + 1}   {StageRun.Format(run.Splits[i])}", 13, new Color(1, 1, 1, 0.8f), HorizontalAlignment.Center, w);
-        Text(new(x, y + h - 8), "R to drive it again, Esc for the menu", 12, new Color("ffd54a"), HorizontalAlignment.Center, w);
+        Prompts.Text(this, new(x, y + h - 23), "{Reset car} drive it again   {Menu} menu", 12, new Color("ffd54a"), w, true);
     }
 
     void DrawReadout(Vehicle car, float x, float y)

@@ -103,6 +103,9 @@ public sealed class Controls(Settings settings)
         return now && !before;
     }
 
+    /// <summary>Treats everything held right now as already pressed, so the button that closed the menu doesn't also act on the car.</summary>
+    public void Settle() { foreach (string a in Actions) _down[a] = Value(a) > 0.5f; }
+
     public void ResetSteering() { _filter.Reset(); _gas = _brake = 0; }
 
     float _gas, _brake;
