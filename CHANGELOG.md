@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.0.7 (2026-12-28)
+- The game remembers the camera you used last and whether the window was maximized.
+
 ## 0.0.6 (2026-12-28)
 - **Fixed:** with a manual clutch, the engine was dragged almost to a stall on the start line and when braking to a stop in gear.
 

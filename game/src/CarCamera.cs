@@ -7,6 +7,7 @@ public partial class CarCamera : Camera3D
     public PlayerCar Car = null!;
     public Controls Controls = null!;
     public int View; // 0 near chase, 1 far chase, 2 driver's eye
+    public Action<int> ViewChanged = _ => { };
     Vector3 _dir = Vector3.Forward;
     float _height;
     Vector2 _push, _look, _mouse;
@@ -34,7 +35,7 @@ public partial class CarCamera : Camera3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        if (Controls.Pressed("Camera")) View = (View + 1) % 3;
+        if (Controls.Pressed("Camera")) ViewChanged(View = (View + 1) % 3);
         bool back = Controls.Value("Look back") > 0.5f;
         var t = Car.GetGlobalTransformInterpolated();
         float speed = Car.LinearVelocity.Length();

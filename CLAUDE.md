@@ -24,6 +24,7 @@ The game itself, `<godot console exe> --path game -- <switches>`. Add `--headles
 - `--check [--track <stage>] [--tyres gravel|tarmac] [--trace] [--shots <folder>] [--portraits]`: a scripted driver does a lap or stage. `--portraits` skips the lap and photographs the car and cabin.
 - `--check-pad [--shots <folder>]` walks the whole menu with a pretend gamepad; with `--shots` it photographs every tab in each icon style.
 - `--check-input` presses real keys and clicks the menu; `--check-switch` changes between stage and test area.
+- `--check-remember <file>`, run four times with the same new file: camera and window must come back as they were left (needs a window).
 - `--tour <folder> --track <stage> [--at 100,900]`: photographs a stage without driving it (needs a window, so not `--headless`).
 
 Checks use default settings, stay muted and never touch the player's saved settings or best times. Without `--track` they use the test area; `--check-input` only works there.

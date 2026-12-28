@@ -13,6 +13,7 @@ public partial class Main : Node3D
     static string? _next; // where to go after the scene reloads, for the checks, which don't save settings
     public PlayerCar Car => _car;
     public bool IsStage => _run != null;
+    public CarCamera Camera => _camera;
     StageRun? _run;
     PlayerCar _car = null!;
     CarCamera _camera = null!;
@@ -31,6 +32,7 @@ public partial class Main : Node3D
         bool switching = args.Contains("--check-switch");
         bool pad = args.Contains("--check-pad");
         _checking = lap || keys || switching || pad || args.Contains("--tour"); // checks never read or change the player's settings
+        if (Array.IndexOf(args, "--check-remember") is var file and >= 0) { Settings.FileOverride = args[file + 1]; AddChild(new RememberCheck(this)); }
         _settings = _checking ? DefaultSettings() : Settings.Load();
         if (_checking) { _settings.Volume = 0; _settings.Track = _next ?? (Array.IndexOf(args, "--track") is var t and >= 0 ? args[t + 1] : "test"); } // checks stay silent
         _controls = new Controls(_settings);
@@ -55,7 +57,8 @@ public partial class Main : Node3D
         world.AddChild(_car);
         _car.Fit(_world.BestSetup);
         _car.GlobalTransform = _world.StartPose;
-        _camera = new CarCamera { Car = _car, Controls = _controls };
+        if (_settings.Maximized && GetWindow().Mode == Window.ModeEnum.Windowed) GetWindow().Mode = Window.ModeEnum.Maximized;
+        _camera = new CarCamera { Car = _car, Controls = _controls, View = Math.Clamp(_settings.View, 0, 2), ViewChanged = v => { _settings.View = v; if (!_checking) _settings.Save(); } };
         world.AddChild(_camera);
         _camera.MakeCurrent();
         AddChild(new CarAudio { Car = _car, Camera = _camera, Settings = _settings, Name = "CarAudio" });
@@ -122,6 +125,13 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        // Remember a maximized window. A minimized one says nothing about how it will come back.
+        var mode = GetWindow().Mode;
+        if (!_checking && (mode is Window.ModeEnum.Windowed or Window.ModeEnum.Maximized) && _settings.Maximized != (mode == Window.ModeEnum.Maximized))
+        {
+            _settings.Maximized = !_settings.Maximized;
+            _settings.Save();
+        }
         if (GetTree().Paused) return;
         if (_controls.Pressed("Telemetry")) _hud.Telemetry = !_hud.Telemetry;
         if (_controls.Pressed("Reset car") || _car.GlobalPosition.Y < -60) ResetToRoad();

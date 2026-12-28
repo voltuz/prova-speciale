@@ -9,6 +9,10 @@ public sealed class Settings
     /// <summary>"test" for the test area, otherwise the name of a stage file.</summary>
     public string Track { get; set; } = "passo_del_falco";
 
+    /// <summary>Camera used last: 0 near, 1 far, 2 driver's seat.</summary>
+    public int View { get; set; }
+    public bool Maximized { get; set; }
+
     public bool AutoGears { get; set; } = true;
     public bool AutoClutch { get; set; } = true;
     public float SteeringHelp { get; set; } = 0.6f;
@@ -38,7 +42,9 @@ public sealed class Settings
 
     public Dictionary<string, List<Binding>> Bindings { get; set; } = [];
 
-    static string FilePath => ProjectSettings.GlobalizePath("user://settings.json");
+    /// <summary>Another place for the file, so a check can test saving without touching the player's settings.</summary>
+    public static string? FileOverride;
+    static string FilePath => FileOverride ?? ProjectSettings.GlobalizePath("user://settings.json");
 
     public static Settings Load()
     {
