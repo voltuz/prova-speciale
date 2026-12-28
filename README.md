@@ -1,13 +1,13 @@
-# Rally Game
+# Prova Speciale
 
 A PS1-inspired simcade rally game with two cars, the Lancia Stratos HF Group 4 and the Lancia Delta HF Integrale Evoluzione Group A. Personal project.
 
-- **Play:** double-click `play.bat`. It builds `build/Rally Game/Rally Game.exe` when something changed, then starts it. The exe also works on its own.
+- **Play:** double-click `play.bat`. It builds `build/Prova Speciale/Prova Speciale.exe` when something changed, then starts it. The exe also works on its own.
 - **Check everything:** `sh check.sh` in Git Bash. Add `shots <folder>` to save pictures too.
 
 ## Modes
 - **Time trial:** one stage against your ghost. **Rally:** all stages in a row. **Free drive:** any stage or the test area, no clock.
-- Settings, best times and leaderboards are kept in `%APPDATA%/Rally Game`.
+- Settings, best times and leaderboards are kept in `%APPDATA%/Prova Speciale`.
 
 ## Layout
 - `sim/`: car physics in plain C#, no engine code

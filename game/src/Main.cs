@@ -239,7 +239,7 @@ public partial class Main : Node3D
         _menu.Visible = false; if (_front != null) _front.Visible = false; if (_finish != null) _finish.Visible = false;
         var cover = new CanvasLayer { Layer = 2 }; AddChild(cover);
         var dark = new ColorRect { Color = new Color("14151a") }; cover.AddChild(dark); dark.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        string where = next == null ? "" : Stages.Find(next.Track).Name + (_rally != null ? $"\nstage {_rally.Done.Count + 1} of {_rally.Route.Length}" : "");
+        string where = next == null ? "" : Stages.Find(next.Track).Title + (_rally != null ? $"\nstage {_rally.Done.Count + 1} of {_rally.Route.Length}" : "");
         var text = new Label { Text = where + "\n\nLoading...", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; text.AddThemeFontSizeOverride("font_size", 22);
         cover.AddChild(text); text.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

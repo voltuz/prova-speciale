@@ -62,6 +62,15 @@ public partial class MenuCheck : Node
         var args = OS.GetCmdlineUserArgs(); int at = Array.IndexOf(args, "--shots");
         if (at >= 0) { await Photograph(args[at + 1]); GetTree().Quit(); return; }
 
+        // --- Saved data from the folders of older versions ---
+        string at0 = Path.Combine(folder, "move"), older = Path.Combine(at0, "godot"), old = Path.Combine(at0, "old"), to = Path.Combine(at0, "new");
+        foreach (string f in new[] { older, old, to }) Directory.CreateDirectory(f);
+        foreach (string f in new[] { "settings.json", "best_a.json", "best_a_delta.json", "times_a.json" }) { File.WriteAllText(Path.Combine(old, f), "old " + f); File.SetLastWriteTime(Path.Combine(old, f), day); }
+        File.WriteAllText(Path.Combine(older, "settings.json"), "older");
+        Settings.MoveIn(to, old, older); bool all = Directory.GetFiles(old).All(f => Path.Combine(to, Path.GetFileName(f)) is var c && File.Exists(c) && File.ReadAllText(c) == File.ReadAllText(f) && File.GetLastWriteTime(c) == day);
+        File.WriteAllText(Path.Combine(to, "best_a.json"), "newer"); File.Delete(Path.Combine(to, "times_a.json")); Settings.MoveIn(to, old, older);
+        Expect(all && Directory.GetFiles(old).Length == 4 && File.ReadAllText(Path.Combine(to, "best_a.json")) == "newer" && !File.Exists(Path.Combine(to, "times_a.json")), "settings, best times and leaderboards move in from the old folder once, with their dates, and stay there too");
+
         // --- Screens ---
         var front = Current!.Front;
         Expect(front is { Visible: true, Now: FrontEnd.Screen.Home } && Current.Driving == null && !GetTree().Paused, "the game starts in the main menu with no stage loaded");
@@ -92,15 +101,15 @@ public partial class MenuCheck : Node
         await Tap(JoyButton.DpadLeft);
 
         // --- Leaderboard with the old best time ---
-        front.Open(FrontEnd.Screen.Boards); await Pick("Passo", false);
+        front.Open(FrontEnd.Screen.Boards); await Pick("PS1", false);
         var board = Boards.Stage(falco);
         Expect(front.BoardCard.Shown == 1 && board.List.Count == 1 && board.List[0].Time == 171.25f && board.List[0].Date == day && board.List[0].Abs == null, $"the best time of 0.1.2 is on the leaderboard, {StageRun.Format(board.List[0].Time)} from {board.List[0].Date:yyyy-MM-dd}");
         await Tap(JoyButton.A); Expect(front.Now == FrontEnd.Screen.Car && front.Choice == new Session(Mode.Trial, falco, "tarmac"), $"accept there leads to a drive on that stage: {front.Choice}");
         await Tap(JoyButton.B); Expect(front.Now == FrontEnd.Screen.Boards, "and Circle leads back to the leaderboards");
 
         // --- Time trial ---
-        await Tap(JoyButton.B); await Pick("Drive"); await Pick("Time trial"); await Pick("Costa", false); bool costa = front.StageCard.Stage?.Id == Stages.All[1].Id;
-        await Pick("Passo", false); Expect(costa && front.StageCard.Stage?.Id == falco, "the stage card follows the chosen row");
+        await Tap(JoyButton.B); await Pick("Drive"); await Pick("Time trial"); await Pick("PS2", false); bool costa = front.StageCard.Stage?.Id == Stages.All[1].Id;
+        await Pick("PS1", false); Expect(costa && front.StageCard.Stage?.Id == falco, "the stage card follows the chosen row");
         await Tap(JoyButton.A); await Pick("Tarmac", false); await Tap(JoyButton.DpadRight);
         string fitted = front.Choice.Tyres!, shown = front.Room.Setup;
         double load = await Leave("Start");
@@ -144,8 +153,8 @@ public partial class MenuCheck : Node
 
         // --- Free drive ---
         await Pick("Drive"); Expect(Focused?.State == "Rally", "the mode driven last is preselected");
-        await Tap(JoyButton.A); string rallyCar = front!.Choice.Car; await Tap(JoyButton.B); await Pick("Time trial"); await Pick("Passo"); string trialCar = front.Choice.Car; await Tap(JoyButton.B); await Tap(JoyButton.B);
-        Expect(rallyCar == "delta" && trialCar == "stratos", $"each stage and the rally remember their car: {trialCar} there, {rallyCar} in the rally"); await Pick("Free drive"); await Pick("Costa"); await Leave("Start");
+        await Tap(JoyButton.A); string rallyCar = front!.Choice.Car; await Tap(JoyButton.B); await Pick("Time trial"); await Pick("PS1"); string trialCar = front.Choice.Car; await Tap(JoyButton.B); await Tap(JoyButton.B);
+        Expect(rallyCar == "delta" && trialCar == "stratos", $"each stage and the rally remember their car: {trialCar} there, {rallyCar} in the rally"); await Pick("Free drive"); await Pick("PS2"); await Leave("Start");
         Expect(Current.Driving is { Mode: Mode.Free } && Current.Run == null && !Current.IsStage, "free drive on a stage has no clock");
         await Key(Godot.Key.Escape); await Leave("Main menu"); await Pick("Drive"); await Pick("Free drive"); await Pick("Test area"); await Leave("Start");
         Expect(Current.Driving is { Mode: Mode.Free, Track: Stages.Test } && Current.Car.Setup == "gravel", "free drive in the test area starts on gravel tyres");

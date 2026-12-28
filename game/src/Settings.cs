@@ -66,17 +66,25 @@ public sealed class Settings
     public static string Folder => FolderOverride ?? (FileOverride != null ? Path.GetDirectoryName(Path.GetFullPath(FileOverride))! : ProjectSettings.GlobalizePath("user://"));
     static string FilePath => FileOverride ?? Path.Combine(Folder, "settings.json");
 
-    /// <summary>Up to 0.0.7 saved data lived in the engine's own folder. Copies it once; the old files stay where they are.</summary>
-    static void MoveIn()
+    /// <summary>
+    /// Saved data lives in a folder named after the game, and that has changed twice: up to 0.0.7 it was the engine's own folder, up to
+    /// 0.3.1 "Rally Game". Copies everything once from the newest old folder that has settings; the old files stay where they are.
+    /// </summary>
+    public static void MoveIn(string to, params string[] from)
     {
-        string old = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "Godot", "app_userdata", "Rally Game"), now = ProjectSettings.GlobalizePath("user://");
-        if (File.Exists(FilePath) || !File.Exists(Path.Combine(old, "settings.json"))) return;
+        if (File.Exists(Path.Combine(to, "settings.json")) || from.FirstOrDefault(f => File.Exists(Path.Combine(f, "settings.json"))) is not { } old) return;
         try
         {
-            foreach (string f in Directory.GetFiles(old, "best_*.json").Append(Path.Combine(old, "settings.json"))) // settings last: they mark the move as done
-                File.Copy(f, Path.Combine(now, Path.GetFileName(f)), false);
+            foreach (string f in Directory.GetFiles(old, "best_*.json").Concat(Directory.GetFiles(old, "times_*.json")).Append(Path.Combine(old, "settings.json"))) // settings last: they mark the move as done
+                if (Path.Combine(to, Path.GetFileName(f)) is var copy && !File.Exists(copy)) File.Copy(f, copy);
         }
-        catch (IOException e) { GD.PushWarning($"Saved data could not be moved: {e.Message}"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.PushWarning($"Saved data could not be moved: {e.Message}"); }
+    }
+
+    static void MoveIn()
+    {
+        string data = System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData);
+        MoveIn(ProjectSettings.GlobalizePath("user://"), Path.Combine(data, "Rally Game"), Path.Combine(data, "Godot", "app_userdata", "Rally Game"));
     }
 
     public static Settings Load()

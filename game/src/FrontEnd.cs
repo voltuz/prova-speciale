@@ -18,6 +18,7 @@ public partial class FrontEnd : MenuBase
     readonly Control _canvas = new() { MouseFilter = MouseFilterEnum.Ignore };
     readonly VBoxContainer _list = new();
     readonly Label _title = new(), _path = new();
+    readonly TextureRect _logo = new() { Position = new(26, 28), MouseFilter = MouseFilterEnum.Ignore };
     readonly PromptLabel _help = new("", 13);
     readonly StageCard _stageCard = new();
     readonly BoardCard _boardCard = new();
@@ -44,7 +45,8 @@ public partial class FrontEnd : MenuBase
         _canvas.AddChild(new Stripes { AnchorRight = 1 });
         _title.Position = new(28, 14); _title.AddThemeFontSizeOverride("font_size", 26); _title.AddThemeFontOverride("font", new FontVariation { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = 0.9f });
         _path.AddThemeFontSizeOverride("font_size", 13); _path.Modulate = new Color("ffd54a"); _path.Position = new(30, 58);
-        _canvas.AddChild(_title); _canvas.AddChild(_path);
+        _logo.Texture = GD.Load<Texture2D>("res://branding/logo.png");
+        _canvas.AddChild(_logo); _canvas.AddChild(_title); _canvas.AddChild(_path);
 
         var left = new VBoxContainer { Position = new(28, 86), CustomMinimumSize = new(276, 0), Size = new(276, 0) };
         left.AddThemeConstantOverride("separation", 10); _list.AddThemeConstantOverride("separation", 5);
@@ -86,7 +88,7 @@ public partial class FrontEnd : MenuBase
         switch (screen)
         {
             case Screen.Home:
-                Head("RALLY GAME", "");
+                Head("", ""); _logo.Visible = true;
                 Row("Drive", () => Open(Screen.Modes));
                 Row("Leaderboards", () => Open(Screen.Boards));
                 Row("Settings", () => OpenSettings());
@@ -98,7 +100,7 @@ public partial class FrontEnd : MenuBase
                 foreach (var (mode, name, show) in new (Mode, string, Action)[]
                 {
                     (Mode.Trial, "Time trial", () => _textCard.Show("Time trial", "One stage against the clock. Your best run drives along as a blue ghost, and the ten fastest go on the leaderboard.")),
-                    (Mode.Rally, "Rally", () => _textCard.Show("Rally", "Every stage in a row, times added up. No restarts, and tyres can only be changed between stages.", [.. Stages.All.Select((s, i) => ($"{i + 1}. {s.Name}", $"{s.Route!.Length / 1000:F1} km")), ("Best total", Boards.Rally().List.FirstOrDefault() is { } b ? StageRun.Format(b.Time) : "none yet")])),
+                    (Mode.Rally, "Rally", () => _textCard.Show("Rally", "Every stage in a row, times added up. No restarts, and tyres can only be changed between stages.", [.. Stages.All.Select(s => (s.Title, $"{s.Route!.Length / 1000:F1} km")), ("Best total", Boards.Rally().List.FirstOrDefault() is { } b ? StageRun.Format(b.Time) : "none yet")])),
                     (Mode.Free, "Free drive", () => _textCard.Show("Free drive", "Any stage, or the test area, without clock, ghost or pace notes. Stop, turn round, try things.")),
                 })
                 {
@@ -114,14 +116,14 @@ public partial class FrontEnd : MenuBase
                 foreach (var s in _mode == Mode.Free ? Stages.All.Append(Stages.TestArea) : Stages.All)
                 {
                     if (s.Id == _track) at = _rows.Count;
-                    Row(s.Name, () => { _track = s.Id; PickCar(); }, () => _stageCard.Stage = s);
+                    Row(s.Title, () => { _track = s.Id; PickCar(); }, () => _stageCard.Stage = s);
                 }
                 Row("Back", Back);
                 _stageCard.Visible = true;
                 break;
 
             case Screen.Car:
-                Head("CAR", _mode == Mode.Rally ? $"Rally, {Stages.All.Length} stages" : $"{(_mode == Mode.Free ? "Free drive" : "Time trial")}, {Stages.Find(_track).Name}");
+                Head("CAR", _mode == Mode.Rally ? $"Rally, {Stages.All.Length} stages" : $"{(_mode == Mode.Free ? "Free drive" : "Time trial")}, {Stages.Find(_track).Title}");
                 Row("Start", () => Go(Choice));
                 Add(new ChoiceRow("Car", [.. Cars.All.Select(c => c.Name)], Array.IndexOf(Cars.All, _car), i => { _car = Cars.All[i]; Room.Fit(_car, _tyres); DescribeCar(); }, 60));
                 var setups = _car.Setups;
@@ -137,7 +139,7 @@ public partial class FrontEnd : MenuBase
                 foreach (var s in Stages.All)
                 {
                     if (s.Id == _track) at = _rows.Count;
-                    Row(s.Name, () => { _mode = Mode.Trial; _track = s.Id; _straight = true; PickCar(); }, () => _boardCard.Show(s.Name, $"{s.Route!.Length / 1000:F1} km, {s.Route.File.Surface}", Boards.Stage(s.Id).List), "{Accept} drive this stage");
+                    Row(s.Title, () => { _mode = Mode.Trial; _track = s.Id; _straight = true; PickCar(); }, () => _boardCard.Show(s.Title, $"{s.Route!.Length / 1000:F1} km, {s.Route.File.Surface}", Boards.Stage(s.Id).List), "{Accept} drive this stage");
                 }
                 Row("Rally", () => { _mode = Mode.Rally; _straight = true; PickCar(); }, () => _boardCard.Show("Rally", $"all {Stages.All.Length} stages, total time", Boards.Rally().List), "{Accept} drive the rally");
                 Row("Back", Back);
@@ -147,7 +149,7 @@ public partial class FrontEnd : MenuBase
         _rows[at].GrabFocus();
     }
 
-    void Head(string title, string path) { _title.Text = title; _path.Text = path; }
+    void Head(string title, string path) { _logo.Visible = false; _title.Text = title; _path.Text = path; }
     void Row(string text, Action act, Action? show = null, string help = "{Accept} select")
     {
         var row = new ButtonRow(text, act, help: help);

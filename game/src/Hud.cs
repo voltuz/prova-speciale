@@ -49,7 +49,7 @@ public partial class Hud : Control
         if (run.State == StageRun.Phase.Countdown)
         {
             int n = Mathf.CeilToInt(run.CountdownLeft);
-            Text(new(0, size.Y * 0.30f), run.World.Route.File.Name, 26, Colors.White, HorizontalAlignment.Center, size.X);
+            Text(new(0, size.Y * 0.30f), Stages.Find(run.World.Id).Title, 26, Colors.White, HorizontalAlignment.Center, size.X);
             Text(new(0, size.Y * 0.30f + 24), $"{run.World.Route.Length / 1000:F1} km" + (run.Best is { } b ? $"   ghost {StageRun.Format(b.Time)}{(run.BestCar != Car.Info ? $", {run.BestCar.Name}" : "")}" : ""), 15, new Color("ffd54a"), HorizontalAlignment.Center, size.X);
             string gears = Settings.AutoGears ? "" : "   {Shift down} {Shift up} gears" + (Settings.AutoClutch ? "" : "   {Clutch} clutch");
             Prompts.Text(this, new(185, size.Y * 0.80f), "{Throttle} throttle   {Brake} brake   {Handbrake} handbrake" + gears + "\n{Camera} camera   {Look back} look back   {Reset car} back to the road   {Menu} menu", 13, Colors.White, size.X - 370, true); // clear of the speedometer

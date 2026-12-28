@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-PS1-inspired simcade rally game for Windows: Godot 4.8 (.NET build), C# on .NET 10, two cars (Lancia Stratos HF Group 4, and Lancia Delta HF Integrale Evoluzione Group A with four-wheel drive and turbo). Personal project; real names and logos would need replacing or licensing before any public release.
+**Prova Speciale**, a PS1-inspired simcade rally game for Windows: Godot 4.8 (.NET build), C# on .NET 10, two cars (Lancia Stratos HF Group 4, and Lancia Delta HF Integrale Evoluzione Group A with four-wheel drive and turbo). Personal project; real names and logos would need replacing or licensing before any public release.
 
 ## Commands
 
@@ -17,7 +17,7 @@ dotnet run -c Release --project tests          # physics tests only, under a sec
 dotnet run -c Release --project tests | grep "limiter"   # no test filter exists: all run, pick lines by name
 ```
 
-`play.bat` is what the player uses: it exports `build/Rally Game/Rally Game.exe` (recipe in `game/export_presets.cfg`) if anything in `game/` or `sim/` is newer, then starts it. Exporting needs `windows_release_x86_64.exe` from the official 4.8 .NET export templates in `%APPDATA%/Godot/export_templates/4.8.stable.mono`. New data files outside Godot's import system must match `include_filter` in the recipe, or they are missing from the exe. The exe accepts the same switches as below.
+`play.bat` is what the player uses: it exports `build/Prova Speciale/Prova Speciale.exe` (recipe in `game/export_presets.cfg`) if anything in `game/` or `sim/` is newer, then starts it. Exporting needs `windows_release_x86_64.exe` from the official 4.8 .NET export templates in `%APPDATA%/Godot/export_templates/4.8.stable.mono`. New data files outside Godot's import system must match `include_filter` in the recipe, or they are missing from the exe. The exe accepts the same switches as below.
 
 Diagnostics in the test program (after `--`; put `--car delta_gra` first to measure the Delta): `--brake`, `--assists`, `--trace` print handling measurements; `--map <stage> <csv>` dumps a route and its pace notes; `--wav <folder>` renders engine sounds.
 
@@ -46,7 +46,7 @@ blender -b --factory-startup -P tools/build_stratos.py -- [preview folder]   # b
 blender -b --factory-startup -P tools/build_cockpit.py                       # cabin, wheel, lever and game/data/cockpit.json
 blender -b --factory-startup -P tools/build_delta.py -- [preview folder]     # Delta body and wheel
 blender -b --factory-startup -P tools/build_delta_cockpit.py                 # Delta cabin and game/data/cockpit_delta.json
-python tools/paint_livery.py   # Stratos; paint_delta.py and paint_delta_dash.py for the Delta; also paint_dials.py, paint_stage.py, paint_icon.py; need Pillow and Windows fonts
+python tools/paint_livery.py   # Stratos; paint_delta.py and paint_delta_dash.py for the Delta; also paint_dials.py, paint_stage.py, paint_icon.py (icon, start screen, menu logo); need Pillow and Windows fonts
 ```
 
 ## Architecture
@@ -67,7 +67,7 @@ python tools/paint_livery.py   # Stratos; paint_delta.py and paint_delta_dash.py
 
 **Stage pipeline.** `game/data/stages/<id>.json` lists road pieces like pace notes → `StageRoute` turns them into 2 m samples and derives the pace notes → `StageLand` computes ground height anywhere (hillsides, cliffs, river valleys) → `StageWorld` meshes land, road strip, barriers and bridges → `StageScenery` (same partial class) places village, trees, signs and people. Rivers are created where a piece has `bridge`. Ditches exist only in the road strip mesh; the land mesh ducks 3 m under that strip. So `StageLand.Height` is not the visible ground near the road: anything that stands on it must use `StageWorld.GroundHeight` or `Foot`, and the stage check drops a ray on every plant to prove it. `StageRun` handles countdown, splits, the ghost and saving; `FinishPanel` shows the result.
 
-**Saved times.** `sim/Leaderboard.cs` keeps the ten best in `times_<stage>.json`; `best_<stage>.json` (Stratos) and `best_<stage>_<car>.json` hold only the best run of one car with its ghost, and `Boards.Stage` takes its time in if the list lacks it. Rally totals go in a file per number of stages, since totals over different stages don't compare. All paths go through `Settings.Folder`.
+**Saved times.** `sim/Leaderboard.cs` keeps the ten best in `times_<stage>.json`; `best_<stage>.json` (Stratos) and `best_<stage>_<car>.json` hold only the best run of one car with its ghost, and `Boards.Stage` takes its time in if the list lacks it. Rally totals go in a file per number of stages, since totals over different stages don't compare. All paths go through `Settings.Folder`. That folder carries the game's name; `Settings.MoveIn` copies saved data from the folders of earlier names, so a rename needs the old one added there.
 
 A new stage also needs a line in `Stages.All` (`Session.cs`; the order is the rally order), a photo, and its name in the stage tests in `tests/Program.cs`. Signs with place names are painted in `paint_stage.py` and chosen by `townSign` and `topSign`. `theme` (alps or coast) picks ground, rock, plants, houses and horizon; `seaSide` and `seaBelow` add the sea; `wander`, `rolling`, `ease` and per-piece `tighten` make a road irregular. Changing the generator must not move existing roads, or saved best times and ghosts stop fitting: compare `--map` output before and after.
 
@@ -83,7 +83,8 @@ A new stage also needs a line in `Stages.All` (`Session.cs`; the order is the ra
 
 ## Project rules
 
-- No visible engine branding: own icon, start screen, window title, exe details, and user data in `%APPDATA%/Rally Game`.
+- The game is called **Prova Speciale** (Italian for special stage). Stages are numbered PS1, PS2 in rally order: show `StageInfo.Title`, not `Name`, wherever a stage is announced. Code, solution and repository keep the working name RallyGame. The logo must not look like Sony's.
+- No visible engine branding: own icon, start screen, window title, exe details, and user data in `%APPDATA%/Prova Speciale`.
 - Every stage should have realistic road imperfections, changing road width and a varied mix of ditches, vegetation, rivers, bridges, poles, signs, mountains, cliffs and guard rails. Not all of them everywhere.
 - Roads must not feel artificial. The player likes Passo del Falco but finds its curves too well defined, with no very small bends or twisty parts. Costa dei Corvi is the model to follow: radii that change within a bend, kinks and small bends of 10 to 40 m, twisty sequences without straights between them, uneven rhythm, and "straights" that wander a little. One constant-radius arc per long piece, as in Passo del Falco, is what to avoid.
 - Current focus is tarmac stages and physics. Snow was removed on purpose.

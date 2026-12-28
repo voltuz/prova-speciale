@@ -1,12 +1,12 @@
 config_version=5
 
 [application]
-config/name="Rally Game"
-config/version="0.3.1"
+config/name="Prova Speciale"
+config/version="0.4.0"
 config/icon="res://branding/icon.png"
 config/windows_native_icon="res://branding/icon.ico"
 config/use_custom_user_dir=true
-config/custom_user_dir_name="Rally Game"
+config/custom_user_dir_name="Prova Speciale"
 boot_splash/bg_color=Color(0.0784, 0.0824, 0.098, 1)
 boot_splash/image="res://branding/splash.png"
 run/main_scene="res://main.tscn"

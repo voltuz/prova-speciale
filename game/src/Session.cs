@@ -16,6 +16,8 @@ public sealed class StageInfo(string id, string about)
     StageRoute? _route;
     public StageRoute? Route => Id == Stages.Test ? null : _route ??= StageRoute.Parse(Godot.FileAccess.GetFileAsString($"res://data/stages/{Id}.json"));
     public string Name => Route?.File.Name ?? "Test area";
+    /// <summary>With its number, as Italian rallies count: PS1 is the first prova speciale.</summary>
+    public string Title => Array.IndexOf(Stages.All, this) is var i and >= 0 ? $"PS{i + 1}  {Name}" : Name;
     public string Tyres => Route?.File.Surface ?? "gravel";
     public Texture2D? Photo => ResourceLoader.Exists($"res://textures/stage_{Id}.png") ? GD.Load<Texture2D>($"res://textures/stage_{Id}.png") : null;
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 (2026-12-28)
+- **The game has a name: Prova Speciale,** Italian for special stage. It is on the start screen, the main menu, the icon, the window and the program, now `Prova Speciale.exe`.
+- **Stages are numbered** as in Italian rallies: PS1 Passo del Falco, PS2 Costa dei Corvi.
+- Settings, best times, ghosts and leaderboards moved to `AppData\Roaming\Prova Speciale`. Existing ones are copied over on the first start; the old folder stays as it is.
+
 ## 0.3.1 (2026-12-28)
 - **Delta cabin:** rebuilt from photos of the works cars: digital display with an arc for the revs and the speed, boost gauge and switches beside it, console with the Martini plaque, fuse board, trip computer, radio, striped door cloth and the six-speed lever.
 - **Delta livery:** the blue and red lines redrawn from photos: they end at the front wheel arch, start again behind it in a sharp V, and flare across the bonnet. The lettering on the bonnet is no longer mirrored, and the crew's names are on the wings.

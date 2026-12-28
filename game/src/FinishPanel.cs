@@ -41,7 +41,7 @@ public partial class FinishPanel : MenuBase
         if (over)
         {
             Line(StageRun.Format(Rally!.Total), 28, Colors.White);
-            foreach (var (stage, r) in Rally.Route.Zip(Rally.Done)) Line($"{stage.Name}   {StageRun.Format(r.Time)}", 13, soft);
+            foreach (var (stage, r) in Rally.Route.Zip(Rally.Done)) Line($"{stage.Title}   {StageRun.Format(r.Time)}", 13, soft);
             Line(Placed(RallyPlace), 14, gold);
         }
         else
@@ -56,7 +56,7 @@ public partial class FinishPanel : MenuBase
         if (Rally?.Next is { } next)
         {
             _tyres = Run.Car.Setup;
-            Add(new ButtonRow($"Next stage: {next.Name}", () => Next(_tyres)));
+            Add(new ButtonRow($"Next stage: {next.Title}", () => Next(_tyres)));
             Add(new ChoiceRow("Tyres", [.. Setups.Select(s => s.Capitalize())], Array.IndexOf(Setups, _tyres), i => _tyres = Setups[i], 60));
             Add(new ButtonRow("Abandon the rally", () => Home(), confirm: "Really abandon it? Press again"));
         }
@@ -71,7 +71,7 @@ public partial class FinishPanel : MenuBase
 
         all.AddChild(Board);
         if (over) Board.Show("Rally", $"all {Rally!.Route.Length} stages, total time", RallyBoard!.List, RallyPlace);
-        else Board.Show(Run.World.Route.File.Name, "your ten best", Run.Board.List, Run.Place);
+        else Board.Show(Stages.Find(Run.World.Id).Title, "your ten best", Run.Board.List, Run.Place);
         VisibilityChanged += () => { LetGo(); if (Visible) FocusFirst(); };
         FocusFirst();
     }
