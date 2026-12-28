@@ -56,6 +56,38 @@ public sealed class Binding
     };
 }
 
+/// <summary>
+/// Watches one pedal or lever while it is being set. Where it comes to rest after being let go is its resting value, whatever
+/// it said before: some devices only wake up halfway through the first pull, so where a movement starts proves nothing.
+/// </summary>
+public sealed class Travel(float first)
+{
+    const float Turn = 0.1f, Enough = 0.5f;
+    float _peak = first, _before = first; int _way; bool _turned; double _still;
+    public float Last { get; private set; } = first;
+    /// <summary>Has clearly been moved, one way or the other.</summary>
+    public bool Moved { get; private set; }
+
+    public void To(float value)
+    {
+        if (Mathf.Abs(value - Last) > 0.01f) _still = 0;
+        Last = value;
+        if (_way == 0) { if (Mathf.Abs(value - _peak) > Turn) { _way = Mathf.Sign(value - _peak); _peak = value; } }
+        else if ((value - _peak) * _way > 0) _peak = value;
+        else if ((_peak - value) * _way > Turn) { _before = _peak; _peak = value; _way = -_way; _turned = true; }
+        Moved |= Mathf.Abs(value - _before) > Enough;
+    }
+
+    /// <summary>True once it was pressed, let go, and has come to rest.</summary>
+    public bool Released(double delta) => (_still += delta) > 0.25 && _turned && Mathf.Abs(Last - _before) > Enough;
+
+    public (float from, float to) Ends()
+    {
+        float rest = Mathf.Round(Last);
+        return (rest, rest != 0 ? -rest : _before > Last ? 1 : -1);
+    }
+}
+
 /// <summary>Reads keyboard, gamepad and steering wheel and turns them into car input.</summary>
 public sealed class Controls(Settings settings)
 {

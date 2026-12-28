@@ -9,6 +9,8 @@ import bpy, json, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from meshkit import Mesh, V, ROOT, export
 import build_cockpit as kit
+import build_delta
+from carkit import find_flicker, find_gaps, report_flicker, report_gaps
 from build_cockpit import inner
 
 DX, DZ = -.36, .800                 # driver's centre line, dash face
@@ -31,15 +33,22 @@ def frame(m, mat, x, y, w, h, z0, z1, t=.012):
     """A raised border around a rectangle."""
     for lo, hi in (((x - t, y - t, z0), (x + w + t, y, z1)), ((x - t, y + h, z0), (x + w + t, y + h + t, z1)), ((x - t, y, z0), (x, y + h, z1)), ((x + w, y, z0), (x + w + t, y + h, z1))): m.box(mat, lo, hi)
 
+def normal(mesh, k):
+    ps = [mesh.verts[i] for i in mesh.faces[k]]; n = V((0, 0, 0))
+    for a, b in zip(ps, ps[1:] + ps[:1]): n += (a - ps[0]).cross(b - ps[0])
+    return n.normalized() * .1
+
 def cabin():
     m = Mesh(); w = .715
     # --- Dash top, running to the screen, and what lies behind the panels ---
     base = [(0, .968, .372), (.36, .964, .396), (.60, .950, .444), (.712, .930, .505)]; edge = [(x, .970, DZ + .004) for x in (0, .36, .60, .712)]
     for i in range(3):
         m.sym("pad", [base[i], base[i + 1], edge[i + 1], edge[i]], (0, 0, .6)); under = lambda p: (p[0], p[1] - .030, p[2] - .130); m.sym("switch", [base[i], base[i + 1], under(base[i + 1]), under(base[i])], (0, 0, .6))   # and the scuttle below the screen
+    glass = [(0, .982, .335), (.36, .978, .360), (.60, .962, .410), (.728, .938, .470)]                                # the lower edge of the screen
+    for i in range(3): m.sym("pad", [base[i], base[i + 1], glass[i + 1], glass[i]], (base[i][0], 0, .3))
     m.face("dash", [(-w, .970, DZ - .022), (w, .970, DZ - .022), (w, .690, DZ - .022), (-w, .690, DZ - .022)], (0, .85, 0))
     # Left: vent, then the instrument housing with its hood
-    m.box("dash", (-w, .800, DZ - .022), (PANEL[0] - .012, .970, DZ + .004)); m.box("switch", (-.664, .826, DZ), (-.592, .926, DZ + .006))
+    m.box("dash", (-w, .800, DZ - .022), (PANEL[0] - .012, .960, DZ + .004)); m.box("switch", (-.664, .826, DZ), (-.592, .926, DZ + .006))
     for k in range(6): m.box("pad", (-.662, .833 + k * .016, DZ + .006), (-.594, .838 + k * .016, DZ + .013))
     pw, ph = CELL["panel"][2] / PM, CELL["panel"][3] / PM; patch(m, "panel", *PANEL, DZ - .016)
     frame(m, "pad", *PANEL, pw, ph, DZ - .022, DZ + .022); m.box("pad", (PANEL[0] - .012, PANEL[1] + ph + .004, DZ), (PANEL[0] + pw + .012, PANEL[1] + ph + .016, DZ + .052))
@@ -55,7 +64,7 @@ def cabin():
     for x in (-.183, -.165): m.box("belt", (x, .776, DZ + .034), (x + .010, .780, DZ + .036))
     # --- Centre console, leaning back slightly ---
     cw, ch = CELL["console"][2] / PM, CELL["console"][3] / PM; cx, cy = -cw / 2, .500; zc = DZ + .058
-    m.box("dash", (cx - .014, cy - .10, DZ - .05), (cx + cw + .014, cy + ch, zc - .004)); patch(m, "console", cx, cy, zc)
+    m.box("dash", (cx - .009, cy - .10, DZ - .05), (cx + cw + .009, cy + ch - .004, zc - .004)); patch(m, "console", cx, cy, zc)
     for k in range(3): x = cx + (54 + k * 94) / PM; y = cy + ch - 222 / PM; m.tube("switch", (x, y, zc), (x, y, zc + .020), .0215, .0185, 12, cap="pad")
     for k in range(7): x = cx + (38 + k * 36) / PM; y = cy + ch - 138 / PM; m.tube("switch", (x, y, zc), (x, y, zc + .010), .0075, .0065, 7, cap="belt" if k == 5 else "metal")
     frame(m, "pad", cx + 14 / PM, cy + ch - 110 / PM, 268 / PM, 96 / PM, zc, zc + .010, .006); frame(m, "pad", cx, cy, cw, ch, zc - .02, zc + .006, .013)
@@ -65,14 +74,14 @@ def cabin():
     # --- Co-driver's side: one flat black board held by studs, standing out from the dash ---
     zb = DZ + .030; bx0, bx1, by0, by1 = .1445, w, .700, .962
     m.box("dash", (bx0, by0, DZ - .022), (bx1, by1, zb)); m.face("pad", [(bx0, by1, zb), (bx1, by1, zb), (bx1, .971, DZ - .01), (bx0, .971, DZ - .01)], (0, .5, zb))
-    patch(m, "fuses", .181, .728, zb + .008); m.box("switch", (.178, .725, zb), (.362, .948, zb + .007))
+    patch(m, "fuses", .181, .728, zb + .008); m.box("switch", (.178, .725, zb), (.362, .948, zb + .004))
     for x, y in ((.172, .905), (.370, .905), (.172, .790), (.372, .820), (.392, .945), (.60, .948), (.695, .930), (.700, .760), (.655, .735)): m.tube("metal", (x, y, zb), (x, y, zb + .009), .0062, .0062, 7, cap="metal")
     for x in (.262, .306): m.disc("belt", (x, .953, zb + .004), .005, (0, 0, 1), 6)
     m.box("switch", (.406, .821, zb), (.584, .935, zb + .044)); patch(m, "relay", .409, .824, zb + .046)
     m.tube("white", (.584, .880, zb + .03), (.604, .850, zb + .025), .005, .005, 5); m.tube("white", (.604, .850, zb + .025), (.590, .815, zb + .02), .005, .005, 5)
     m.box("gold", (.367, .700, zb), (.583, .801, zb + .040)); patch(m, "trip", .370, .703, zb + .062, tilt=.014);
-    for x in (.367, .583): m.face("floor", [(x, .700, zb), (x, .700, zb + .062), (x, .801, zb + .048), (x, .801, zb)], (.475, .75, zb), both=True)
-    m.face("floor", [(.367, .801, zb), (.583, .801, zb), (.583, .801, zb + .048), (.367, .801, zb + .048)], (.475, .5, zb)); m.box("metal", (.625, .752, zb), (.672, .815, zb + .002))
+    for x in (.367, .583): m.face("gold", [(x, .700, zb + .040), (x, .700, zb + .062), (x, .801, zb + .048), (x, .801, zb + .040)], (.475, .75, zb))
+    m.face("gold", [(.367, .801, zb + .040), (.583, .801, zb + .040), (.583, .801, zb + .048), (.367, .801, zb + .048)], (.475, .5, zb)); m.face("gold", [(.367, .700, zb + .040), (.583, .700, zb + .040), (.583, .700, zb + .062), (.367, .700, zb + .062)], (.475, .9, zb)); m.box("metal", (.625, .752, zb), (.672, .815, zb + .002))
     # Radio below the board, and the cream handset with its coiled lead
     m.box("switch", (.268, .642, DZ - .06), (.455, .694, zb + .018)); patch(m, "radio", .270, .645, zb + .020)
     m.box("white", (.146, .624, zb - .01), (.212, .690, zb + .048), False, .9); m.box("dash", (.158, .634, zb + .048), (.200, .652, zb + .051))
@@ -84,6 +93,10 @@ def cabin():
     rows = [[(0, 1.322, 1.000), (.25, 1.320, 1.003), (.43, 1.310, 1.010), (.525, 1.288, 1.022)]] + [[(0, y, z), (.27, y - .003, z), (.46, y - .015, z), (.540, y - .042, z)] for y, z in ((1.340, 1.18), (1.356, 1.63), (1.350, 2.08), (1.328, 2.43))]
     for A, B in zip(rows, rows[1:]):
         for i in range(3): inner(m, "pad", [A[i], A[i + 1], B[i + 1], B[i]])
+    # The inside of the body itself: window frames, pillars, roof, tailgate and the tops of the doors. The very same corners,
+    # turned round, so there is no crack to look through; what the lining above covers stays behind it.
+    hull = build_delta.body()
+    for k in hull.shell: m.face("pad", [tuple(hull.verts[i]) for i in reversed(hull.faces[k])], tuple(sum((hull.verts[i] for i in hull.faces[k]), V((0, 0, 0))) / len(hull.faces[k]) + normal(hull, k)))
     # The sun strip seen through the glass, lettering reversed. Kept narrower than outside, so the road stays in view.
     gb, gt = [(0, .982, .335), (.36, .978, .360), (.60, .962, .410), (.728, .938, .470)], [(0, 1.336, .985), (.25, 1.334, .988), (.43, 1.324, .995), (.532, 1.303, 1.008)]
     q = lambda i, t: tuple(u + (v - u) * t for u, v in zip(gb[abs(i)], gt[abs(i)])); sx = lambda i, t: ((-1 if i < 0 else 1) * q(i, t)[0], q(i, t)[1] - .006, q(i, t)[2] + .006); span = q(3, .95)[0]
@@ -103,7 +116,7 @@ def cabin():
     m.sym("lining", [(0, .890, 3.06), (.680, .890, 3.05), (.70, .30, 2.98), (0, .30, 3.02)], (0, .6, 9)); m.sym("lining", [(0, .30, 2.98), (.75, .30, 2.98), (.75, .30, 2.45), (0, .30, 2.45)], (0, 0, 2.7)); m.sym("lining", [(0, .30, 2.45), (.75, .30, 2.45), (.75, .24, 2.40), (0, .24, 2.40)], (0, 0, 3))
     m.sym("floor", [(0, .240, .42), (.70, .240, .42), (.70, .240, 2.42), (0, .240, 2.42)], (0, 0, 1)); m.sym("lining", [(.70, .240, .42), (.75, .300, .42), (.75, .300, 2.42), (.70, .240, 2.42)], (.8, 0, 1))
     m.face("lining", [(-.75, .22, .46), (.75, .22, .46), (.75, .95, .52), (-.75, .95, .52)], (0, .5, -1)); m.face("metal", [(.17, .47, .64), (.60, .47, .64), (.62, .690, .70), (.15, .690, .70)], (.4, .6, 0), both=True)   # heat shield foil above the co-driver's feet
-    m.box("lining", (-.105, .240, .46), (.105, .400, 2.40)); m.box("lining", (.50, .24, .44), (.75, .60, .68), True)                   # tunnel, wheel arches
+    m.box("lining", (-.105, .240, .46), (.105, .400, 2.40)); m.box("lining", (.50, .24, .44), (.75, .60, .68), True); m.box("lining", (.41, .24, 2.10), (.765, .71, 2.87), True)                   # tunnel, wheel arches
     m.tube("metal", (.32, .56, 2.62), (-.32, .56, 2.62), .150, .150, 10, cap="metal"); m.tube("tyre", (0, .33, 2.10), (0, .50, 2.10), .30, .30, 14, cap="tyre")   # tank, spare wheel
     # --- Roll cage: thick grey tube along the pillar, held by white cable ties ---
     for a, b, r in (((.690, .925, .570), (.505, 1.282, 1.045), .025), ((.505, 1.282, 1.045), (.515, 1.272, 1.560), .023), ((.515, 1.262, 1.560), (.700, .900, 1.545), .023), ((.700, .900, 1.545), (.715, .260, 1.540), .023), ((.690, .925, .570), (.700, .260, .640), .024),
@@ -157,7 +170,7 @@ def steering_wheel():
 
 def lever():
     """A chrome shaft with a pale collar and a black ball."""
-    m = Mesh(); m.tube("metal", (0, 0, 0), (.003, .190, -.028), .009, .008, 8); m.tube("alu", (.0015, .100, -.014), (.0025, .165, -.024), .013, .013, 9, cap="alu"); m.tube("white", (.0025, .165, -.024), (.0026, .171, -.025), .024, .024, 12, cap="white"); m.tube("switch", (.003, .171, -.025), (.004, .225, -.033), .008, .008, 7)
+    m = Mesh(); m.tube("metal", (0, 0, 0), (.0026, .171, -.025), .009, .008, 8); m.tube("alu", (.0015, .100, -.014), (.0025, .165, -.024), .013, .013, 9, cap="alu"); m.tube("white", (.0025, .165, -.024), (.0026, .171, -.025), .024, .024, 12, cap="white"); m.tube("switch", (.003, .171, -.025), (.004, .225, -.033), .008, .008, 7)
     c = V((.004, .245, -.036)); r = .027; rows = [[(c.x + r * math.sin(math.pi * i / 6) * math.cos(math.tau * k / 10), c.y + r * math.cos(math.pi * i / 6), c.z + r * math.sin(math.pi * i / 6) * math.sin(math.tau * k / 10)) for k in range(10)] for i in range(7)]
     for a, b in zip(rows, rows[1:]):
         for k in range(10): m.face("switch", [a[k], a[(k + 1) % 10], b[(k + 1) % 10], b[k]], tuple(c))
@@ -166,7 +179,8 @@ def lever():
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for name, mesh, deg, file in (("DeltaCockpit", cabin(), 30, "delta_cockpit"), ("DeltaSteeringWheel", steering_wheel(), 60, "delta_steering_wheel"), ("DeltaGearLever", lever(), 60, "delta_gear_lever")):
-        export(mesh.build(name, deg), os.path.join(ROOT, "game", "models", file + ".glb"))
+        ob = mesh.build(name, deg); export(ob, os.path.join(ROOT, "game", "models", file + ".glb")); report_flicker(name, find_flicker(ob))
+        if name == "DeltaCockpit": report_gaps(find_gaps(ob, build_delta.body().build("Hull"), EYE))
     at = lambda px, py, z=DZ - .0135: [PANEL[0] + px / PM, PANEL[1] + (174 - py) / PM, z]      # a spot on the instrument panel, in texture pixels
     json.dump({"eye": EYE, "wheel": WHEEL, "wheelTilt": TILT, "lever": LEVER,
                "gauges": [dict(name="boost", at=[BOX[0] + 68 / PM, BOX[1] + (184 - 92) / PM, DZ + .012], length=.0225, start=170, end=10, min=0, max=2)],

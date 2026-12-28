@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.2 (2026-12-28)
+- **Delta steering:** it now has power steering. Before, its force feedback was more than twice as strong as the Stratos's and stuck at the wheel's maximum half of the time, so you could not feel the tyres. Now it loads the wheel like the Stratos and goes light when the front tyres let go. The Stratos is unchanged.
+- **Turbo:** the piercing whistle is gone. The turbo is now a soft, lower rush of air, heard mostly while it spins up. Lifting off no longer makes it rattle, it lets out one quiet breath.
+- **Delta body and cabin:** the bonnet now meets the windscreen, where you could see the ground through the corners. Pillars, window frames, roof and tailgate have an inner side, the wipers lie on the glass, and small openings at the lamps, bumpers, windows and roof scoop are closed.
+- **Delta cabin:** the yellow case of the trip computer no longer flickers, nor do the edge of the console, the gear lever and the door handles.
+- **Setting pedals and handbrakes:** press and let go. The game takes the position it comes back to as the resting one, so a lever can no longer end up the wrong way round.
+
 ## 0.5.1 (2026-12-28)
 - **Fixed:** pedals of a steering wheel could be set the wrong way round, with full throttle when off the pedal. Many pedals stay silent until first touched and then jump to their resting position, which the menu took for a press.
 - **Fixed:** such a pedal no longer counts as half pressed between starting the game and first touching it.

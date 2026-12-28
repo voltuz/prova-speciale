@@ -99,6 +99,14 @@ public sealed class Vehicle
     public bool IgnitionCut { get; private set; }
     /// <summary>Torque the front tyres feed back to the steering, Nm. Positive pulls to the right.</summary>
     public float SteerTorque { get; private set; }
+    /// <summary>What of it reaches the driver's hands, 1 = as much as a typical force feedback wheel can give. That is about
+    /// 11 Nm, a little more than the front tyres of the Stratos make at their limit.</summary>
+    /// <param name="quickness">How much quicker than the real one the steering is set.</param>
+    public float WheelForce(float quickness)
+    {
+        float ratio = Spec.SteerTurns * 180 / Spec.MaxSteerDeg / quickness;
+        return SteerTorque * (1 - Spec.PowerSteering) / ratio / 11f;
+    }
     /// <summary>Turbo pressure, 0 to 1 of its full boost. Always 0 without a turbo.</summary>
     public float Boost { get; private set; }
     public float ForwardSpeed { get; private set; }

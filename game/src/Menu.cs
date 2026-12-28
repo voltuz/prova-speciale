@@ -152,7 +152,14 @@ public partial class Menu : MenuBase
         if (_capture is { } cap)
         {
             _timeLeft -= delta;
-            cap.row.Waiting = $"{(cap.slot == BindingRow.Slot.Keyboard ? "press a key" : cap.row.Action == Controls.Wheel ? "turn right" : "press or move")}  {Mathf.CeilToInt(_timeLeft)}";
+            cap.row.Waiting = $"{(cap.slot == BindingRow.Slot.Keyboard ? "press a key" : cap.row.Action == Controls.Wheel ? "turn right" : cap.slot != BindingRow.Slot.Wheel ? "press or move" : _travel.Values.Any(t => t.Moved) ? "now let go" : "press, let go")}  {Mathf.CeilToInt(_timeLeft)}";
+            foreach (var ((device, axis), t) in _travel)
+                if (t.Released(delta) || _timeLeft <= 0 && t.Moved)
+                {
+                    var (from, to) = t.Ends();
+                    Finish(new Binding { Kind = BindKind.Axis, Device = Binding.GuidOf(device), Code = axis, From = from, To = to });
+                    return;
+                }
             if (_timeLeft <= 0) StopCapture();
         }
         else base._Process(delta);
@@ -164,6 +171,7 @@ public partial class Menu : MenuBase
 
     (BindingRow row, BindingRow.Slot slot)? _capture;
     readonly Dictionary<(int, int), float> _rest = [];
+    readonly Dictionary<(int device, int axis), Travel> _travel = [];
     double _timeLeft;
     public bool Capturing => _capture != null;
 
@@ -175,7 +183,7 @@ public partial class Menu : MenuBase
         row.Waiting = "...";
         _timeLeft = 6; // gives up by itself, so nobody gets stuck without a keyboard
         LetGo();
-        _rest.Clear();
+        _rest.Clear(); _travel.Clear();
         foreach (int id in Binding.Joysticks)
             for (int a = 0; a < 10; a++) if (Binding.Awake(id, a)) _rest[(id, a)] = Input.GetJoyAxis(id, (JoyAxis)a);
     }
@@ -222,8 +230,16 @@ public partial class Menu : MenuBase
                 if (!Binding.Unmoved(m.AxisValue)) _rest[(m.Device, (int)m.Axis)] = m.AxisValue;
                 return;
             }
+            if (slot == BindingRow.Slot.Wheel && !steering)
+            {
+                var key = (m.Device, (int)m.Axis);
+                if (!_travel.TryGetValue(key, out var t)) _travel[key] = t = new Travel(rest);
+                bool before = t.Moved; t.To(m.AxisValue);
+                if (t.Moved && !before) _timeLeft = Math.Max(_timeLeft, 4); // time to let go
+                return;
+            }
             if (Mathf.Abs(m.AxisValue - rest) < (steering ? 0.15f : 0.5f)) return;
-            // Pedals rest at -1, 0 or 1 depending on the maker. A steering wheel always rests at 0.
+            // Sticks, triggers and steering wheels rest at 0.
             float from = steering ? 0 : Mathf.Round(rest);
             Finish(new Binding { Kind = BindKind.Axis, Device = Device(), Code = (int)m.Axis, From = from, To = m.AxisValue > rest ? 1 : -1 });
         }

@@ -166,9 +166,7 @@ public partial class PlayerCar : RigidBody3D, IGround
         Vector3 local = state.Transform.Basis.Inverse() * V(torque) / Inertia;
         state.AngularVelocity += state.Transform.Basis * local * dt;
 
-        // About 11 Nm at the front tyres' limit feels like full strength on a typical wheel.
-        float ratio = Sim.Spec.SteerTurns * 180 / Sim.Spec.MaxSteerDeg / Settings.WheelQuickness;
-        float pull = Sim.SteerTorque / ratio / 11f * Settings.ForceFeedback;
+        float pull = Sim.WheelForce(Settings.WheelQuickness) * Settings.ForceFeedback;
         Ffb.Force = GetTree().Paused ? 0 : Settings.InvertForce ? -pull : pull;
     }
 

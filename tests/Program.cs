@@ -303,6 +303,14 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         float At(float steer) { var r = new Rig(G4(Surface.Tarmac), Flat(Surface.Tarmac), 20); r.Car.RequestGear(3); r.Run(0.6f, q => new CarInput { Throttle = 0.2f, Steer = steer }); return -r.Car.SteerTorque; }
         float small = At(0.05f), big = At(0.4f); return (small > 20 && big < small, $"{small:F0} Nm at 3 deg, {big:F0} Nm at 23 deg");
     }),
+    ("both cars load the steering wheel alike, without running out of force", () =>
+    {
+        // Strongest pull while the steering is slowly turned in, at the strength the game starts with.
+        float Most(Surface s, string car) { var r = new Rig(G4(s, car), Flat(s), 22); r.Car.RequestGear(3); float m = 0; r.Run(2.5f, q => { if (q.Time > 0.3f) m = MathF.Max(m, MathF.Abs(q.Car.WheelForce(1.5f)) * 0.6f); return new CarInput { Throttle = 0.3f, Steer = q.Time * 0.14f }; }); return m; }
+        var text = new List<string>(); bool ok = true;
+        foreach (var s in new[] { Surface.Tarmac, Surface.Gravel }) { float a = Most(s, g4), b = Most(s, delta); ok &= a is > 0.3f and < 1 && b is > 0.3f and < 1 && b / a is > 0.75f and < 1.33f; text.Add($"{s} {a:F2} and {b:F2}"); }
+        return (ok, "Stratos and Delta: " + string.Join(", ", text));
+    }),
     ("manual clutch and H-shifter drive away", () =>
     {
         var r = new Rig(G4(Surface.Tarmac), Flat(Surface.Tarmac)); r.Car.Assists.AutoGears = r.Car.Assists.AutoClutch = false;
@@ -366,7 +374,7 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         k.Run(5, q => { float y = MathF.Abs(q.YawRate); if (q.Time < 2) early = MathF.Max(early, y); if (q.Time > 4) late = MathF.Max(late, y); return new CarInput { Throttle = 0.6f, Steer = q.Time is > 1f and < 1.2f ? 0.03f : 0 }; });
         return (slip > 25 && early > 0.05f && late < early * 0.1f, $"{slip:F0} deg on tarmac; yaw {early:F2} then {late:F4} rad/s");
     }),
-    ("Delta sound: a four's note that follows the revs, a whistle with boost, and it never breaks", () =>
+    ("Delta sound: a four's note that follows the revs, a turbo that is heard but never shrill, and it never breaks", () =>
     {
         const int Fs = 44100, N = 32768; var l = new float[N]; var r = new float[N]; bool ok = true; var text = new List<string>();
         float Power(float hz, float wide = 0) { float best = 0; for (float f = hz - wide; f <= hz + wide; f += 1.4f) { double a = 0, b = 0; for (int i = 0; i < N; i++) { double w = 0.5 - 0.5 * Math.Cos(Math.Tau * i / N), p = Math.Tau * f * i / Fs; a += l[i] * w * Math.Cos(p); b += l[i] * w * Math.Sin(p); } best = MathF.Max(best, (float)(a * a + b * b)); if (wide == 0) break; } return best; }
@@ -376,8 +384,18 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
             float order = Enumerable.Range(1, 40).Select(k => k * 0.5f).MaxBy(k => Power(k * rpm / 60)), peak = l.Max(MathF.Abs), rms = MathF.Sqrt(l.Average(x => x * x));
             ok &= order % 2 == 0 && peak < 1 && rms is > 0.03f and < 0.6f; text.Add($"{rpm} rpm order {order}, level {rms:F2}");
         }
-        var quiet = new EngineSound(Fs, "I4 turbo") { Rpm = 5000, Throttle = 1, Load = 1 }; for (int i = 0; i < 4; i++) quiet.Fill(l, r); float without = Power(7500, 40);
-        var blown = new EngineSound(Fs, "I4 turbo") { Rpm = 5000, Throttle = 1, Load = 1, Boost = 1 }; for (int i = 0; i < 4; i++) blown.Fill(l, r); float with = Power(7500, 40); ok &= with > without * 10; text.Add($"whistle {10 * MathF.Log10(with / without):F0} dB up");
+        var quiet = new EngineSound(Fs, "I4 turbo") { Rpm = 5000, Throttle = 1, Load = 1 }; for (int i = 0; i < 4; i++) quiet.Fill(l, r); float High() { float p = 0; for (float f = 4000; f < 9000; f += 100) p = MathF.Max(p, Power(f, 48)); return p; } float without = High();
+        var blown = new EngineSound(Fs, "I4 turbo") { Rpm = 5000, Throttle = 1, Load = 1, Boost = 1 }; for (int i = 0; i < 4; i++) blown.Fill(l, r); float with = High(); ok &= with < without * 6; text.Add($"full boost adds {10 * MathF.Log10(with / without):F0} dB to the loudest high note");
+        // The whistle itself: only air, engine all but off, while the turbo spins up.
+        float Air(float boost) { var e = new EngineSound(Fs, "I4 turbo") { Rpm = 1000, Throttle = 1, Boost = boost }; float[] q = new float[Fs / 4], z = new float[Fs / 4]; e.Fill(q, z); float low = 0, s = 0; foreach (float v in q) { low += (v - low) * 0.12f; s += (v - low) * (v - low); } return s; }
+        float breath = 10 * MathF.Log10(Air(1) / Air(0)); ok &= breath > 1; text.Add($"spinning up is heard, {breath:F0} dB");
+        // Lifting off on full boost: a breath under the engine's own sound, and no rattle of separate beats.
+        (float level, float beat) Lift(float boost)
+        {
+            var e = new EngineSound(Fs, "I4 turbo") { Rpm = 6500, Throttle = 1, Load = 1, Boost = boost, Pops = 0 }; e.Fill(l, r); e.Throttle = e.Load = e.Boost = 0; e.Fill(l, r);
+            var steps = Enumerable.Range(4, 50).Select(k => { double s = 0; for (int i = 0; i < 220; i++) s += l[k * 220 + i] * l[k * 220 + i]; return Math.Sqrt(s / 220); }).ToArray(); return ((float)steps.Average(), (float)(steps.Zip(steps.Skip(1), (p, q) => Math.Abs(p - q)).Average() / steps.Average()));
+        }
+        var (calm, evenly) = Lift(0); var (after, unevenly) = Lift(1); ok &= after < calm * 1.35f && unevenly < evenly + 0.05f; text.Add($"lifting off is {20 * MathF.Log10(after / calm):F1} dB louder than without boost, beating {unevenly:F2} against {evenly:F2}");
         var rng = new Random(2); var x = new EngineSound(Fs, "I4 turbo"); var a = new float[512]; var b = new float[512];
         for (int i = 0; i < 500; i++) { x.Rpm = rng.Next(0, 9000); x.Throttle = rng.Next(2); x.Load = rng.NextSingle(); x.Boost = rng.NextSingle(); x.Slide = rng.NextSingle(); x.Speed = rng.Next(60); x.Pops = 1; x.Fill(a, b); foreach (float v in a) ok &= float.IsFinite(v) && MathF.Abs(v) <= 1; }
         return (ok, string.Join("; ", text));

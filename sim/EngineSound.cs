@@ -37,8 +37,8 @@ public sealed class EngineSound
     float _lpL, _lpR, _dcL, _dcR, _hiss, _popWait, _popAge = 1, _popSize, _popRise = 0.001f;
     int _popSide;
 
-    // Turbo: smoothed pressure, wheel position, muffled exhaust, whistle, and the flutter after lifting off
-    float _boost, _spin, _turbine, _plenum, _side, _flutterAge = 9, _flutterSize, _flutterPhase, _hot, _air1, _air2;
+    // Turbo: smoothed pressure, wheel position, muffled exhaust, whistle, and the sigh after lifting off
+    float _boost, _spin, _turbine, _plenum, _side, _sighAge = 9, _sighSize, _sigh1, _sigh2, _hot, _air1, _air2;
 
     /// <param name="engine">"V6" with open pipes and carburettors, or "I4 turbo".</param>
     public EngineSound(float sampleRate, string engine = "V6")
@@ -174,8 +174,8 @@ public sealed class EngineSound
 
     /// <summary>
     /// What a turbo changes: the turbine takes the edge off the exhaust pulses, the more it is working the more; the intake
-    /// breathes from a closed plenum; the compressor whistles; and when the throttle shuts on full pressure, the air has
-    /// nowhere to go and beats back through the wheel as a flutter.
+    /// breathes from a closed plenum; the compressor whistles; and when the throttle shuts on full pressure, the air
+    /// that is left escapes with a soft sigh.
     /// </summary>
     void TurboEngine(Span<float> flow, float pop, float slow, out float exL, out float exR, out float airL, out float airR, out float blower)
     {
@@ -191,24 +191,29 @@ public sealed class EngineSound
 
         // Remember how much pressure there was a moment ago; it is gone from the pipes sooner than from the ear.
         _hot = MathF.Max(_boost, _hot - 2.5f / _fs);
-        if (_throttle > 0.45f) _flutterSize = 0;
-        else if (_flutterSize == 0 && _throttle < 0.25f && _hot > 0.35f) { _flutterSize = _hot; _flutterAge = 0; _flutterPhase = 0; }
-        _flutterAge += 1 / _fs;
+        if (_throttle > 0.45f) _sighSize = 0;
+        else if (_sighSize == 0 && _throttle < 0.25f && _hot > 0.35f) { _sighSize = _hot; _sighAge = 0; }
+        _sighAge += 1 / _fs;
         float air = Noise();
         _air1 += (air - _air1) * 0.30f; _air2 += (_air1 - _air2) * 0.06f; float hiss = _air1 - _air2;
-        float flutter = 0;
-        if (_flutterSize > 0 && _flutterAge < 0.75f)
+        float sigh = 0;
+        if (_sighSize > 0 && _sighAge < 0.9f)
         {
-            _flutterPhase += (31 - 17 * _flutterAge) / _fs;                      // the beats slow down as pressure drops
-            float beat = _flutterPhase % 1;
-            flutter = hiss * MathF.Exp(-beat * 5) * MathF.Min(1, beat * 25) * _flutterSize * MathF.Exp(-_flutterAge * 4.2f) * 4.4f;
+            // One breath: swells rather than bursts, and sinks in pitch as the pressure runs out. No beating, that is tiring.
+            float p = 2 * MathF.Sin(MathF.PI * (450 + 1100 * MathF.Exp(-_sighAge * 5)) / _fs), swell = MathF.Min(1, _sighAge / 0.05f);
+            _sigh1 += p * _sigh2; _sigh2 += p * (air - _sigh1 - 0.9f * _sigh2);
+            sigh = _sigh2 * swell * swell * _sighSize * MathF.Exp(-_sighAge * 6) * 0.22f;
         }
         float target = 0.25f + 0.75f * _boost; _spin += (target - _spin) * slow * 0.6f;
-        _whistle = (_whistle + (2300 + 5200 * _spin) / _fs) % 1;
-        float whistle = MathF.Sin(MathF.Tau * _whistle) * _boost * _boost * 0.075f * (0.35f + 0.65f * _throttle);
-        blower = whistle + hiss * _boost * _throttle * 0.10f + flutter;
+        // The compressor is a breath of air with a pitch, not a pure tone: a clean high note is hard on the ears. It is heard
+        // while the wheel speeds up and sinks into the engine's own noise once the pressure is there.
+        float rising = Math.Clamp((target - _spin) * 4, 0, 1);
+        float w = 2 * MathF.Sin(MathF.PI * (900 + 1700 * _spin) / _fs);
+        _breath1 += w * _breath2; _breath2 += w * (air * 0.5f - _breath1 - 0.14f * _breath2);
+        float whistle = _breath2 * _boost * (0.022f + 0.066f * rising) * (0.35f + 0.65f * _throttle);
+        blower = whistle + hiss * _boost * _throttle * 0.10f + sigh;
     }
-    float _whistle; // position in the whistle's wave
+    float _breath1, _breath2; // the resonance that gives the whistle its pitch
 
     /// <summary>A two-way delay line: one array carries the wave out, the other back.</summary>
     sealed class Pipe(int length)

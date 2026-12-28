@@ -44,6 +44,8 @@ public sealed class CarSpec
     public float StiffRear { get; set; }
     public float MaxSteerDeg { get; set; }
     public float SteerTurns { get; set; }
+    /// <summary>Share of the steering effort that a power steering pump takes off the driver's hands, 0 to 1.</summary>
+    public float PowerSteering { get; set; }
     public float BrakeFront { get; set; }
     public float BrakeRear { get; set; }
     public float Handbrake { get; set; }

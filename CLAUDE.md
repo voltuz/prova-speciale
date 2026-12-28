@@ -50,6 +50,8 @@ blender -b --factory-startup -P tools/build_delta_cockpit.py                 # D
 python tools/paint_livery.py   # Stratos; paint_delta.py and paint_delta_dash.py for the Delta; also paint_dials.py, paint_stage.py, paint_icon.py (icon, start screen, menu logo); need Pillow and Windows fonts
 ```
 
+The Delta scripts end with checks: `HOLES` (seen from outside), `GAPS` (from the driver's seat the world may only show through glass, must be 0) and `FLICKER` (two surfaces in the same place, must be 0). `body().shell` in `build_delta.py` lists the panels that get an inner side in the cabin, so build the cabin again after changing the body. Blender is version 4.5, usually in `C:/Program Files/Blender Foundation/Blender 4.5`.
+
 ## Architecture
 
 **`sim/` has no engine code.** It holds everything that can be tested without Godot: `Vehicle` (tyres, suspension, drivetrain, driving helps), `SteeringFilter`, `EngineSound`, `StageRoute` and `StageLand`. `game/` and `tests/` both reference it. It uses `System.Numerics`; warnings are errors.
@@ -86,7 +88,7 @@ A new stage also needs a line in `Stages.All` (`Session.cs`; the order is the ra
 
 **Menu and hints.** Every menu line is a `MenuRow` that takes the focus as a whole; `MenuBase` handles keyboard and gamepad itself for every screen (`FrontEnd`, `Menu`, `FinishPanel`). The settings tabs of `Menu` serve both the pause menu and the main menu, and `--check-pad` fails if a row ignores the accept button. On-screen hints must not name keys: write `{Handbrake}` or another action in a `Prompts.Text` / `PromptLabel` string and it draws the bound key or button for the device in use.
 
-**Force feedback** goes through SDL3 on its own thread (`ForceFeedback`), because Godot only offers rumble. One instance and one thread serve the whole program: SDL cannot open a wheel again once the thread that first opened it has ended. A positive SDL level turns the wheel left. Wheels stop even an endless effect after 65 seconds without reporting it, so it is started again every 20. Tested on a Thrustmaster T300RS.
+**Force feedback** goes through SDL3 on its own thread (`ForceFeedback`), because Godot only offers rumble. One instance and one thread serve the whole program: SDL cannot open a wheel again once the thread that first opened it has ended. A positive SDL level turns the wheel left. Wheels stop even an endless effect after 65 seconds without reporting it, so it is started again every 20. Tested on a Thrustmaster T300RS. `Vehicle.WheelForce` turns tyre forces into hand force; `powerSteering` in the car file keeps a heavy car from sitting at the wheel's maximum. The player likes the Stratos as it is: match other cars to it.
 
 ## Project rules
 

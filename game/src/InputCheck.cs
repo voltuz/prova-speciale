@@ -138,14 +138,18 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         const int wheel = 7; Binding.PretendWheel = wheel;
         async Task Axis(int axis, params float[] values) { foreach (float v in values) { Input.ParseInputEvent(new InputEventJoypadMotion { Device = wheel, Axis = (JoyAxis)axis, AxisValue = v }); await Wait(0.05); } }
         var pedals = new Controls(settings); int pedal = 1; string wrong = "";
-        foreach (var (rest, end) in new[] { (1f, -1f), (-1f, 1f), (0f, 1f) })
+        // The last one wakes up halfway through a short pull, as the player's handbrake did.
+        foreach (var (rest, end, wakes) in new[] { (1f, -1f, 0.02f), (-1f, 1f, 0.02f), (0f, 1f, 0.02f), (0f, -1f, 0.02f), (-1f, 1f, 0.45f) })
         {
             float On(float part) => Mathf.Lerp(rest, end, part);
             menu.Rows.OfType<BindingRow>().First(r => r.Action == "Throttle").GrabFocus();
             await Tap(Godot.Key.Right); await Tap(Godot.Key.Right); await Tap(Godot.Key.Enter);
-            await Axis(pedal, 0, On(0.02f), On(0.3f), On(0.6f), On(1));
+            float pulled = wakes > 0.1f ? 0.7f : 1;
+            await Axis(pedal, 0, On(wakes), On(Mathf.Lerp(wakes, pulled, 0.5f)), On(pulled)); await Wait(0.5);
+            if (!menu.Capturing) wrong += $" resting at {rest}: set before it was let go;";
+            await Axis(pedal, On(0.4f), On(0.1f), rest); await Wait(0.4);
             var made = settings.Bindings["Throttle"].FirstOrDefault(b => b.Device == "pretend");
-            float full = pedals.Value("Throttle"); await Axis(pedal, On(0.5f)); float half = pedals.Value("Throttle"); await Axis(pedal, rest); float idle = pedals.Value("Throttle");
+            await Axis(pedal, end); float full = pedals.Value("Throttle"); await Axis(pedal, On(0.5f)); float half = pedals.Value("Throttle"); await Axis(pedal, rest); float idle = pedals.Value("Throttle");
             await Axis(pedal, 0); Binding.Forget(wheel); float untouched = pedals.Value("Throttle"); // as after starting the game again
             if (menu.Capturing || made?.Code != pedal || full < 0.99f || Mathf.Abs(half - 0.5f) > 0.06f || idle > 0 || untouched > 0)
                 wrong += $" resting at {rest}: {made?.From} to {made?.To}, full {full:F2}, half {half:F2}, off {idle:F2}, untouched {untouched:F2};";

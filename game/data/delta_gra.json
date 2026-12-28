@@ -21,6 +21,7 @@
 
   "maxSteerDeg": 34,         // [E]
   "steerTurns": 2.4,         // [E] the form lists several quick racks, 14.3:1 among them, but no turns
+  "powerSteering": 0.565,    // [E] hydraulic. Heavy nose and quick rack need it: with this it loads the hands like the Stratos
 
   "handbrake": 2600,         // [S] hydraulic, on the rear discs, [E] torque
 
