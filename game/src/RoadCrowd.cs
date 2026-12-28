@@ -8,8 +8,11 @@ namespace RallyGame;
 /// the car arrives against the time it takes to get clear, plus a personal safety margin. Nobody can ever be hit: whoever is
 /// still in the way when the car is right there leaps aside and is kept clear of it.
 /// </summary>
-public partial class RoadCrowd(StageWorld world, float size, bool summer) : Node3D
+public partial class RoadCrowd(StageWorld world, int level, bool summer) : Node3D
 {
+    public static readonly string[] Levels = ["None", "Few", "Normal", "Many"];
+    static readonly int[] HowMany = [0, 9, 20, 42]; // per stage, whatever the size of the crowd beside the road
+
     internal enum Mood { Watching, Running, Leaping, Cheering, Strolling }
 
     public sealed class Runner
@@ -30,7 +33,7 @@ public partial class RoadCrowd(StageWorld world, float size, bool summer) : Node
     {
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         var route = world.Route; var rng = new Random(71); float R() => (float)rng.NextDouble();
-        float wanted = 42 * size;
+        int wanted = HowMany[Math.Clamp(level, 0, 3)], apart = level >= 3 ? 25 : 45; // samples between groups, so there is always a stretch to breathe
 
         // Good places: somewhat before, in and after bends, in villages, and now and then on the straights.
         var places = new List<int>();
@@ -39,9 +42,9 @@ public partial class RoadCrowd(StageWorld world, float size, bool summer) : Node
         foreach (int place in places.OrderBy(_ => rng.Next()).ToArray())
         {
             if (Runners.Count >= wanted) break;
-            if (place < route.IndexAt(90) || place > route.FinishIndex - 25 || Runners.Any(r => Math.Abs(r.Index - place) < Mathf.Lerp(26, 9, Mathf.Clamp(size / 4, 0, 1)))) continue;
+            if (place < route.IndexAt(90) || place > route.FinishIndex - 25 || Runners.Any(r => Math.Abs(r.Index - place) < apart)) continue;
             int side = R() < 0.5f ? -1 : 1; if (!Open(place, side)) side = -side; if (!Open(place, side)) continue;
-            int group = 1 + (R() < 0.55f ? 1 : 0) + (R() < 0.3f ? 1 : 0) + (size > 2 ? rng.Next(3) : 0);
+            int group = 1 + (R() < 0.55f ? 1 : 0) + (R() < 0.3f ? 1 : 0);
             for (int k = 0; k < group; k++) Add(place + rng.Next(-2, 3), side, k);
         }
 

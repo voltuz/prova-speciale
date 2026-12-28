@@ -39,8 +39,10 @@ public sealed class Settings
 
     /// <summary>Spectators along the stages: 0 none, 1 few, 2 normal, 3 many, 4 huge.</summary>
     public int Crowd { get; set; } = 2;
-    /// <summary>Some spectators stand in the road and run at the last second.</summary>
-    public bool CrowdOnRoad { get; set; } = true;
+    /// <summary>Spectators who stand in the road and run at the last second: 0 none, 1 few, 2 normal, 3 many.</summary>
+    public int InTheRoad { get; set; } = 2;
+    /// <summary>The on/off switch of 0.1.1, read once.</summary>
+    public bool? CrowdOnRoad { get; set; }
 
     /// <summary>Which gamepad buttons to draw: Auto, PlayStation or Xbox.</summary>
     public string Icons { get; set; } = "Auto";
@@ -79,6 +81,8 @@ public sealed class Settings
             try { File.Copy(FilePath, FilePath + ".bad", true); } catch (IOException) { }
             s = new();
         }
+        if (s.CrowdOnRoad == false) s.InTheRoad = 0;
+        s.CrowdOnRoad = null;
         foreach (var (name, list) in Controls.Defaults()) s.Bindings.TryAdd(name, list);
         return s;
     }

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.2 (2026-12-28)
+- **Fewer people in the road:** their number no longer grows with the crowd. About 20 per stage, in small groups with room between them, and a setting of its own from None to Many.
+
 ## 0.1.1 (2026-12-28)
 - **Daring spectators:** some stand in the road and run at the last second, then turn round and cheer; many stroll back once you have passed. However you drive, nobody can be hit. There are more of them with bigger crowds, and they can be switched off in the Picture tab.
 

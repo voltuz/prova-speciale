@@ -11,8 +11,8 @@ public partial class StageWorld
     /// <summary>Index into CrowdLevels.</summary>
     public int Crowd = 2;
     public int People { get; private set; }
-    /// <summary>Whether some stand in the road and run at the last second.</summary>
-    public bool OnRoad = true;
+    /// <summary>How many stand in the road and run at the last second, index into RoadCrowd.Levels.</summary>
+    public int OnRoad = 2;
     public RoadCrowd? Daring { get; private set; }
     /// <summary>Position and velocity of the car, once there is one.</summary>
     public Func<(Vector3 at, Basis facing, Vector3 velocity)>? CarNow;
@@ -202,7 +202,7 @@ public partial class StageWorld
             if (R() < (home ? 0.75f : 0.13f) * more) Group(i, R() < 0.5f ? -1 : 1, home ? 2.5f * size : 1 + 2.4f * R() * more, home ? 2.6f : 3.4f, home ? 2.5f : 5, home ? 4 : 1);
         }
 
-        if (OnRoad) _crowd.AddChild(Daring = new RoadCrowd(this, size, Coast));
+        if (OnRoad > 0) _crowd.AddChild(Daring = new RoadCrowd(this, OnRoad, Coast));
 
         bool summer = Coast; var tiles = spots.ToArray(); var meshes = new MeshBuffer[tiles.Length];
         Parallel.For(0, tiles.Length, k => { var m = meshes[k] = new MeshBuffer(); var (cx, cz) = tiles[k].Key; var centre = new Vector3(cx * 40 + 20, 0, cz * 40 + 20); foreach (var (at, seed) in tiles[k].Value) Person(m, at.Translated(-centre), new Random(seed), summer); });
