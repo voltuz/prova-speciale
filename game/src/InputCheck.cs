@@ -39,6 +39,10 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         ffb.Use(null);
         var audio = (CarAudio)GetTree().Root.FindChild("CarAudio", true, false);
         Expect(audio.Running, "the sound thread is running");
+        if (OS.GetCmdlineUserArgs().Contains("--realtime")) { await Task.Delay(3000); 
+            var level = audio.Levels; float early = level.Take(6).Max(), jump = level.Zip(level.Skip(1), (a, b) => b - a).Max(), later = level.TakeLast(10).Max();
+            Expect(early < 0.01f && jump < 0.06f && later > 0.05f, $"the sound starts silent and fades in: {early:F3} at first, biggest jump {jump:F3}, then {later:F2}");
+        }
         await Wait(1);
         int startGaps = audio.Gaps; // the first moments don't count
         Key(Godot.Key.Up, true);

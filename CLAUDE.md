@@ -26,6 +26,7 @@ The game itself, `<godot console exe> --path game -- <switches>`. Add `--headles
 - `--check [--track <stage>] [--tyres gravel|tarmac] [--trace] [--shots <folder>] [--portraits]`: a scripted driver does a lap or stage. `--portraits` skips the lap and photographs the car and cabin.
 - `--check-pad [--shots <folder>]` walks the whole menu with a pretend gamepad; with `--shots` it photographs every tab in each icon style.
 - `--check-input` presses real keys and clicks the menu; `--check-switch` changes between stage and test area.
+- `--check-ghost --track <stage>`: drives behind a ghost and fails if it flickers or shakes.
 - `--check-remember <file>`, run four times with the same new file: camera and window must come back as they were left (needs a window).
 - `--tour <folder> --track <stage> [--at 100,900]`: photographs a stage without driving it (needs a window, so not `--headless`).
 
@@ -53,7 +54,7 @@ python tools/paint_livery.py   # also paint_dials.py, paint_stage.py, paint_icon
 
 **Places to drive.** `Main` builds the scene in code (`main.tscn` is one node) and picks a `World` from `Settings.Track`: `TestArea` or `StageWorld`. `World` supplies surfaces by collider, start and reset poses, the road as points for the scripted driver, and `Refine`, which adds bumps and lost grip that the collision mesh is too coarse to hold.
 
-**Stage pipeline.** `game/data/stages/<id>.json` lists road pieces like pace notes → `StageRoute` turns them into 2 m samples and derives the pace notes → `StageLand` computes ground height anywhere (hillsides, cliffs, river valleys) → `StageWorld` meshes land, road strip, barriers and bridges → `StageScenery` (same partial class) places village, trees, signs and people. Rivers are created where a piece has `bridge`. Ditches exist only in the road strip mesh; the land mesh ducks 3 m under that strip. `StageRun` handles countdown, splits, results and the ghost.
+**Stage pipeline.** `game/data/stages/<id>.json` lists road pieces like pace notes → `StageRoute` turns them into 2 m samples and derives the pace notes → `StageLand` computes ground height anywhere (hillsides, cliffs, river valleys) → `StageWorld` meshes land, road strip, barriers and bridges → `StageScenery` (same partial class) places village, trees, signs and people. Rivers are created where a piece has `bridge`. Ditches exist only in the road strip mesh; the land mesh ducks 3 m under that strip. So `StageLand.Height` is not the visible ground near the road: anything that stands on it must use `StageWorld.GroundHeight` or `Foot`, and the stage check drops a ray on every plant to prove it. `StageRun` handles countdown, splits, results and the ghost.
 
 A new stage also needs its button in `Menu` and its name in the stage tests in `tests/Program.cs`. The town and pass signs are painted with Passo del Falco's names in `paint_stage.py`.
 

@@ -19,6 +19,7 @@ public partial class PlayerCar : RigidBody3D, IGround
     readonly Node3D[] _hubs = new Node3D[4], _spin = new Node3D[4];
     PhysicsDirectSpaceState3D _space = null!;
     PhysicsRayQueryParameters3D _ray = null!;
+    readonly HandWheel _handWheel = new();
     Transform3D? _teleport;
     string _json = "";
     public string[] Setups { get; private set; } = [];
@@ -141,7 +142,9 @@ public partial class PlayerCar : RigidBody3D, IGround
     public override void _Process(double delta)
     {
         Model.BrakeLights(LastInput.Brake > 0.05f);
-        float hands = LastInput.Steer * Sim.Spec.SteerTurns * 180 / Sim.Spec.MaxSteerDeg / Settings.WheelQuickness;
+        // The wheel in the cabin: exact with a real steering wheel, calm hands with a gamepad or keyboard.
+        _handWheel.Update((float)delta, LastInput.Steer / Sim.Spec.MaxSteer);
+        float hands = Controls.RealWheel ? LastInput.Steer * Sim.Spec.SteerTurns * 180 / Sim.Spec.MaxSteerDeg / Settings.WheelQuickness : Mathf.DegToRad(_handWheel.Angle);
         if (Cockpit.Visible) Cockpit.Update((float)delta, Sim, LinearVelocity.Length(), hands);
         for (int i = 0; i < 4; i++)
         {

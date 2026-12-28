@@ -81,6 +81,8 @@ public sealed class Controls(Settings settings)
     public Func<Vehicle, CarInput>? AutoDriver;
     /// <summary>Keeps the car on the start line. The throttle still works, so you can hold the revs.</summary>
     public bool Held;
+    /// <summary>True while a real steering wheel is steering, so the one in the cabin should follow it exactly.</summary>
+    public bool RealWheel { get; private set; }
     public string? WheelDevice => settings.Bindings[Wheel].FirstOrDefault()?.Device;
 
     public float Value(string action)
@@ -146,7 +148,8 @@ public sealed class Controls(Settings settings)
         };
 
         float left = Value("Steer left"), right = Value("Steer right");
-        if (settings.Bindings[Wheel].Count > 0 && left < 0.05f && right < 0.05f)
+        RealWheel = settings.Bindings[Wheel].Count > 0 && left < 0.05f && right < 0.05f;
+        if (RealWheel)
         {
             // A steering wheel drives the front wheels directly through the car's own steering ratio.
             float handDeg = Value(Wheel) * settings.WheelRotation / 2;

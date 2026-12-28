@@ -13,8 +13,14 @@ public partial class CarAudio : AudioStreamPlayer
     readonly EngineSound _sound = new(Rate);
     AudioStreamGeneratorPlayback? _out;
     Thread? _thread;
-    volatile bool _run, _silent;
+    volatile bool _run, _silent = true; // quiet until the game is really on screen
+    int _frames;
+    double _shown;
+    volatile bool _started;
     float _lastLoad;
+    readonly List<float> _level = [];
+    /// <summary>Loudest sample in each 50 ms since the start, 0 to 1. For the automatic check.</summary>
+    public float[] Levels => [.. _level.ToArray().Chunk(9).Select(c => c.Max())];
     int _airborne;
 
     public override void _Ready()
@@ -37,19 +43,24 @@ public partial class CarAudio : AudioStreamPlayer
         {
             if (_out!.GetFramesAvailable() < Block) { Thread.Sleep(2); continue; }
             _sound.Fill(l, r);
-            float target = _silent ? 0 : 1;
+            float target = _silent ? 0 : 1, ease = _started ? 0.002f : 0.00005f; // the first time it fades in over about a second
+            if (gain > 0.95f) _started = true;
             for (int i = 0; i < Block; i++)
             {
-                gain += (target - gain) * 0.002f;
+                gain += (target - gain) * ease;
                 frames[i] = new Vector2(l[i], r[i]) * gain;
             }
             _out.PushBuffer(frames);
+            _level.Add(frames.Max(f => Mathf.Abs(f.X)));
         }
     }
 
     public override void _Process(double delta)
     {
-        _silent = GetTree().Paused;
+        // While loading, the first pictures take long and the car is still being set down. Wait for smooth running.
+        if (delta < 0.1) { _frames++; _shown += delta; }
+        bool ready = _frames > 8 && _shown > 0.4;
+        _silent = GetTree().Paused || !ready;
         _sound.Pops = Settings.Pops;
         VolumeDb = Settings.Volume > 0.01f ? Mathf.LinearToDb(Settings.Volume) : -80;
         Car.Sim.Feed(_sound, Car.LinearVelocity.Length(), Camera.View == 2 ? 1 : 0);
@@ -58,7 +69,7 @@ public partial class CarAudio : AudioStreamPlayer
         float load = 0;
         foreach (var w in Car.Sim.Wheels) load += w.Load;
         load /= Car.Mass * 9.81f;
-        if (load > 2.1f && _lastLoad <= 2.1f && _airborne > 3) _sound.Thump(Mathf.Clamp((load - 1.6f) * 0.45f, 0.2f, 1));
+        if (ready && load > 2.1f && _lastLoad <= 2.1f && _airborne > 3) _sound.Thump(Mathf.Clamp((load - 1.6f) * 0.45f, 0.2f, 1));
         _airborne = Car.Sim.GroundedWheels < 2 ? _airborne + 5 : Math.Max(_airborne - 1, 0);
         _lastLoad = load;
     }

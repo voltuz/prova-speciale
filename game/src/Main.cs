@@ -31,6 +31,7 @@ public partial class Main : Node3D
         bool lap = args.Contains("--check"), keys = args.Contains("--check-input");
         bool switching = args.Contains("--check-switch");
         bool pad = args.Contains("--check-pad");
+        bool ghost = args.Contains("--check-ghost"); lap |= ghost;
         _checking = lap || keys || switching || pad || args.Contains("--tour"); // checks never read or change the player's settings
         if (Array.IndexOf(args, "--check-remember") is var file and >= 0) { Settings.FileOverride = args[file + 1]; AddChild(new RememberCheck(this)); }
         _settings = _checking ? DefaultSettings() : Settings.Load();
@@ -89,6 +90,7 @@ public partial class Main : Node3D
             if (SwitchCheck.Current == null) GetTree().Root.CallDeferred(Node.MethodName.AddChild, new SwitchCheck());
             SwitchCheck.Current = this;
         }
+        if (ghost && _run != null) AddChild(new GhostCheck(_run, _car, _camera));
         if (lap) AddChild(new CheckRun(_car, _world, _controls, _camera, _hud, _menu, _run));
         if (pad) AddChild(new PadCheck(_menu, _settings, _hud));
         if (keys) AddChild(new InputCheck(_car, _camera, _menu, _settings, _ffb, (TestArea)_world));

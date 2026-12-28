@@ -33,10 +33,31 @@ public partial class CheckRun(PlayerCar car, World area, Controls controls, CarC
         if (DisplayServer.GetName() == "headless") Engine.TimeScale = 1;
     }
 
+    string _plants = "";
+    bool _plantsBad;
+    /// <summary>Drops a ray on every plant near the road and compares its foot with the real ground.</summary>
+    void CheckPlants(StageWorld stage)
+    {
+        var space = car.GetWorld3D().DirectSpaceState; int n = 0, floating = 0, buried = 0; float worst = 0; Vector3 where = default;
+        foreach (var p in stage.Planted)
+        {
+            if (stage.Land.Nearest(p.X, p.Z).distance > 16) continue;
+            var hit = space.IntersectRay(new PhysicsRayQueryParameters3D { From = p + Vector3.Up * 2.5f, To = p + Vector3.Down * 6, Exclude = [car.GetRid()] });
+            if (hit.Count == 0 || !stage.Surfaces.ContainsKey((Rid)hit["rid"])) continue; // a wall or a block stands there
+            float gap = p.Y - ((Vector3)hit["position"]).Y; n++;
+            if (gap > 0.10f) floating++; else if (gap < -0.35f) buried++;
+            if (_trace && Mathf.Abs(gap) > 0.12f) GD.Print($"PLANT {gap:F2} at {stage.Route.At(stage.Land.Nearest(p.X, p.Z).index):F0} m, {stage.Land.Nearest(p.X, p.Z).distance:F1} m out");
+            if (Mathf.Abs(gap) > Mathf.Abs(worst)) { worst = gap; where = p; }
+        }
+        _plants = $", {n} plants: {floating} floating, {buried} buried, worst {worst:F2} m at {stage.Route.At(stage.Land.Nearest(where.X, where.Z).index):F0} m";
+        _plantsBad = floating + buried > n / 200;
+    }
+
     CarInput Drive(Vehicle v)
     {
         const float dt = 1f / 240;
         var p3 = car.GlobalPosition; var p = new Vector2(p3.X, p3.Z);
+        if (_plants == "" && area is StageWorld stage) CheckPlants(stage);
         if (controls.Held) return new CarInput();
         int n = area.Count; int Wrap(int k) => area.Closed ? Mathf.PosMod(k, n) : Math.Clamp(k, 0, n - 1);
         var (i, off) = area.NearestRoad(p);
@@ -102,8 +123,8 @@ public partial class CheckRun(PlayerCar car, World area, Controls controls, CarC
     async void Finish(bool lap)
     {
         string tops = string.Join(", ", _top.Select(t => $"{t.Key} {t.Value:F0}"));
-        bool ok = lap && _worstTilt > 0.8f && _maxOff < 6 && (run != null || _maxAir > 0.1f) && _maxAir < 1.5f && (run == null || run.State == StageRun.Phase.Finished && run.Splits.Count == 2);
-        if (!OS.GetCmdlineUserArgs().Contains("--portraits")) GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: {car.Setup} tyres, lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / Goal}%")}, length {Goal * area.Spacing:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps");
+        bool ok = lap && !_plantsBad && _worstTilt > 0.8f && _maxOff < 6 && (run != null || _maxAir > 0.1f) && _maxAir < 1.5f && (run == null || run.State == StageRun.Phase.Finished && run.Splits.Count == 2);
+        if (!OS.GetCmdlineUserArgs().Contains("--portraits")) GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: {car.Setup} tyres, lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / Goal}%")}, length {Goal * area.Spacing:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps{_plants}");
         if (_shots != null)
         {
             // Portraits of the car on the skidpad, from the same angles as the reference photos.

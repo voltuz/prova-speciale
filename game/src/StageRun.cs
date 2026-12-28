@@ -26,6 +26,11 @@ public partial class StageRun : Node
     const float GhostStep = 0.1f;
     readonly List<float> _track = [];
     Node3D? _ghost;
+    ShaderMaterial? _ghostLook;
+    float _ghostStrength;
+    /// <summary>How solid the ghost is drawn and how far away it is. For the automatic check.</summary>
+    public float GhostShown => _ghostStrength;
+    public float GhostGap { get; private set; }
     int _index;
 
     string File => ProjectSettings.GlobalizePath($"user://best_{World.Id}.json");
@@ -52,16 +57,22 @@ public partial class StageRun : Node
         _ghost = null;
         if (Best is { Ghost.Length: > 14 })
         {
-            // The ghost is the same car in see-through blue, without collision.
             _ghost = new CarModel(Car.Sim.Spec) { PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off, Visible = false };
-            var mat = new StandardMaterial3D { AlbedoColor = new Color(0.45f, 0.75f, 1, 0.32f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+            _ghostLook = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/ghost.gdshader") };
             foreach (var n in _ghost.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
             {
-                for (int i = 0; i < n.Mesh.GetSurfaceCount(); i++) n.SetSurfaceOverrideMaterial(i, mat);
+                for (int i = 0; i < n.Mesh.GetSurfaceCount(); i++) n.SetSurfaceOverrideMaterial(i, _ghostLook);
                 n.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             }
             World.AddChild(_ghost);
         }
+    }
+
+    /// <summary>Starts again with the current drive as the ghost, a little ahead in time. For the automatic check.</summary>
+    public void RaceThisRun(float ahead)
+    {
+        Best = new Record { Time = 999, Ghost = [.. _track.Skip((int)(ahead / GhostStep) * 7)] };
+        Restart();
     }
 
     /// <summary>Time gained or lost against the best run at the last split, if there is one.</summary>
@@ -113,11 +124,18 @@ public partial class StageRun : Node
     public override void _Process(double delta)
     {
         if (_ghost == null || Best == null) return;
-        int n = Best.Ghost.Length / 7; float at = Clock / GhostStep; int i = (int)at;
-        _ghost.Visible = State == Phase.Running && i + 1 < n && Car.GlobalPosition.DistanceTo(Pos(i)) > 3.5f; // not when it would fill the view
-        if (!_ghost.Visible) return;
-        float t = at - i;
-        _ghost.GlobalTransform = new Transform3D(new Basis(Rot(i).Normalized().Slerp(Rot(i + 1).Normalized(), t)), Pos(i).Lerp(Pos(i + 1), t));
+        // Draw it for the same moment as the car, which is shown between two physics ticks. Otherwise the two shake against each other.
+        float tick = 1f / Engine.PhysicsTicksPerSecond, now = Mathf.Max(0, Clock - tick * (1 - (float)Engine.GetPhysicsInterpolationFraction()));
+        int n = Best.Ghost.Length / 7; float at = now / GhostStep; int i = (int)at;
+        if (State != Phase.Running || i + 1 >= n) { _ghost.Visible = false; _ghostStrength = 0; return; }
+        float t = at - i; var where = Pos(i).Lerp(Pos(i + 1), t);
+        _ghost.GlobalTransform = new Transform3D(new Basis(Rot(i).Normalized().Slerp(Rot(i + 1).Normalized(), t)), where);
+        // Fades away smoothly as you drive through it, instead of switching on and off at one distance.
+        GhostGap = Car.GetGlobalTransformInterpolated().Origin.DistanceTo(where);
+        float want = 0.55f * Mathf.SmoothStep(2.5f, 11, GhostGap);
+        _ghostStrength = Mathf.MoveToward(_ghostStrength, want, (float)delta * 0.9f);
+        _ghost.Visible = _ghostStrength > 0.031f; // the pattern leaves out every pixel below that
+        _ghostLook!.SetShaderParameter("strength", _ghostStrength);
         Vector3 Pos(int k) => new(Best.Ghost[k * 7], Best.Ghost[k * 7 + 1], Best.Ghost[k * 7 + 2]);
         Quaternion Rot(int k) => new(Best.Ghost[k * 7 + 3], Best.Ghost[k * 7 + 4], Best.Ghost[k * 7 + 5], Best.Ghost[k * 7 + 6]);
     }

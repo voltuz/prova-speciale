@@ -399,6 +399,15 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         float stopped = r.Speed; r.Car.RequestGear(1); r.Run(3, _ => new CarInput { Throttle = 0.8f });
         return (low > 400 && stopped < 0.3f && r.Kmh > 20, $"lowest {low:F0} rpm, stopped at {stopped * 3.6f:F1} km/h, then drives off to {r.Kmh:F0} km/h");
     }),
+    ("the steering wheel in the cabin moves calmly", () =>
+    {
+        // Stick flicked from side to side five times a second, then held at full lock.
+        var w = new HandWheel(); float swing = 0, fastest = 0, last = 0;
+        for (int i = 0; i < 180; i++) { w.Update(1 / 60f, i / 6 % 2 == 0 ? 0.6f : -0.6f); if (i > 60) swing = MathF.Max(swing, MathF.Abs(w.Angle)); fastest = MathF.Max(fastest, MathF.Abs(w.Angle - last) * 60); last = w.Angle; }
+        for (int i = 0; i < 90; i++) w.Update(1 / 60f, 1); float full = w.Angle;
+        for (int i = 0; i < 90; i++) w.Update(1 / 60f, 0.1f); float small = w.Angle;
+        return (swing < 45 && fastest < 521 && full is > 125 and < 131 && small is > 18 and < 45, $"flicking swings it {swing:F0} deg, full lock {full:F0}, slight steering {small:F0}");
+    }),
     ("same inputs give the same result", () =>
     {
         Vector3 Go() { var r = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel), 15); r.Run(6, q => new CarInput { Throttle = 0.8f, Steer = 0.2f * MathF.Sin(q.Time * 2) }); return r.S.Position; }

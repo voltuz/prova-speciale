@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.9 (2026-12-28)
+- **Fixed:** a moment of engine sound while the game was still loading. The sound now starts silent and fades in.
+- **Fixed:** the ghost flashed when you were close to it. It is drawn in a new way and fades smoothly as you drive through it.
+- **Fixed:** grass, bushes, signs and people floated above ditches or sank into slopes.
+- **Cockpit:** with a gamepad or keyboard the steering wheel now turns calmly, like a driver's hands. The handling is unchanged, and a real steering wheel is still followed exactly.
+
 ## 0.0.8 (2026-12-28)
 - The game is now its own program, `Rally Game.exe`, with its own icon, start screen and name in Windows.
 - Settings and best times moved to `AppData\Roaming\Rally Game`. Existing ones are copied over automatically.

@@ -66,6 +66,7 @@ public partial class StageWorld(string id) : World
     {
         Route = StageRoute.Parse(Godot.FileAccess.GetFileAsString($"res://data/stages/{Id}.json"));
         Land = new StageLand(Route);
+        PlanDitches();
         BuildLand();
         BuildRoad();
         BuildEdges();
@@ -91,6 +92,7 @@ public partial class StageWorld(string id) : World
     void BuildLand()
     {
         float x0 = Route.Pos.Min(p => p.X) - FarReach, x1 = Route.Pos.Max(p => p.X) + FarReach, z0 = Route.Pos.Min(p => p.Z) - FarReach, z1 = Route.Pos.Max(p => p.Z) + FarReach;
+        _origin = new(x0, z0);
         var jobs = new List<(Vector2 at, float cell)>();
         for (float z = z0; z < z1; z += Chunk)
             for (float x = x0; x < x1; x += Chunk)
@@ -121,12 +123,9 @@ public partial class StageWorld(string id) : World
         for (int r = 0; r < n; r++)
             for (int c = 0; c < n; c++)
             {
-                float x = at.X + c * cell, z = at.Y + r * cell; var (i, d) = Land.Nearest(x, z);
-                float y = Land.Height(x, z, i, d);
-                // The road strip has its own finer surface, so the land ducks under it.
-                if (Route.Bridge[i] == 0 && d < Half(i) + StageLand.Strip - Near * 1.42f) y -= 3;
-                h[r * n + c] = y;
-                look[r * n + c] = GroundTexture(Route.Piece[i].Look);
+                float x = at.X + c * cell, z = at.Y + r * cell;
+                h[r * n + c] = Corner(x, z);
+                look[r * n + c] = GroundTexture(Route.Piece[Land.Nearest(x, z).index].Look);
             }
         var parts = new Dictionary<string, MeshBuffer>();
         Vector3 V(int c, int r) => new(at.X + c * cell, h[r * n + c], at.Y + r * cell);
@@ -159,30 +158,82 @@ public partial class StageWorld(string id) : World
 
     // --- Road strip: asphalt, verge, ditch and the first metres of ground ---
 
-    void BuildRoad()
+    /// <summary>Columns of the strip on each side, metres from the edge of the asphalt.</summary>
+    static readonly float[] Beyond = [StageLand.Verge, 1.5f, StageLand.DitchLow, 2.6f, StageLand.DitchEnd, 4.4f, 6.4f, StageLand.Strip];
+    float[,] _ditch = new float[0, 0]; // how much of a ditch there is, by side and sample; eases in and out
+
+    void PlanDitches()
     {
-        int n = Route.Count;
-        var ditch = new float[2, n];
+        int n = Route.Count; _ditch = new float[2, n];
         for (int s = 0; s < 2; s++)
             for (int i = 0; i < n; i++)
             {
                 float sum = 0;
                 for (int k = -5; k <= 5; k++) sum += Land.Edge(Math.Clamp(i + k, 0, n - 1), s * 2 - 1) == "ditch" ? 1 : 0;
-                ditch[s, i] = sum / 11;
+                _ditch[s, i] = sum / 11;
             }
-        const int Lanes = 6;                                   // columns across the asphalt
-        float[] beyond = [StageLand.Verge, 1.5f, StageLand.DitchLow, 2.6f, StageLand.DitchEnd, 4.4f, 6.4f, StageLand.Strip];
+    }
 
-        Vector3 Edge(int i, int s, int k)
+    /// <summary>A corner of the road strip. s: 0 left, 1 right; k: column in Beyond.</summary>
+    Vector3 Edge(int i, int s, int k)
+    {
+        int e = s * 2 - 1; var ground = Beside(i, e * (Half(i) + Beyond[k])); float lip = P(i, e * Half(i)).Y;
+        if (k == Beyond.Length - 1) return ground + Vector3.Down * 0.3f;
+        if (k == 0) return ground with { Y = lip - 0.06f };
+        float cut = k switch { 1 => lip - 0.24f, 2 => lip - 0.66f, 3 => lip - 0.46f, _ => ground.Y };
+        float open = Mathf.Lerp(k < 5 ? Mathf.Lerp(lip - 0.08f, ground.Y, k / 5f) : ground.Y, cut, k is >= 1 and <= 3 ? _ditch[s, i] : 0);
+        return ground with { Y = open + 0.05f };
+    }
+
+    /// <summary>Height of the finished ground, ditches included. Everything that stands on the ground must use this.</summary>
+    public float GroundHeight(float x, float z)
+    {
+        var (i, d) = Land.Nearest(x, z); float off = d - Half(i);
+        if (off > StageLand.Strip + 6) return Land.Height(x, z, i, d); // the land mesh, close enough at that distance
+        float side = Route.Side(i, x, z), ahead = (x - Route.Pos[i].X) * Route.Dir[i].X + (z - Route.Pos[i].Z) * Route.Dir[i].Y;
+        int j = Math.Clamp(i + (ahead >= 0 ? 1 : -1), 0, Route.Count - 1); float t = Mathf.Clamp(Mathf.Abs(ahead) / StageRoute.Step, 0, 1); int s = side < 0 ? 0 : 1;
+        float land = LandMesh(x, z);
+        if (Route.Bridge[i] > 0 || Route.Bridge[j] > 0) return land;
+        float a = Mathf.Abs(side) - Half(i);
+        if (a <= 0) return Mathf.Lerp(Land.RoadHeight(i, side), Land.RoadHeight(j, side), t);
+        if (a >= StageLand.Strip) return land;
+        float At(int q)
         {
-            float side = (s * 2 - 1) * (Half(i) + beyond[k]); int e = s * 2 - 1;
-            var ground = Beside(i, side); float lip = P(i, e * Half(i)).Y;
-            if (k == beyond.Length - 1) return ground + Vector3.Down * 0.3f;
-            if (k == 0) return ground with { Y = lip - 0.06f };
-            float cut = k switch { 1 => lip - 0.24f, 2 => lip - 0.66f, 3 => lip - 0.46f, _ => ground.Y };
-            float open = Mathf.Lerp(k < 5 ? Mathf.Lerp(lip - 0.08f, ground.Y, k / 5f) : ground.Y, cut, k is >= 1 and <= 3 ? ditch[s, i] : 0);
-            return ground with { Y = open + 0.05f };
+            int k = 0; while (k < Beyond.Length - 1 && Beyond[k] < a) k++;
+            float from = k == 0 ? 0 : Beyond[k - 1], low = k == 0 ? P(q, (s * 2 - 1) * Half(q)).Y : Edge(q, s, k - 1).Y;
+            return Mathf.Lerp(low, Edge(q, s, k).Y, (a - from) / (Beyond[k] - from));
         }
+        return Mathf.Max(Mathf.Lerp(At(i), At(j), t), land); // whichever surface is on top
+    }
+
+    /// <summary>Height of the land mesh itself: flat triangles between corners 4 m apart, not the smooth formula behind them.</summary>
+    float LandMesh(float x, float z)
+    {
+        float gx = (x - _origin.X) / Near, gz = (z - _origin.Y) / Near; int c = Mathf.FloorToInt(gx), r = Mathf.FloorToInt(gz); float u = gx - c, v = gz - r;
+        float H(int cc, int rr) => _corners.GetOrAdd((cc, rr), q => Corner(_origin.X + q.Item1 * Near, _origin.Y + q.Item2 * Near));
+        // Same split of each square as in LandChunk; chunks hold an even number of squares.
+        return (r + c) % 2 == 0
+            ? u + v < 1 ? H(c, r) + u * (H(c + 1, r) - H(c, r)) + v * (H(c, r + 1) - H(c, r)) : H(c + 1, r + 1) + (1 - u) * (H(c, r + 1) - H(c + 1, r + 1)) + (1 - v) * (H(c + 1, r) - H(c + 1, r + 1))
+            : u > v ? H(c, r) + u * (H(c + 1, r) - H(c, r)) + v * (H(c + 1, r + 1) - H(c + 1, r)) : H(c, r) + v * (H(c, r + 1) - H(c, r)) + u * (H(c + 1, r + 1) - H(c, r + 1));
+    }
+    readonly System.Collections.Concurrent.ConcurrentDictionary<(int, int), float> _corners = new();
+    Vector2 _origin;
+
+    /// <summary>A corner of the land mesh. Under the road strip, which has its own finer surface, the land ducks away.</summary>
+    float Corner(float x, float z)
+    {
+        var (i, d) = Land.Nearest(x, z); float y = Land.Height(x, z, i, d);
+        return Route.Bridge[i] == 0 && d < Half(i) + StageLand.Strip - Near * 1.42f ? y - 3 : y;
+    }
+
+    /// <summary>A point beside the road on the finished ground, for things to stand on.</summary>
+    Vector3 Foot(int i, float side) { var p = Beside(i, side); return p with { Y = GroundHeight(p.X, p.Z) }; }
+
+
+    void BuildRoad()
+    {
+        int n = Route.Count;
+        const int Lanes = 6;                                   // columns across the asphalt
 
         const int Rows = 24;
         var chunks = new List<(int from, Dictionary<(string, Surface), MeshBuffer> parts)>();
@@ -207,11 +258,11 @@ public partial class StageWorld(string id) : World
                 for (int s = 0; s < 2; s++)
                 {
                     int e = s * 2 - 1;
-                    for (int k = -1; k + 1 < beyond.Length; k++)
+                    for (int k = -1; k + 1 < Beyond.Length; k++)
                     {
                         Vector3 a = k < 0 ? P(i, e * Half(i)) : Edge(i, s, k), b = Edge(i, s, k + 1), c = k < 0 ? P(i + 1, e * Half(i + 1)) : Edge(i + 1, s, k), d = Edge(i + 1, s, k + 1);
                         Vector3 nrm = (c - a).Cross(b - a).Normalized(); bool steep = Mathf.Abs(nrm.Y) < 0.72f && k >= 4;
-                        string tex = steep ? "rock" : k < 0 ? "verge" : k < 4 && ditch[s, i] > 0.5f ? (k < 1 ? "verge" : "dirt") : Route.Piece[i].Look == "village" && k < 3 ? "verge" : GroundTexture(Route.Piece[i].Look);
+                        string tex = steep ? "rock" : k < 0 ? "verge" : k < 4 && _ditch[s, i] > 0.5f ? (k < 1 ? "verge" : "dirt") : Route.Piece[i].Look == "village" && k < 3 ? "verge" : GroundTexture(Route.Piece[i].Look);
                         Vector2 U(Vector3 v) => steep ? new((i + (v == c || v == d ? 1 : 0)) * StageRoute.Step / 7, -v.Y / 7) : new(v.X / 6, v.Z / 6);
                         float shade = 0.90f + 0.18f * StageLand.Noise(a.X / 9, a.Z / 9);
                         Part(tex, k < 0 ? Surface.Gravel : Surface.Grass).Quad(a, b, c, d, U(a), U(b), U(c), U(d), new Color(shade, shade, shade), Vector3.Up);
