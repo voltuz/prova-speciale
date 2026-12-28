@@ -86,6 +86,8 @@ public sealed class Vehicle
     public float Throttle { get; private set; }
     public float ClutchGrip { get; private set; }
     public bool Shifting => _shiftTimer > 0;
+    /// <summary>True while the rev limiter has cut the ignition.</summary>
+    public bool IgnitionCut { get; private set; }
     /// <summary>Torque the front tyres feed back to the steering, Nm. Positive pulls to the right.</summary>
     public float SteerTorque { get; private set; }
     public float ForwardSpeed { get; private set; }
@@ -96,7 +98,7 @@ public sealed class Vehicle
     public int GroundedWheels { get; private set; }
 
     readonly float _a, _b, _loadF, _loadR, _travel;
-    float _shiftTimer, _shiftCooldown, _reverseTimer, _overRevTimer, _roadSpeed;
+    float _shiftTimer, _shiftCooldown, _reverseTimer, _overRevTimer, _roadSpeed, _limiterTimer;
     int _nextGear = 1;
 
     public Vehicle(CarSpec spec)
@@ -121,7 +123,8 @@ public sealed class Vehicle
     {
         EngineOmega = Spec.IdleRpm / RpmPerRad;
         Gear = _nextGear = 1;
-        _shiftTimer = _shiftCooldown = _reverseTimer = _overRevTimer = 0;
+        _shiftTimer = _shiftCooldown = _reverseTimer = _overRevTimer = _limiterTimer = 0;
+        IgnitionCut = false;
         Throttle = 0;
         foreach (var w in Wheels) { w.Omega = w.Ux = w.Uy = 0; w.AbsGain = 1; w.Compression = Spec.DroopTravel; }
     }
@@ -201,8 +204,7 @@ public sealed class Vehicle
         sound.GearTeethPerRev = teeth[Math.Clamp(Gear, 1, teeth.Length) - 1] / Spec.DropGear;
         sound.Rpm = Rpm;
         sound.Throttle = Throttle;
-        sound.Load = Throttle * Spec.TorqueAt(Rpm) / 257f;
-        sound.Limiter = Rpm > Spec.LimiterRpm - 40 && Throttle > 0.5f;
+        sound.Load = IgnitionCut ? 0 : Throttle * Spec.TorqueAt(Rpm) / 257f;
         sound.Speed = speed;
         sound.Cabin = cabin;
         float slide = 0; int gravel = 0;
@@ -297,8 +299,8 @@ public sealed class Vehicle
             {
                 // Judge by road speed in any direction, so neither wheelspin nor a slide confuses it.
                 float roadRpm = _roadSpeed / Spec.WheelRadius * RpmPerRad, rpm = roadRpm * Spec.Ratio(Gear);
-                _overRevTimer = Rpm > Spec.ShiftUpRpm ? _overRevTimer + dt : 0;
-                bool spinning = _overRevTimer > 0.5f;
+                _overRevTimer = Rpm > Spec.ShiftUpRpm - (_overRevTimer > 0 ? 700 : 0) ? _overRevTimer + dt : 0;
+                bool spinning = _overRevTimer > 0.35f;
                 bool overRev = Rpm > Spec.ShiftUpRpm && rpm > Spec.ShiftUpRpm * 0.72f;
                 if (Gear < Spec.Gears.Length && (rpm > Spec.ShiftUpRpm || overRev || spinning))
                 {
@@ -364,12 +366,18 @@ public sealed class Vehicle
         float brakes = Spec.BrakeFront + Spec.BrakeRear;
         float share = Math.Clamp(Spec.BrakeFront / brakes + Assists.BrakeShift, 0.2f, 0.9f);
 
+        // Rev limiter: cuts the ignition for a fixed moment, then lets the engine pull again. The fixed times give
+        // the steady beat of a real one instead of a buzz.
+        _limiterTimer -= dt;
+        if (IgnitionCut) { if (_limiterTimer <= 0) { IgnitionCut = false; _limiterTimer = 0.040f; } }
+        else if (Rpm > Spec.LimiterRpm && _limiterTimer <= 0) { IgnitionCut = true; _limiterTimer = 0.080f; }
+
         for (int n = 0; n < Substeps; n++)
         {
             // Engine
             float rpm = Rpm;
             float drag = (20 + rpm * 0.0070f) * (1 - Throttle);
-            float te = rpm > Spec.LimiterRpm ? -drag - 20 : Spec.TorqueAt(rpm) * Throttle - drag;
+            float te = IgnitionCut ? -(20 + rpm * 0.0070f) : Spec.TorqueAt(rpm) * Throttle - drag;
             if (rpm < Spec.IdleRpm) te += (Spec.IdleRpm - rpm) * 0.25f + drag;
             EngineOmega = MathF.Max(0, EngineOmega + te / ie * h);
 

@@ -12,7 +12,9 @@ public sealed class EngineSound
 
     // Set from the game thread; smoothed here.
     public volatile float Rpm = 1100, Throttle, Load, Speed, Slide, Cabin, GearTeethPerRev = 24;
-    public volatile bool Limiter, OnGravel, Rolling;
+    public volatile bool OnGravel, Rolling;
+    /// <summary>Strength of overrun burble and pops, 0 to 1.</summary>
+    public volatile float Pops = 0.5f;
     volatile float _thump;
     /// <summary>A landing or knock, 0 to 1.</summary>
     public void Thump(float strength) => _thump = MathF.Max(_thump, strength);
@@ -20,11 +22,12 @@ public sealed class EngineSound
     readonly float _fs;
     readonly Bank[] _banks;
     readonly Intake[] _intakes = new Intake[6];
-    readonly float[] _cycle = new float[6], _gain = [1, 1, 1, 1, 1, 1], _hot = new float[6];
+    readonly float[] _cycle = new float[6], _gain = [1, 1, 1, 1, 1, 1], _weak = new float[6];
     uint _seed = 12345;
     float _rpm = 1100, _throttle, _load, _speed, _slide, _cabin, _lift, _whineA, _whineB;
     float _mech1, _mech2, _wind, _road, _stone, _stoneV, _thumpAge = 1, _thumpAmp, _squeal, _sq1, _sq2;
-    float _lpL, _lpR, _dcL, _dcR, _hiss;
+    float _lpL, _lpR, _dcL, _dcR, _hiss, _popWait, _popAge = 1, _popSize, _popRise = 0.001f;
+    int _popSide;
 
     public EngineSound(float sampleRate)
     {
@@ -46,9 +49,18 @@ public sealed class EngineSound
             float rpm = MathF.Max(_rpm, 200), step = rpm * 6 / _fs, revs = rpm / 8000;
             float power = 0.24f + 0.76f * _load;
 
-            // Unburnt fuel left in the pipes after lifting off burns with a crackle for a second or so.
-            _lift = _throttle > 0.3f ? 1 : _lift * (1 - 0.7f / _fs);
-            float crackle = (_throttle < 0.06f && rpm > 3000 ? _lift * revs * 0.30f : 0) + (Limiter ? 0.10f : 0);
+            // Lifting off leaves a rich mixture. Some cycles still fire weakly, which is the burble, and now and then
+            // a pocket of fuel lights in the pipe: one round thud, not a hiss. Both fade within about two seconds.
+            _lift = _throttle > 0.3f ? 1 : _lift * (1 - 0.9f / _fs);
+            float overrun = _throttle < 0.08f && _load < 0.1f ? _lift * Math.Clamp((rpm - 2500) / 2500, 0, 1) * Pops : 0;
+            _popWait -= 1 / _fs;
+            if (overrun > 0.08f && _popWait <= 0)
+            {
+                _popWait = 0.16f + 0.55f * (Noise() * 0.5f + 0.5f) / (0.4f + overrun);
+                _popAge = 0; _popSide = Noise() > 0 ? 0 : 1; _popSize = overrun * (0.9f + 1.1f * (Noise() * 0.5f + 0.5f)); _popRise = 0.0006f + 0.0007f * (Noise() * 0.5f + 0.5f);
+            }
+            _popAge += 1 / _fs;
+            float px = _popAge / _popRise, pop = px < 14 ? _popSize * px * MathF.Exp(1 - px) : 0;
 
             _hiss += (Noise() - _hiss) * 0.35f; // turbulence in the escaping gas
             for (int c = 0; c < 6; c++)
@@ -60,8 +72,7 @@ public sealed class EngineSound
                     // No two combustions are alike, least of all at idle on race cams.
                     float rough = 0.05f + 0.22f * Math.Clamp(1 - (rpm - 900) / 1800, 0, 1);
                     _gain[c] = 1 + Noise() * rough;
-                    if (Limiter && Noise() > -0.2f) _gain[c] *= 0.1f;
-                    _hot[c] = Noise() * 0.5f + 0.5f < crackle ? 0.7f + 0.9f * (Noise() * 0.5f + 0.5f) : 0;
+                    _weak[c] = Noise() * 0.5f + 0.5f < overrun * 0.55f ? 0.12f + 0.30f * (Noise() * 0.5f + 0.5f) : 0;
                 }
                 float a = _cycle[c];
                 // Exhaust valve open for 260 degrees: a sharp blow-down, then the piston pushes the rest out.
@@ -69,17 +80,16 @@ public sealed class EngineSound
                 if (a < 260)
                 {
                     float x = a / rise;
-                    q = x * MathF.Exp(1 - x) * power * _gain[c] + 0.16f * MathF.Sin(MathF.PI * a / 260) * (0.3f + power);
+                    q = x * MathF.Exp(1 - x) * (power * _gain[c] + _weak[c]) + 0.16f * MathF.Sin(MathF.PI * a / 260) * (0.3f + power);
                     q *= 1 + 0.22f * _hiss;
                 }
-                if (_hot[c] > 0 && a > 90 && a < 330) q += _hot[c] * Noise() * MathF.Exp(-(a - 90) / (20 + 60 * revs)) * 1.5f;
                 flow[c] = q;
                 // The intake stroke starts about a third of the way through the exhaust window.
                 float s = a - 210;
                 _intakes[c].Tick(s is > 0 and < 270 ? -MathF.Sin(MathF.PI * s / 270) * MathF.Sin(MathF.PI * s / 270) : 0, s is > 0 and < 270, 0.12f + 0.88f * _throttle);
             }
 
-            float exL = _banks[0].Tick(flow[..3], _cycle, 0), exR = _banks[1].Tick(flow[3..], _cycle, 3);
+            float exL = _banks[0].Tick(flow[..3], _cycle, 0, _popSide == 0 ? pop : 0), exR = _banks[1].Tick(flow[3..], _cycle, 3, _popSide == 1 ? pop : 0);
             float airL = _intakes[0].Out + _intakes[1].Out + _intakes[2].Out, airR = _intakes[3].Out + _intakes[4].Out + _intakes[5].Out;
             airL *= 0.25f + 0.75f * _throttle; airR *= 0.25f + 0.75f * _throttle;
 
@@ -168,7 +178,7 @@ public sealed class EngineSound
             _tail = new Pipe((int)(tail / SoundSpeed * fs));
         }
 
-        public float Tick(ReadOnlySpan<float> flow, float[] cycle, int first)
+        public float Tick(ReadOnlySpan<float> flow, float[] cycle, int first, float pop)
         {
             float sum = Collector * _tail.AtNearEnd;
             for (int i = 0; i < 3; i++) sum += Primary * _p[i].AtFarEnd;
@@ -177,7 +187,7 @@ public sealed class EngineSound
             // Low notes reflect at the open end, high ones escape.
             _reflect += (arriving - _reflect) * 0.38f;
             float back = -0.82f * _reflect, outside = arriving - back; // gas flowing out, which is what radiates
-            float tailIn = joint - _tail.AtNearEnd;
+            float tailIn = joint - _tail.AtNearEnd + pop; // fuel lights where the pipes meet
             for (int i = 0; i < 3; i++)
             {
                 bool open = cycle[first + i] < 260;

@@ -50,6 +50,7 @@ public partial class CarAudio : AudioStreamPlayer
     public override void _Process(double delta)
     {
         _silent = GetTree().Paused;
+        _sound.Pops = Settings.Pops;
         VolumeDb = Settings.Volume > 0.01f ? Mathf.LinearToDb(Settings.Volume) : -80;
         Car.Sim.Feed(_sound, Car.LinearVelocity.Length(), Camera.View == 2 ? 1 : 0);
 

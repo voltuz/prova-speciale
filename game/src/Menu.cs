@@ -68,7 +68,9 @@ public partial class Menu : PanelContainer
         Slider(picture, "Dithering", 0, 1, Settings.Dither, v => Settings.Dither = v);
         Slider(picture, "Fog", 0, 1, Settings.Fog, v => Settings.Fog = v);
 
-        Slider(Page(tabs, "Sound"), "Volume", 0, 1, Settings.Volume, v => Settings.Volume = v);
+        var sound = Page(tabs, "Sound");
+        Slider(sound, "Volume", 0, 1, Settings.Volume, v => Settings.Volume = v);
+        Slider(sound, "Exhaust burble and pops when lifting off (0 = none)", 0, 1, Settings.Pops, v => Settings.Pops = v);
 
         var bottom = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         root.AddChild(bottom);

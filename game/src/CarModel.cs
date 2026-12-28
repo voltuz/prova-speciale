@@ -8,7 +8,7 @@ public partial class CarModel : Node3D
 {
     static readonly Dictionary<string, Color> Palette = new()
     {
-        ["paint"] = new("f0efe8"), ["black"] = new("1b1b1f"), ["glass"] = new("26323e"), ["lamp"] = new("fff6cf"),
+        ["paint"] = Colors.White, ["black"] = new("1b1b1f"), ["glass"] = new("26323e"), ["lamp"] = new("fff6cf"),
         ["red"] = new("8c1810"), ["amber"] = new("f08a1c"), ["metal"] = new("85858c"), ["well"] = new("0b0b0d"),
         ["rim"] = new("f2c21e"), ["flap"] = new("b5b5aa"), ["seam"] = new("4a4a4a"),
     };
@@ -16,7 +16,7 @@ public partial class CarModel : Node3D
 
     public CarModel(CarSpec spec)
     {
-        var body = Load("res://models/stratos.glb", new() { ["red"] = _tail });
+        var body = Load("res://models/stratos.glb", new() { ["red"] = _tail, ["paint"] = Textures.Material(Palette["paint"], GD.Load<Texture2D>("res://models/livery_alitalia.png")) });
         // The model has its front axle at z = 0 and the ground at y = 0; this node sits at the centre of gravity.
         body.Position = new(0, -(spec.CgHeight - spec.RideHeight), -spec.Wheelbase * (1 - spec.FrontWeight));
         AddChild(body);

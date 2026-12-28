@@ -11,6 +11,7 @@ A PS1-inspired simcade rally game with one car, the Lancia Stratos HF Group 4. P
 - `game/`: the Godot 4.8 project
 - `game/data/stratos_gr4.json`: the car's numbers. Each one is marked as sourced or estimated; edit and restart to try changes.
 - `tools/build_stratos.py`: builds the car model. Rerun it in Blender after changing a shape (command at the top of the file).
+- `tools/paint_livery.py`: draws the livery texture (needs Python with Pillow).
 - `reference/`: photos and the FIA form. Local only, never committed or shipped.
 
 ## Before any public release

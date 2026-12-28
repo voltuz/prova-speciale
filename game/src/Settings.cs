@@ -21,6 +21,7 @@ public sealed class Settings
     public bool InvertForce { get; set; }
 
     public float Volume { get; set; } = 0.8f;
+    public float Pops { get; set; } = 0.4f;
 
     public float Wobble { get; set; } = 0.35f;
     public float Warp { get; set; } = 0.25f;

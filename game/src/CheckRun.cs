@@ -84,7 +84,8 @@ public partial class CheckRun(PlayerCar car, TestArea area, Controls controls, C
     {
         if (_shots != null && _shot < 9 && _time > 3 + _shot * 7) { camera.View = _shot % 3; Capture($"drive{_shot++}"); }
         int n = area.Road.Points.Length;
-        if (_progress < n && _time < MaxTime) return;
+        bool portraits = OS.GetCmdlineUserArgs().Contains("--portraits"); // only the pictures of the car
+        if (!portraits && _progress < n && _time < MaxTime) return;
         SetProcess(false);
         Finish(_progress >= n);
     }
@@ -100,7 +101,7 @@ public partial class CheckRun(PlayerCar car, TestArea area, Controls controls, C
     {
         string tops = string.Join(", ", _top.Select(t => $"{t.Key} {t.Value:F0}"));
         bool ok = lap && _worstTilt > 0.8f && _maxOff < 6 && _maxAir > 0.1f && _maxAir < 1.5f;
-        GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: {car.Setup} tyres, lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / area.Road.Points.Length}%")}, length {area.Road.Length:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps");
+        if (!OS.GetCmdlineUserArgs().Contains("--portraits")) GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: {car.Setup} tyres, lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / area.Road.Points.Length}%")}, length {area.Road.Length:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps");
         if (_shots != null)
         {
             // Portraits of the car on the skidpad, from the same angles as the reference photos.

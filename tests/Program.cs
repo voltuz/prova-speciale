@@ -80,6 +80,10 @@ if (args is ["--wav", var folder])
     }
     foreach (var (rpm, load) in new[] { (1100, 0.08f), (3000, 1f), (5000, 1f), (7800, 1f), (6000, 0f) })
         Save($"steady_{rpm}_{load * 100:F0}", 2, (e, t) => { e.Rpm = rpm; e.Throttle = e.Load = load; });
+    var lim = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel)); lim.Car.Assists.AutoGears = false;
+    Save("limiter", 5, (e, t) => { while (lim.Time < t) lim.Step(Straight(lim, 1)); lim.Car.Feed(e, lim.Speed, 0); });
+    foreach (float pops in new[] { 0f, 0.5f, 1f })
+        Save($"lift_{pops * 100:F0}", 4, (e, t) => { e.Pops = pops; e.Throttle = e.Load = t < 1 ? 1 : 0; e.Rpm = t < 1 ? 7500 : MathF.Max(2200, 7500 - (t - 1) * 1900); });
     var rig = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel));
     Save("drive", 14, (e, t) =>
     {
@@ -255,13 +259,21 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         }
         return (ok, string.Join("; ", text));
     }),
+    ("rev limiter beats slowly and evenly", () =>
+    {
+        var r = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel)); r.Car.Assists.AutoGears = false; var cuts = new List<float>(); bool was = false; float top = 0;
+        r.Run(6, q => { if (q.Car.IgnitionCut && !was) cuts.Add(q.Time); was = q.Car.IgnitionCut; top = MathF.Max(top, q.Car.Rpm); return Straight(q, 1); });
+        // The beat may drift as the wheels hook up, but must never be fast or jump about.
+        var gaps = cuts.Zip(cuts.Skip(1), (a, b) => b - a).ToArray(); float jump = gaps.Zip(gaps.Skip(1), (a, b) => MathF.Abs(b - a)).Max();
+        return (gaps.Length > 8 && gaps.Min() > 0.11f && gaps.Max() < 0.45f && jump < 0.08f && top < 8900, $"{1 / gaps.Max():F1} to {1 / gaps.Min():F1} per second, biggest change between beats {jump * 1000:F0} ms, peak {top:F0} rpm");
+    }),
     ("sound is cheap enough and never breaks", () =>
     {
         var e = new EngineSound(44100); var l = new float[512]; var r = new float[512]; var rng = new Random(1); bool sane = true; var sw = Stopwatch.StartNew();
         for (int i = 0; i < 860; i++)
         {
             e.Rpm = rng.Next(0, 9500); e.Throttle = rng.NextSingle(); e.Load = rng.NextSingle(); e.Slide = rng.NextSingle() * 2; e.Speed = rng.Next(0, 60);
-            e.Limiter = rng.Next(4) == 0; e.OnGravel = rng.Next(2) == 0; e.Rolling = rng.Next(5) > 0; e.Cabin = rng.Next(2); if (rng.Next(20) == 0) e.Thump(1);
+            e.Pops = rng.NextSingle(); e.OnGravel = rng.Next(2) == 0; e.Rolling = rng.Next(5) > 0; e.Cabin = rng.Next(2); if (rng.Next(20) == 0) e.Thump(1);
             e.Fill(l, r); foreach (float x in l) sane &= float.IsFinite(x) && MathF.Abs(x) <= 1;
         }
         double ms = sw.Elapsed.TotalMilliseconds; return (sane && ms < 3000, $"10 s of sound in {ms:F0} ms");

@@ -14,6 +14,21 @@ COLORS = {  # also the material names the game looks up
     "rim": (0.93, 0.74, 0.10), "tyre": (0.06, 0.058, 0.055), "flap": (0.62, 0.62, 0.58), "seam": (0.25, 0.25, 0.25),
 }
 
+PX, SIZE = 112, 512  # livery texture: pixels per metre, and its side length. tools/paint_livery.py uses the same layout.
+
+def livery_uv(panel, p):
+    """Where a point on the car lands on the livery texture. Panels: left, right, top, front, rear."""
+    along = (p.z + .95) * PX
+    u, v = {"left": (along, (1.20 - p.y) * PX), "right": (448 - along, 118 + (1.20 - p.y) * PX), "top": (along, 236 + (p.x + .92) * PX),
+            "front": ((.92 - p.x) * PX, 442 + (.75 - p.y) * PX), "rear": (210 + (p.x + .92) * PX, 442 + (.95 - p.y) * PX)}[panel]
+    if panel in ("front", "rear"): v = min(max(v, 443), 509)
+    return u / SIZE, 1 - v / SIZE
+
+def panel_for(n, mid):
+    if n.z < -.45 and mid.z < -.55 and n.y < .5: return "front"
+    if n.z > .45 and mid.z > 2.6 and n.y < .6: return "rear"
+    return ("right" if n.x > 0 else "left") if abs(n.x) > .62 else "top"
+
 class Mesh:
     def __init__(self):
         self.verts, self.faces, self.mats, self.index = [], [], [], {}
@@ -89,6 +104,12 @@ class Mesh:
             mat.diffuse_color = (*COLORS[m], 1)
             me.materials.append(mat)
         for f, m in zip(me.polygons, self.mats): f.material_index = names.index(m); f.use_smooth = True
+        uv = me.uv_layers.new(name="UVMap")
+        for f, m in zip(me.polygons, self.mats):
+            if m != "paint": continue
+            ps = [self.verts[i] for i in f.vertices]; mid = sum(ps, V((0, 0, 0))) / len(ps)
+            n = V((f.normal.x, f.normal.z, -f.normal.y))
+            for li, p in zip(f.loop_indices, ps): uv.data[li].uv = livery_uv(panel_for(n, mid), p)
         me.validate(); me.update()
         me.set_sharp_from_angle(angle=math.radians(smooth_deg))
         ob = bpy.data.objects.new(name, me)
@@ -187,7 +208,7 @@ def body():
     for k in range(5):
         z = 1.755 + k * .125; y = 1.078 - k * .046; w = .475 + k * .008
         a, b, c, d = (0, y + .012, z), (w, y - .004, z), (w, y - .022, z + .125), (0, y - .006, z + .125)
-        m.sym("black", [a, b, c, d], (0, .5, z)); m.sym("black", [a, b, c, d], (0, 2, z))
+        m.sym("paint", [a, b, c, d], (0, .5, z)); m.sym("black", [a, b, c, d], (0, 2, z))
         m.sym("black", [d, c, (w, c[1] - .02, c[2]), (0, d[1] - .02, d[2])], (0, 1, 1.0))
 
     # --- Spoilers ---
@@ -196,17 +217,17 @@ def body():
     for a, b in zip(H, H[1:]):
         A2, B2 = (a[0], a[1] - .01, a[2] + .13), (b[0], b[1] - .01, b[2] + .13)
         inn = lambda p: (p[0] * .955, p[1] - .02, p[2])
-        m.sym("black", [a, b, B2, A2], (0, .9, 1.8)); m.sym("black", [inn(a), inn(b), inn(B2), inn(A2)], (0, 2.4, 1.8) if a[0] < .57 else (1.5, 1, 1.8))
-        m.sym("black", [a, b, inn(b), inn(a)], (0, 1, 2.5)); m.sym("black", [A2, B2, inn(B2), inn(A2)], (0, 1, 1.0))
+        m.sym("paint", [a, b, B2, A2], (0, .9, 1.8)); m.sym("black", [inn(a), inn(b), inn(B2), inn(A2)], (0, 2.4, 1.8) if a[0] < .57 else (1.5, 1, 1.8))
+        m.sym("paint", [a, b, inn(b), inn(a)], (0, 1, 2.5)); m.sym("paint", [A2, B2, inn(B2), inn(A2)], (0, 1, 1.0))
     # Tail spoiler: upswept blade with wrap-around ends
     lip = [(0, .800, 2.71), (.50, .800, 2.71), (.735, .792, 2.68)]
     tip = [(0, .905, 2.905), (.50, .908, 2.90), (.790, .925, 2.875)]
-    for i in range(2): m.sym("black", [lip[i], lip[i + 1], tip[i + 1], tip[i]], both=False, away=(0, .3, 3.0))
+    for i in range(2): m.sym("paint", [lip[i], lip[i + 1], tip[i + 1], tip[i]], both=False, away=(0, .3, 3.0))
     under = [(0, .772, 2.81), (.50, .772, 2.81), (.770, .735, 2.79)]
-    for i in range(2): m.sym("black", [under[i], under[i + 1], tip[i + 1], tip[i]], (0, .9, 2.0))
+    for i in range(2): m.sym("paint", [under[i], under[i + 1], tip[i + 1], tip[i]], (0, .9, 2.0))
     fin = [(.812, .660, 2.42), (.800, .605, 2.79), tip[2], lip[2]]
-    m.sym("black", fin); m.sym("black", [(.812, .660, 2.42), lip[2], (.775, .775, 2.60)])
-    m.sym("black", [(.800, .605, 2.79), tip[2], under[2]], (.7, .8, 2.0))
+    m.sym("paint", fin); m.sym("paint", [(.812, .660, 2.42), lip[2], (.775, .775, 2.60)])
+    m.sym("paint", [(.800, .605, 2.79), tip[2], under[2]], (.7, .8, 2.0))
 
     # --- Tail ---
     t = S[-1]
@@ -251,7 +272,7 @@ def body():
     m.box("black", (.806, .690, 1.375), (.826, .740, 1.455), True)        # door handles
     m.box("black", (.812, .655, 1.70), (.842, .690, 1.86), True)          # engine cover straps
     m.box("black", (.812, .560, .455), (.842, .650, .490), True)          # bonnet straps
-    m.box("black", (-.105, 1.095, .93), (.105, 1.165, 1.16), False, .75)  # roof air scoop
+    m.box("paint", (-.105, 1.095, .93), (.105, 1.165, 1.16), False, .75)  # roof air scoop
     m.sym("black", [(.10, .815, .20), (.42, .830, .36), (.42, .842, .37), (.10, .829, .21)], (0, .5, 1), both=True)  # wiper
     # Panel gaps: door and rear cover
     def seam(p, q, w=.007):
