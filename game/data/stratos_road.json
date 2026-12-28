@@ -20,6 +20,7 @@
   "idleRpm": 1000, "limiterRpm": 7800, "shiftUpRpm": 7300,
   "engineInertia": 0.13, "clutchTorque": 350,
   "gears": [3.554, 2.459, 1.781, 1.320, 0.986], "reverse": 3.3, "dropGear": 1.0, "finalDrive": 3.824,
+  "gearTeeth": [14, 17, 21, 24, 26], "dropTeeth": 30,
   "driveEfficiency": 0.90, "diffPreload": 40, "diffLock": 0.30,
   "dragArea": 0.66, "downforceFront": 0.0, "downforceRear": 0.03
 }

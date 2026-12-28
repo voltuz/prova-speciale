@@ -50,7 +50,7 @@ public partial class Hud : Control
         {
             int n = Mathf.CeilToInt(run.CountdownLeft);
             Text(new(0, size.Y * 0.30f), run.World.Route.File.Name, 26, Colors.White, HorizontalAlignment.Center, size.X);
-            Text(new(0, size.Y * 0.30f + 24), $"{run.World.Route.Length / 1000:F1} km" + (run.Best is { } b ? $"   best {StageRun.Format(b.Time)}" : ""), 15, new Color("ffd54a"), HorizontalAlignment.Center, size.X);
+            Text(new(0, size.Y * 0.30f + 24), $"{run.World.Route.Length / 1000:F1} km" + (run.Best is { } b ? $"   ghost {StageRun.Format(b.Time)}{(run.BestCar != Car.Info ? $", {run.BestCar.Name}" : "")}" : ""), 15, new Color("ffd54a"), HorizontalAlignment.Center, size.X);
             string gears = Settings.AutoGears ? "" : "   {Shift down} {Shift up} gears" + (Settings.AutoClutch ? "" : "   {Clutch} clutch");
             Prompts.Text(this, new(185, size.Y * 0.80f), "{Throttle} throttle   {Brake} brake   {Handbrake} handbrake" + gears + "\n{Camera} camera   {Look back} look back   {Reset car} back to the road   {Menu} menu", 13, Colors.White, size.X - 370, true); // clear of the speedometer
             if (n > 0) Text(new(0, size.Y * 0.58f), n.ToString(), 72, n <= 3 ? new Color("ff5a3c") : Colors.White, HorizontalAlignment.Center, size.X);
@@ -118,10 +118,15 @@ public partial class Hud : Control
             }
         }
 
-        float rev = Mathf.Clamp(car.Rpm / 9000, 0, 1), red = car.Spec.ShiftUpRpm / 9000;
+        float rev = Mathf.Clamp(car.Rpm / Car.Info.RevScale, 0, 1), red = car.Spec.ShiftUpRpm / Car.Info.RevScale;
         DrawRect(new Rect2(x, y - 14, 160, 10), new Color(0, 0, 0, 0.55f));
         DrawRect(new Rect2(x, y - 14, 160 * rev, 10), rev > red ? new Color("ff4030") : new Color("6fd0ff"));
         DrawRect(new Rect2(x + 160 * red, y - 16, 2, 14), new Color("ff4030"));
+        if (car.Spec.Turbo)
+        {
+            // Boost: a thin line under the revs. It shows the lag, and when to be back on the throttle.
+            DrawRect(new Rect2(x, y - 3, 160, 3), new Color(0, 0, 0, 0.55f)); DrawRect(new Rect2(x, y - 3, 160 * car.Boost, 3), new Color("ff9a3c"));
+        }
         Text(new(x, y + 12), $"{car.Rpm:F0} rpm", 12, Colors.White);
         Text(new(x, y + 12), $"{car.Spec.Tyre} tyres", 12, new Color("ffd54a"), HorizontalAlignment.Right, 160);
     }

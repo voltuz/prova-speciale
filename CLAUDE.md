@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-PS1-inspired simcade rally game for Windows: Godot 4.8 (.NET build), C# on .NET 10, one car (Lancia Stratos HF Group 4). Personal project; real names and logos would need replacing or licensing before any public release.
+PS1-inspired simcade rally game for Windows: Godot 4.8 (.NET build), C# on .NET 10, two cars (Lancia Stratos HF Group 4, and Lancia Delta HF Integrale Evoluzione Group A with four-wheel drive and turbo). Personal project; real names and logos would need replacing or licensing before any public release.
 
 ## Commands
 
@@ -19,7 +19,7 @@ dotnet run -c Release --project tests | grep "limiter"   # no test filter exists
 
 `play.bat` is what the player uses: it exports `build/Rally Game/Rally Game.exe` (recipe in `game/export_presets.cfg`) if anything in `game/` or `sim/` is newer, then starts it. Exporting needs `windows_release_x86_64.exe` from the official 4.8 .NET export templates in `%APPDATA%/Godot/export_templates/4.8.stable.mono`. New data files outside Godot's import system must match `include_filter` in the recipe, or they are missing from the exe. The exe accepts the same switches as below.
 
-Diagnostics in the test program (after `--`): `--brake`, `--assists`, `--trace` print handling measurements; `--map <stage> <csv>` dumps a route and its pace notes; `--wav <folder>` renders engine sounds.
+Diagnostics in the test program (after `--`; put `--car delta_gra` first to measure the Delta): `--brake`, `--assists`, `--trace` print handling measurements; `--map <stage> <csv>` dumps a route and its pace notes; `--wav <folder>` renders engine sounds.
 
 The game itself, `<godot console exe> --path game -- <switches>`. Add `--headless --fixed-fps 60` before `--` to run faster than real time:
 
@@ -32,6 +32,7 @@ The game itself, `<godot console exe> --path game -- <switches>`. Add `--headles
 - `--tour <folder> --track <stage> [--at 100,900] [--crowd 0-4]`: photographs a stage without driving it (needs a window, so not `--headless`).
 
 - `--photo <png> --track <stage> --at <metres>`: takes the stage photo for the menu (`game/textures/stage_<id>.png`, needs a window; import afterwards).
+- `--car delta` with any of these drives the Delta; without it, checks use the Stratos.
 - `--track <stage>` on its own skips the main menu and starts a time trial with the player's settings.
 
 Checks use default settings, stay muted and never touch the player's saved settings or best times. Without `--track` they use the test area; `--check-input` only works there.
@@ -43,7 +44,9 @@ Models and textures come from scripts; edit the script, not the output. After re
 ```sh
 blender -b --factory-startup -P tools/build_stratos.py -- [preview folder]   # body and wheel; also lists see-through holes
 blender -b --factory-startup -P tools/build_cockpit.py                       # cabin, wheel, lever and game/data/cockpit.json
-python tools/paint_livery.py   # also paint_dials.py, paint_stage.py, paint_icon.py; need Pillow and Windows fonts
+blender -b --factory-startup -P tools/build_delta.py -- [preview folder]     # Delta body and wheel
+blender -b --factory-startup -P tools/build_delta_cockpit.py                 # Delta cabin and game/data/cockpit_delta.json
+python tools/paint_livery.py   # Stratos; paint_delta.py for the Delta; also paint_dials.py, paint_stage.py, paint_icon.py; need Pillow and Windows fonts
 ```
 
 ## Architecture
@@ -54,7 +57,9 @@ python tools/paint_livery.py   # also paint_dials.py, paint_stage.py, paint_icon
 
 **Conventions.** Metres, Godot axes: +X right, +Y up, -Z forward. Steering, yaw rate and slip angle are positive to the right. The car node's origin is the centre of gravity, while the models have the front axle at z = 0 and the ground at y = 0; `CarModel.Origin` converts.
 
-**Car data.** `game/data/stratos_gr4.json` is a base car plus `setups` (tarmac, gravel) whose values are laid over it: tyres, springs, ride height and brakes change together. Every value is tagged `[S]` sourced from the FIA form, `[W]` published elsewhere or `[E]` estimate; keep the tags honest. Unknown keys throw. `stratos_road.json` exists only so tests can compare the physics with published road car figures. Changing tyres creates a new `Vehicle`, so never cache `PlayerCar.Sim`.
+**Cars.** `Cars.All` (`Cars.cs`) lists the cars with their models, livery, dials, collision boxes, gear gate and colours; `PlayerCar.Info`, `Session.Car` and `Settings.Car` carry the choice. A new car needs an entry there, a data file, body, wheel and cabin scripts, a livery, and an engine in `EngineSound`. In `Vehicle`, a `frontShare` above 0 switches to `DriveAll` (centre, front and rear differential) and `torqueOffBoost` switches the turbo on; the rear-drive path is separate on purpose, so the Stratos stays exactly as it was. The first car in the list owns the old file names and any saved result without a car.
+
+**Car data.** `game/data/stratos_gr4.json` and `delta_gra.json` each hold a base car plus `setups` (tarmac, gravel) whose values are laid over it: tyres, springs, ride height and brakes change together. Every value is tagged `[S]` sourced from the FIA form, `[W]` published elsewhere or `[E]` estimate; keep the tags honest. Unknown keys throw. `stratos_road.json` exists only so tests can compare the physics with published road car figures. Changing tyres creates a new `Vehicle`, so never cache `PlayerCar.Sim`.
 
 **From menu to stage.** `Main` builds the scene in code (`main.tscn` is one node). The static `Main._next` (a `Session`: mode, track, tyres) says what to build: null is the main menu (`FrontEnd` in front of a `Showroom`), anything else a drive. `Main.Load` sets it and reloads the scene; the `Rally` under way survives in a static too. In the main menu `_world`, `_car`, `_hud` and `_run` are null, and in free drive `_run` is null.
 
@@ -62,13 +67,13 @@ python tools/paint_livery.py   # also paint_dials.py, paint_stage.py, paint_icon
 
 **Stage pipeline.** `game/data/stages/<id>.json` lists road pieces like pace notes → `StageRoute` turns them into 2 m samples and derives the pace notes → `StageLand` computes ground height anywhere (hillsides, cliffs, river valleys) → `StageWorld` meshes land, road strip, barriers and bridges → `StageScenery` (same partial class) places village, trees, signs and people. Rivers are created where a piece has `bridge`. Ditches exist only in the road strip mesh; the land mesh ducks 3 m under that strip. So `StageLand.Height` is not the visible ground near the road: anything that stands on it must use `StageWorld.GroundHeight` or `Foot`, and the stage check drops a ray on every plant to prove it. `StageRun` handles countdown, splits, the ghost and saving; `FinishPanel` shows the result.
 
-**Saved times.** `sim/Leaderboard.cs` keeps the ten best in `times_<stage>.json`; `best_<stage>.json` holds only the best run with its ghost, and `Boards.Stage` takes its time in if the list lacks it. Rally totals go in a file per number of stages, since totals over different stages don't compare. All paths go through `Settings.Folder`.
+**Saved times.** `sim/Leaderboard.cs` keeps the ten best in `times_<stage>.json`; `best_<stage>.json` (Stratos) and `best_<stage>_<car>.json` hold only the best run of one car with its ghost, and `Boards.Stage` takes its time in if the list lacks it. Rally totals go in a file per number of stages, since totals over different stages don't compare. All paths go through `Settings.Folder`.
 
 A new stage also needs a line in `Stages.All` (`Session.cs`; the order is the rally order), a photo, and its name in the stage tests in `tests/Program.cs`. Signs with place names are painted in `paint_stage.py` and chosen by `townSign` and `topSign`. `theme` (alps or coast) picks ground, rock, plants, houses and horizon; `seaSide` and `seaBelow` add the sea; `wander`, `rolling`, `ease` and per-piece `tighten` make a road irregular. Changing the generator must not move existing roads, or saved best times and ghosts stop fitting: compare `--map` output before and after.
 
 **Spectators** (`StageCrowd`): each person is built from random choices and merged into one mesh per 40 m tile. `BuildCrowd(level)` can be called again at any time; the stage check tests every level. `RoadCrowd` are the ones who stand in the road and run at the last second. Hard rule: nobody can ever be hit. The stage check sends a car aiming at them at three speeds and fails on any contact.
 
-**Sound.** `EngineSound` synthesises everything sample by sample with pipe models, no recordings. `CarAudio` fills the buffer from its own thread; the game thread only sets the volatile inputs through `Vehicle.Feed`.
+**Sound.** `EngineSound` synthesises everything sample by sample with pipe models, no recordings: "V6" or "I4 turbo", named in the car file. `CarAudio` fills the buffer from its own thread; the game thread only sets the volatile inputs through `Vehicle.Feed`.
 
 **Rendering.** The picture is 480 lines, scaled up. All materials go through `Textures`, whose shader wobbles vertices and warps textures. Vertex colours are the actual paint on `Textures.Plain` meshes (`MeshBuffer` converts them to linear) but only shading on textured ones. Faces are single-sided.
 

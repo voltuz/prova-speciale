@@ -10,6 +10,7 @@ public partial class Showroom : Node3D
     readonly Camera3D _camera = new() { Fov = 34, Near = 0.1f, Far = 60 };
     Node3D? _car;
     public string Setup { get; private set; } = "";
+    public CarInfo? Car { get; private set; }
 
     public override void _Ready()
     {
@@ -50,14 +51,14 @@ public partial class Showroom : Node3D
     }
 
     /// <summary>Puts the car on the turntable with these tyres and ride height.</summary>
-    public void Fit(string setup)
+    public void Fit(CarInfo info, string setup)
     {
-        if (setup == Setup) return;
-        Setup = setup; _car?.QueueFree();
-        var spec = CarSpec.Parse(PlayerCar.Data, setup); var sim = new Vehicle(spec); sim.Reset();
-        _car = new CarModel(spec);
-        for (int i = 0; i < 4; i++) { var wheel = CarModel.Wheel(spec, i < 2, i % 2 == 0); var h = sim.HubPosition(i); wheel.Position = new(h.X, h.Y, h.Z); _car.AddChild(wheel); }
-        _car.Position = new(0, spec.WheelRadius - sim.HubPosition(0).Y, 0);
+        if (setup == Setup && info == Car) return;
+        Setup = setup; Car = info; _car?.QueueFree();
+        var spec = CarSpec.Parse(info.Data, setup); var sim = new Vehicle(spec); sim.Reset();
+        _car = new CarModel(info, spec);
+        for (int i = 0; i < 4; i++) { var wheel = CarModel.Wheel(info, spec, i < 2, i % 2 == 0); var h = sim.HubPosition(i); wheel.Position = new(h.X, h.Y, h.Z); _car.AddChild(wheel); }
+        _car.Position = new(0, spec.WheelRadius - sim.HubPosition(0).Y, info.Boxes[0].back * -1); // turns about its middle
         _table.AddChild(_car);
     }
 

@@ -58,8 +58,38 @@ public sealed class CarSpec
     public float DropGear { get; set; }
     public float FinalDrive { get; set; }
     public float DriveEfficiency { get; set; }
+    /// <summary>Rear differential. For rear-wheel drive the only one.</summary>
     public float DiffPreload { get; set; }
     public float DiffLock { get; set; }
+
+    /// <summary>Share of the torque the centre differential sends to the front. 0 is rear-wheel drive.</summary>
+    public float FrontShare { get; set; }
+    public float FrontDiffPreload { get; set; }
+    public float FrontDiffLock { get; set; }
+    /// <summary>What holds the centre differential together: a constant torque, and one that grows with the difference in
+    /// speed between the axles, Nm per rad/s, as in a viscous coupling.</summary>
+    public float CentrePreload { get; set; }
+    public float CentreViscous { get; set; }
+    /// <summary>Share of that left while the handbrake is pulled, so the rear wheels can lock.</summary>
+    public float CentreHandbrake { get; set; } = 1;
+    public bool AllWheelDrive => FrontShare > 0;
+
+    /// <summary>Torque without boost. When given, the engine has a turbo and "torque" is what it makes at full boost.</summary>
+    public float[][] TorqueOffBoost { get; set; } = [];
+    /// <summary>The turbo starts to push at the first engine speed and gives full boost from the second.</summary>
+    public float[] SpoolRpm { get; set; } = [];
+    /// <summary>Seconds to build most of the boost at the second of those speeds. Longer below, shorter above.</summary>
+    public float SpoolTime { get; set; }
+    public float SpoolDown { get; set; }
+    /// <summary>Full boost in bar, for the gauge.</summary>
+    public float BoostBar { get; set; }
+    public bool Turbo => TorqueOffBoost.Length > 0;
+
+    /// <summary>Which engine to synthesise: "V6" or "I4 turbo".</summary>
+    public string Engine { get; set; } = "V6";
+    /// <summary>Teeth of the driving gear for each speed, for the gear whine. The second is the pair behind them.</summary>
+    public int[] GearTeeth { get; set; } = [];
+    public int DropTeeth { get; set; }
     public float DragArea { get; set; }
     public float DownforceFront { get; set; }
     public float DownforceRear { get; set; }
@@ -74,9 +104,13 @@ public sealed class CarSpec
     public float Ratio(int gear) =>
         gear == 0 ? 0 : (gear < 0 ? -Reverse : Gears[gear - 1]) * DropGear * FinalDrive;
 
-    public float TorqueAt(float rpm)
+    public float PeakTorque { get; private set; }
+    public float TorqueAt(float rpm) => Along(Torque, rpm);
+    /// <summary>Torque at full throttle with this much boost, 0 to 1.</summary>
+    public float TorqueAt(float rpm, float boost) { float low = Along(TorqueOffBoost, rpm); return low + (Along(Torque, rpm) - low) * boost; }
+
+    static float Along(float[][] t, float rpm)
     {
-        var t = Torque;
         if (rpm <= t[0][0]) return t[0][1];
         for (int i = 1; i < t.Length; i++)
             if (rpm <= t[i][0])
@@ -108,6 +142,10 @@ public sealed class CarSpec
         }) ?? throw new InvalidDataException("Empty car file");
         if (spec.Mass <= 0 || spec.Wheelbase <= 0 || spec.WheelRadius <= 0 || spec.Gears.Length == 0 || spec.Torque.Length < 2)
             throw new InvalidDataException($"Car file '{spec.Name}' is missing required values");
+        if (spec.Turbo && (spec.TorqueOffBoost.Length < 2 || spec.SpoolRpm.Length != 2 || spec.SpoolTime <= 0 || spec.SpoolDown <= 0))
+            throw new InvalidDataException($"Car file '{spec.Name}' has a turbo but not all of its values");
+        if (spec.GearTeeth.Length != spec.Gears.Length) throw new InvalidDataException($"Car file '{spec.Name}' needs one gearTeeth value per gear");
+        spec.PeakTorque = spec.Torque.Max(t => t[1]);
         spec._grip = Enum.GetValues<Surface>().Select(s =>
             spec.Grip.TryGetValue(s.ToString().ToLowerInvariant(), out var g) && g.Length == 4
                 ? new TyreGrip(g[0], g[1], g[2], g[3])

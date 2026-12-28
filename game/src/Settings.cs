@@ -13,6 +13,11 @@ public sealed class Settings
     public Mode Mode { get; set; }
     /// <summary>Tyres chosen last for each stage, and for "rally".</summary>
     public Dictionary<string, string> Tyres { get; set; } = [];
+    /// <summary>Car driven last, and the one chosen last for each stage and for "rally".</summary>
+    public string Car { get; set; } = "stratos";
+    public Dictionary<string, string> Cars { get; set; } = [];
+    /// <summary>The ghost and split gaps: false for your fastest run with the current car, true for your fastest ever.</summary>
+    public bool GhostEver { get; set; }
 
     /// <summary>Camera used last: 0 near, 1 far, 2 driver's seat.</summary>
     public int View { get; set; }

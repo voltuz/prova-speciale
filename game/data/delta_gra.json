@@ -1,0 +1,92 @@
+{
+  // Lancia Delta HF Integrale Evoluzione, Group A works car of 1992, the "Deltona".
+  // [S] = sourced from FIA homologation form A-5448, in force from 1 January 1992 (page given)
+  // [W] = published elsewhere: Ultimatecarpage data of the Group A car unless named
+  // [E] = my estimate, free to tune for feel
+  "name": "Lancia Delta HF Integrale Gr.A",
+
+  "mass": 1280,              // [W] 1100 kg, + [E] crew 150 kg and 30 kg fuel. The form's 1184 kg is the Group N minimum
+  "frontWeight": 0.56,       // [E] engine across the nose; works cars moved what they could to the back
+  "cgHeight": 0.47,          // [E] above ground on the tarmac setup; rideHeight in each setup adds to it
+  "inertiaPitch": 1650,      // [E]
+  "inertiaYaw": 1550,        // [E] engine ahead of the front axle, tank and spares behind the rear seats
+  "inertiaRoll": 400,        // [E]
+
+  "wheelbase": 2.48,         // [S p2]
+  "trackFront": 1.575,       // [S] largest allowed track, same figure [W]
+  "trackRear": 1.565,        // [S]
+
+  "rollCentreFront": 0.06,   // [E]
+  "rollCentreRear": 0.12,    // [E]
+
+  "maxSteerDeg": 34,         // [E]
+  "steerTurns": 2.4,         // [E] the form lists several quick racks, 14.3:1 among them, but no turns
+
+  "handbrake": 2600,         // [S] hydraulic, on the rear discs, [E] torque
+
+  // [W] 330 bhp at 7000 rpm and 535 Nm at 4000 rpm. Shape between and beyond is [E], but never above 330 bhp: the air
+  // restrictor makes power almost level from 4500 rpm. This is at full boost.
+  "torque": [[0,90],[1000,130],[2000,240],[2500,340],[3000,440],[3500,510],[4000,535],[4500,502],[5000,463],[5500,425],[6000,391],[6500,361],[7000,335.7],[7400,290],[7800,215]],
+  // [E] the same 2 litres before the turbo wakes up: about what a tuned engine with 7.7:1 compression [W] would make
+  "torqueOffBoost": [[0,80],[1000,105],[2000,135],[3000,155],[4000,165],[5000,162],[6000,148],[7000,125],[7800,95]],
+  "spoolRpm": [2100, 3600],  // [E] engine speeds where the turbo starts to push and where it can give everything
+  "spoolTime": 0.38,         // [E] seconds
+  "spoolDown": 0.42,         // [E]
+  "boostBar": 1.8,           // [E] the form gives 1.30 bar for the standard car; works figures were not found
+  "idleRpm": 1200,           // [E]
+  "limiterRpm": 7600,        // [E]
+  "shiftUpRpm": 7000,        // [E] at the power peak
+  "engineInertia": 0.16,     // [E]
+  "clutchTorque": 850,       // [E]
+  "engine": "I4 turbo",
+
+  "gears": [3.182, 2.462, 1.875, 1.474, 1.238, 1.043], // [S ext. 01/01 VO p18] six-speed rally set
+  "gearTeeth": [11, 13, 16, 19, 21, 23], "dropTeeth": 13,   // [S] same page, and the final drive pinion
+  "reverse": 2.867,          // [S] 43/15
+  "dropGear": 1.0,
+  "finalDrive": 4.231,       // [S p10-1] 55/13, one of about forty listed
+  "driveEfficiency": 0.86,   // [E] three differentials and two bevel gears
+
+  "frontShare": 0.47,        // [W] road car, Motor Sport May 1992; the works split was not found
+  "centrePreload": 60,       // [E]
+  "centreViscous": 42,       // [E] viscous coupling, or the electronic one of [S ext. 03/03 VO]
+  "centreHandbrake": 0.10,   // [E] the electronic centre lets go so the rear wheels can lock
+  "frontDiffPreload": 25,    // [E]
+  "frontDiffLock": 0.12,     // [E]
+  "diffPreload": 60,         // [E]
+  "diffLock": 0.45,          // [E] Torsen, 70% largest lock-up on the road car
+
+  "dragArea": 0.78,          // [E] m2
+  "downforceFront": 0.04,    // [E]
+  "downforceRear": 0.14,     // [E] adjustable roof spoiler [S p10-3]
+
+  // One complete setup per surface, as for the Stratos. All grip, spring, damper and brake values are [E].
+  "setups": {
+    "tarmac": {
+      "tyre": "Tarmac",
+      "widthFront": 0.235, "widthRear": 0.235,   // [E] 17 inch wheels
+      "wheelRadius": 0.315,                      // [E]
+      "wheelInertia": 1.35, "relaxX": 0.10, "relaxY": 0.25,
+      "gripFront": 1.02, "gripRear": 1.04, "stiffRear": 1.32,
+      "grip": { "tarmac": [1.27, 0.10, 0.13, 0.80], "gravel": [0.58, 0.20, 0.22, 0.86], "grass": [0.38, 0.20, 0.22, 0.85] },
+      "rideHeight": 0.0, "bumpTravel": 0.08, "droopTravel": 0.08,
+      "springFront": 44000, "springRear": 36000,
+      "bumpFront": 3000, "bumpRear": 2500, "reboundFront": 4900, "reboundRear": 4000,
+      "antirollFront": 13000, "antirollRear": 14000,
+      "brakeFront": 2550, "brakeRear": 1500
+    },
+    "gravel": {
+      "tyre": "Gravel",
+      "widthFront": 0.195, "widthRear": 0.195,   // [E] 15 inch wheels
+      "wheelRadius": 0.325,                      // [E]
+      "wheelInertia": 1.5, "relaxX": 0.18, "relaxY": 0.38,
+      "gripFront": 1.01, "gripRear": 1.02, "stiffRear": 1.20,
+      "grip": { "tarmac": [0.96, 0.13, 0.17, 0.84], "gravel": [0.79, 0.22, 0.24, 0.94], "grass": [0.55, 0.22, 0.25, 0.90] },
+      "rideHeight": 0.07, "bumpTravel": 0.16, "droopTravel": 0.14,
+      "springFront": 24000, "springRear": 21000,
+      "bumpFront": 2000, "bumpRear": 1700, "reboundFront": 3300, "reboundRear": 2800,
+      "antirollFront": 4500, "antirollRear": 5000,
+      "brakeFront": 1500, "brakeRear": 1150
+    }
+  }
+}

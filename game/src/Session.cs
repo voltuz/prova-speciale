@@ -7,7 +7,7 @@ namespace RallyGame;
 public enum Mode { Trial, Rally, Free }
 
 /// <summary>What to load next. Without tyres, the ones that suit the place are fitted.</summary>
-public sealed record Session(Mode Mode, string Track, string? Tyres = null);
+public sealed record Session(Mode Mode, string Track, string? Tyres = null, string Car = "stratos");
 
 /// <summary>A place to drive as the menus show it. The test area has no route.</summary>
 public sealed class StageInfo(string id, string about)
@@ -53,14 +53,14 @@ public sealed class Rally
 /// <summary>Where best times are kept.</summary>
 public static class Boards
 {
-    /// <summary>The best run of a stage with its ghost.</summary>
-    public static string BestFile(string stage) => Path.Combine(Settings.Folder, $"best_{stage}.json");
+    /// <summary>The best run of one car on a stage, with its ghost. The first car keeps the name used before there were two.</summary>
+    public static string BestFile(string stage, CarInfo car) => Path.Combine(Settings.Folder, car == Cars.All[0] ? $"best_{stage}.json" : $"best_{stage}_{car.Id}.json");
 
     public static Leaderboard Stage(string id)
     {
         var board = Open($"times_{id}.json");
         // Up to 0.1.2 only the best run was saved. Its file's date is the day it was driven.
-        if (StageRun.LoadBest(id) is { } best) board.Adopt(new Result { Time = best.Time, Splits = best.Splits, Date = File.GetLastWriteTime(BestFile(id)) });
+        if (board.List.Count == 0 && StageRun.LoadBest(id, Cars.All[0]) is { } best) board.Adopt(new Result { Time = best.Time, Splits = best.Splits, Date = File.GetLastWriteTime(BestFile(id, Cars.All[0])), Car = Cars.All[0].FullName });
         return board;
     }
 

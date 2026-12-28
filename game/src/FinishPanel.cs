@@ -37,7 +37,7 @@ public partial class FinishPanel : MenuBase
         Color gold = new("ffd54a"), green = new("5fe07a"), soft = new(1, 1, 1, 0.75f);
         bool over = Rally is { Next: null };
 
-        Line(over ? "RALLY FINISHED" : Run.NewBest ? "NEW BEST TIME" : "FINISH", 18, over || Run.NewBest ? green : Colors.White);
+        Line(over ? "RALLY FINISHED" : Run.Place == 1 ? "NEW BEST TIME" : Run.NewBest ? $"BEST WITH THE {Run.Car.Info.Name.ToUpperInvariant()}" : "FINISH", 18, over || Run.NewBest || Run.Place == 1 ? green : Colors.White);
         if (over)
         {
             Line(StageRun.Format(Rally!.Total), 28, Colors.White);

@@ -21,6 +21,8 @@ public partial class Menu : MenuBase
 
     public static readonly string[] LevelNames = ["Off", "Low", "Medium", "Full"];
     static readonly string[] OnOff = ["Off", "On"];
+    public const string GhostLabel = "Ghost and split gaps: your fastest run";
+    public static readonly string[] GhostNames = ["With this car", "With any car"];
 
     TabContainer _tabs = null!;
     readonly List<List<MenuRow>> _pages = [];
@@ -56,6 +58,7 @@ public partial class Menu : MenuBase
         Levels(driving, "ABS (keeps the wheels turning under braking)", Settings.Abs, v => Settings.Abs = v);
         Levels(driving, "Traction control (limits wheelspin)", Settings.Traction, v => Settings.Traction = v);
         Levels(driving, "Stability (catches slides and spins)", Settings.Stability, v => Settings.Stability = v);
+        Row(driving, new ChoiceRow(GhostLabel, GhostNames, Settings.GhostEver ? 1 : 0, i => { Settings.GhostEver = i == 1; Changed(); }));
         Note(driving, "Turn everything off for the full simulation. In the corner of the screen, ABS, TC and STAB show what is on and light up orange while it steps in.");
 
         var setup = Page("Setup");

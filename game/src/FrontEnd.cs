@@ -24,10 +24,11 @@ public partial class FrontEnd : MenuBase
     readonly TextCard _textCard = new();
     Mode _mode;
     string _track = "", _tyres = "";
+    CarInfo _car = Cars.All[0];
     bool _straight; // came from the leaderboards, so Back returns there
 
     public Screen Now { get; private set; }
-    public Session Choice => new(_mode, _track, _tyres);
+    public Session Choice => new(_mode, _track, _tyres, _car.Id);
     public StageCard StageCard => _stageCard;
     public BoardCard BoardCard => _boardCard;
     public override IReadOnlyList<MenuRow> Rows => _rows;
@@ -66,7 +67,7 @@ public partial class FrontEnd : MenuBase
 
         _mode = Settings.Mode; _track = Settings.Track;
         VisibilityChanged += () => { LetGo(); if (Visible && _rows.Count > 0) (_rows.Contains(_last!) ? _last! : _rows[0]).GrabFocus(); };
-        Room.Fit(TyresFor(_mode, _track));
+        _car = CarFor(_mode, _track); Room.Fit(_car, TyresFor(_mode, _track));
         Open(Screen.Home);
     }
 
@@ -122,8 +123,10 @@ public partial class FrontEnd : MenuBase
             case Screen.Car:
                 Head("CAR", _mode == Mode.Rally ? $"Rally, {Stages.All.Length} stages" : $"{(_mode == Mode.Free ? "Free drive" : "Time trial")}, {Stages.Find(_track).Name}");
                 Row("Start", () => Go(Choice));
-                var setups = CarSpec.SetupNames(PlayerCar.Data);
-                Add(new ChoiceRow("Tyres", [.. setups.Select(s => s.Capitalize())], Array.IndexOf(setups, _tyres), i => { _tyres = setups[i]; Room.Fit(_tyres); DescribeCar(); }, 60));
+                Add(new ChoiceRow("Car", [.. Cars.All.Select(c => c.Name)], Array.IndexOf(Cars.All, _car), i => { _car = Cars.All[i]; Room.Fit(_car, _tyres); DescribeCar(); }, 60));
+                var setups = _car.Setups;
+                Add(new ChoiceRow("Tyres", [.. setups.Select(s => s.Capitalize())], Array.IndexOf(setups, _tyres), i => { _tyres = setups[i]; Room.Fit(_car, _tyres); DescribeCar(); }, 60));
+                if (_mode != Mode.Free) Add(new ChoiceRow("Ghost", ["This car", "Any car"], Settings.GhostEver ? 1 : 0, i => Settings.GhostEver = i == 1, 60));
                 Row("Back", Back);
                 DescribeCar();
                 _textCard.Visible = true;
@@ -159,14 +162,15 @@ public partial class FrontEnd : MenuBase
 
     static string Key(Mode mode, string track) => mode == Mode.Rally ? "rally" : track;
     static string Suited(Mode mode, string track) => mode == Mode.Rally ? Stages.All[0].Tyres : Stages.Find(track).Tyres;
-    string TyresFor(Mode mode, string track) => Settings.Tyres.TryGetValue(Key(mode, track), out var t) && CarSpec.SetupNames(PlayerCar.Data).Contains(t) ? t : Suited(mode, track);
-    void PickCar() { _tyres = TyresFor(_mode, _track); Room.Fit(_tyres); Open(Screen.Car); }
+    string TyresFor(Mode mode, string track) => Settings.Tyres.TryGetValue(Key(mode, track), out var t) && _car.Setups.Contains(t) ? t : Suited(mode, track);
+    CarInfo CarFor(Mode mode, string track) => Cars.Find(Settings.Cars.GetValueOrDefault(Key(mode, track), Settings.Car));
+    void PickCar() { _car = CarFor(_mode, _track); _tyres = TyresFor(_mode, _track); Room.Fit(_car, _tyres); Open(Screen.Car); }
     void DescribeCar()
     {
-        var spec = CarSpec.Parse(PlayerCar.Data, _tyres); var peak = spec.Torque.MaxBy(t => t[0] * t[1])!;
+        var spec = CarSpec.Parse(_car.Data, _tyres); var peak = spec.Torque.MaxBy(t => t[0] * t[1])!;
         string where = _mode == Mode.Rally ? "this rally" : Stages.Find(_track).Name, best = Suited(_mode, _track);
-        _textCard.Show(spec.Name, (_tyres == best ? $"{best.Capitalize()} tyres suit {where}." : $"{best.Capitalize()} tyres would suit {where} better.") + " They also change springs, ride height and brakes.",
-            ("Power", $"{peak[0] * peak[1] * Mathf.Tau / 60 / 735.5f:F0} hp at {peak[0]:N0} rpm"), ("Rev limit", $"{spec.LimiterRpm:N0} rpm"), ("With crew and fuel", $"{spec.Mass:N0} kg"), ("Gears, drive", $"{spec.Gears.Length}, rear wheels"));
+        _textCard.Show(spec.Name, (_tyres == best ? $"{best.Capitalize()} tyres suit {where}." : $"{best.Capitalize()} tyres would suit {where} better."),
+            ("Power", $"{peak[0] * peak[1] * Mathf.Tau / 60 / 745.7f:F0} hp at {peak[0]:N0} rpm"), ("Torque", $"{spec.PeakTorque:F0} Nm{(spec.Turbo ? ", turbo" : "")}"), ("Rev limit", $"{spec.LimiterRpm:N0} rpm"), ("With crew and fuel", $"{spec.Mass:N0} kg"), ("Gears, drive", $"{spec.Gears.Length}, {(spec.AllWheelDrive ? "all four wheels" : "rear wheels")}"));
     }
 
     protected override void Back()

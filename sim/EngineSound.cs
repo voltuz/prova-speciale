@@ -8,11 +8,15 @@ namespace RallySim;
 public sealed class EngineSound
 {
     // Even-firing 65 degree V6: one cylinder every 120 crank degrees, alternating banks, each bank with its own open pipe.
-    static readonly float[] FireAngle = [0, 240, 480, 120, 360, 600];
+    static readonly float[] V6 = [0, 240, 480, 120, 360, 600];
+    // Straight four firing 1-3-4-2: one cylinder every 180 degrees, all into one turbine and one long pipe.
+    static readonly float[] I4 = [0, 540, 180, 360];
 
     // Set from the game thread; smoothed here.
-    public volatile float Rpm = 1100, Throttle, Load, Speed, Slide, Cabin, GearTeethPerRev = 24;
+    public volatile float Rpm = 1100, Throttle, Load, Speed, Slide, Cabin, GearTeethPerRev = 24, DropTeethPerRev = 30;
     public volatile bool OnGravel, Rolling;
+    /// <summary>Turbo pressure, 0 to 1.</summary>
+    public volatile float Boost;
     /// <summary>Strength of overrun burble and pops, 0 to 1.</summary>
     public volatile float Pops = 0.5f;
     volatile float _thump;
@@ -21,19 +25,35 @@ public sealed class EngineSound
 
     readonly float _fs;
     readonly Bank[] _banks;
-    readonly Intake[] _intakes = new Intake[6];
-    readonly float[] _cycle = new float[6], _gain = [1, 1, 1, 1, 1, 1], _weak = new float[6];
+    readonly bool _turbo;
+    readonly int _n;
+    readonly Intake[] _intakes;
+    readonly float[] _cycle, _gain, _weak;
     uint _seed = 12345;
     float _rpm = 1100, _throttle, _load, _speed, _slide, _cabin, _lift, _whineA, _whineB;
     float _mech1, _mech2, _wind, _road, _stone, _stoneV, _thumpAge = 1, _thumpAmp, _squeal, _sq1, _sq2;
     float _lpL, _lpR, _dcL, _dcR, _hiss, _popWait, _popAge = 1, _popSize, _popRise = 0.001f;
     int _popSide;
 
-    public EngineSound(float sampleRate)
+    // Turbo: smoothed pressure, wheel position, muffled exhaust, whistle, and the flutter after lifting off
+    float _boost, _spin, _turbine, _plenum, _side, _flutterAge = 9, _flutterSize, _flutterPhase, _hot, _air1, _air2;
+
+    /// <param name="engine">"V6" with open pipes and carburettors, or "I4 turbo".</param>
+    public EngineSound(float sampleRate, string engine = "V6")
     {
         _fs = sampleRate;
+        _turbo = engine == "I4 turbo";
+        if (!_turbo && engine != "V6") throw new ArgumentException($"No sound for an engine called '{engine}'");
+        var fire = _turbo ? I4 : V6; _n = fire.Length;
+        _intakes = new Intake[_n]; _cycle = new float[_n]; _weak = new float[_n]; _gain = new float[_n]; Array.Fill(_gain, 1);
+        if (_turbo)
+        {
+            _banks = [new Bank(sampleRate, [0.38f, 0.43f, 0.41f, 0.36f], 2.35f)];
+            for (int i = 0; i < _n; i++) { _intakes[i] = new Intake(sampleRate, 0.30f + 0.008f * i); _cycle[i] = fire[i]; }
+            return;
+        }
         _banks = [new Bank(sampleRate, [0.70f, 0.74f, 0.79f], 1.05f), new Bank(sampleRate, [0.72f, 0.76f, 0.80f], 1.12f)];
-        for (int i = 0; i < 6; i++) { _intakes[i] = new Intake(sampleRate, 0.34f + 0.006f * i); _cycle[i] = FireAngle[i]; }
+        for (int i = 0; i < 6; i++) { _intakes[i] = new Intake(sampleRate, 0.34f + 0.006f * i); _cycle[i] = fire[i]; }
     }
 
     float Noise() { _seed ^= _seed << 13; _seed ^= _seed >> 17; _seed ^= _seed << 5; return _seed / 2147483648f - 1; }
@@ -41,7 +61,7 @@ public sealed class EngineSound
     public void Fill(Span<float> left, Span<float> right)
     {
         float k = 1 - MathF.Exp(-1 / (0.012f * _fs)), slow = 1 - MathF.Exp(-1 / (0.05f * _fs));
-        Span<float> flow = stackalloc float[6];
+        Span<float> flow = stackalloc float[_n];
         for (int n = 0; n < left.Length; n++)
         {
             _rpm += (Rpm - _rpm) * k; _throttle += (Throttle - _throttle) * k; _load += (Load - _load) * k;
@@ -63,7 +83,7 @@ public sealed class EngineSound
             float px = _popAge / _popRise, pop = px < 14 ? _popSize * px * MathF.Exp(1 - px) : 0;
 
             _hiss += (Noise() - _hiss) * 0.35f; // turbulence in the escaping gas
-            for (int c = 0; c < 6; c++)
+            for (int c = 0; c < _n; c++)
             {
                 _cycle[c] += step;
                 if (_cycle[c] >= 720)
@@ -89,18 +109,24 @@ public sealed class EngineSound
                 _intakes[c].Tick(s is > 0 and < 270 ? -MathF.Sin(MathF.PI * s / 270) * MathF.Sin(MathF.PI * s / 270) : 0, s is > 0 and < 270, 0.12f + 0.88f * _throttle);
             }
 
-            float exL = _banks[0].Tick(flow[..3], _cycle, 0, _popSide == 0 ? pop : 0), exR = _banks[1].Tick(flow[3..], _cycle, 3, _popSide == 1 ? pop : 0);
-            float airL = _intakes[0].Out + _intakes[1].Out + _intakes[2].Out, airR = _intakes[3].Out + _intakes[4].Out + _intakes[5].Out;
-            airL *= 0.25f + 0.75f * _throttle; airR *= 0.25f + 0.75f * _throttle;
+            float exL, exR, airL, airR, blower = 0;
+            if (_turbo) TurboEngine(flow, pop, slow, out exL, out exR, out airL, out airR, out blower);
+            else
+            {
+                exL = _banks[0].Tick(flow[..3], _cycle, 0, _popSide == 0 ? pop : 0); exR = _banks[1].Tick(flow[3..], _cycle, 3, _popSide == 1 ? pop : 0);
+                airL = _intakes[0].Out + _intakes[1].Out + _intakes[2].Out; airR = _intakes[3].Out + _intakes[4].Out + _intakes[5].Out;
+                airL *= 0.25f + 0.75f * _throttle; airR *= 0.25f + 0.75f * _throttle;
+            }
 
             // Chains, valves and gears
             float white = Noise();
             _mech1 += (white - _mech1) * 0.42f; _mech2 += (_mech1 - _mech2) * 0.12f;
             float tick = 0.6f + 0.4f * MathF.Sin(_cycle[0] * MathF.PI / 60);
             float mech = (_mech1 - _mech2) * tick * (0.010f + 0.050f * revs * revs);
-            _whineA = (_whineA + rpm / 60 * 30 / _fs) % 1;                     // 30-tooth drop gear, on the crank
+            _whineA = (_whineA + rpm / 60 * DropTeethPerRev / _fs) % 1;        // drop gear or final drive
             _whineB = (_whineB + rpm / 60 * GearTeethPerRev / _fs) % 1;        // engaged pair
             float whine = (MathF.Sin(MathF.Tau * _whineA) * 0.6f + MathF.Sin(MathF.Tau * _whineB)) * (0.004f + 0.016f * _load) * MathF.Min(1, _speed / 8);
+            if (_turbo) whine *= 1.7f; // straight-cut six-speed box
 
             // Wind and road
             float v = _speed / 40;
@@ -132,7 +158,7 @@ public sealed class EngineSound
 
             // Outside you hear the pipes; inside, the carburettors and gears behind your head, with the pipes muffled.
             float cut = 0.62f - 0.40f * _cabin, ex = 5.2f - 2.3f * _cabin, air = 2.8f + 3.4f * _cabin, near = 0.45f + 1.3f * _cabin;
-            float common = (mech + whine) * near + wind * (1 - 0.3f * _cabin) + road + tyre + bang;
+            float common = (mech + whine) * near + blower * (0.60f + 0.50f * _cabin) + wind * (1 - 0.3f * _cabin) + road + tyre + bang;
             _lpL += (exL - _lpL) * cut; _lpR += (exR - _lpR) * cut;
             float l = (_lpL * 0.78f + _lpR * 0.42f) * ex + (airL * 0.7f + airR * 0.4f) * air + common;
             float r = (_lpR * 0.78f + _lpL * 0.42f) * ex + (airR * 0.7f + airL * 0.4f) * air + common;
@@ -141,6 +167,44 @@ public sealed class EngineSound
             right[n] = MathF.Tanh((r - _dcR) * 0.85f);
         }
     }
+
+    /// <summary>
+    /// What a turbo changes: the turbine takes the edge off the exhaust pulses, the more it is working the more; the intake
+    /// breathes from a closed plenum; the compressor whistles; and when the throttle shuts on full pressure, the air has
+    /// nowhere to go and beats back through the wheel as a flutter.
+    /// </summary>
+    void TurboEngine(Span<float> flow, float pop, float slow, out float exL, out float exR, out float airL, out float airR, out float blower)
+    {
+        _boost += (Boost - _boost) * slow;
+        float raw = _banks[0].Tick(flow, _cycle, 0, pop * 1.15f);
+        _turbine += (raw - _turbine) * (0.34f - 0.14f * _boost);
+        exL = (_turbine * 0.80f + raw * 0.20f) * 1.30f;
+        _side += (exL - _side) * 0.45f; exR = _side * 0.72f + exL * 0.24f; // the pipe ends on one side
+
+        float draw = 0; foreach (var i in _intakes) draw += i.Out;
+        _plenum += (draw - _plenum) * 0.16f;
+        airL = airR = _plenum * (0.30f + 0.70f * _throttle) * 0.85f;
+
+        // Remember how much pressure there was a moment ago; it is gone from the pipes sooner than from the ear.
+        _hot = MathF.Max(_boost, _hot - 2.5f / _fs);
+        if (_throttle > 0.45f) _flutterSize = 0;
+        else if (_flutterSize == 0 && _throttle < 0.25f && _hot > 0.35f) { _flutterSize = _hot; _flutterAge = 0; _flutterPhase = 0; }
+        _flutterAge += 1 / _fs;
+        float air = Noise();
+        _air1 += (air - _air1) * 0.30f; _air2 += (_air1 - _air2) * 0.06f; float hiss = _air1 - _air2;
+        float flutter = 0;
+        if (_flutterSize > 0 && _flutterAge < 0.75f)
+        {
+            _flutterPhase += (31 - 17 * _flutterAge) / _fs;                      // the beats slow down as pressure drops
+            float beat = _flutterPhase % 1;
+            flutter = hiss * MathF.Exp(-beat * 5) * MathF.Min(1, beat * 25) * _flutterSize * MathF.Exp(-_flutterAge * 4.2f) * 4.4f;
+        }
+        float target = 0.25f + 0.75f * _boost; _spin += (target - _spin) * slow * 0.6f;
+        _whistle = (_whistle + (2300 + 5200 * _spin) / _fs) % 1;
+        float whistle = MathF.Sin(MathF.Tau * _whistle) * _boost * _boost * 0.075f * (0.35f + 0.65f * _throttle);
+        blower = whistle + hiss * _boost * _throttle * 0.10f + flutter;
+    }
+    float _whistle; // position in the whistle's wave
 
     /// <summary>A two-way delay line: one array carries the wave out, the other back.</summary>
     sealed class Pipe(int length)
@@ -166,7 +230,7 @@ public sealed class EngineSound
         }
     }
 
-    /// <summary>Three primaries into one collector with an open end.</summary>
+    /// <summary>Three or four primaries into one collector with an open end.</summary>
     sealed class Bank
     {
         const float SoundSpeed = 560, Primary = 1, Collector = 1.9f; // hot gas; pipe areas
@@ -181,14 +245,14 @@ public sealed class EngineSound
         public float Tick(ReadOnlySpan<float> flow, float[] cycle, int first, float pop)
         {
             float sum = Collector * _tail.AtNearEnd;
-            for (int i = 0; i < 3; i++) sum += Primary * _p[i].AtFarEnd;
-            float joint = 2 * sum / (3 * Primary + Collector);
+            for (int i = 0; i < _p.Length; i++) sum += Primary * _p[i].AtFarEnd;
+            float joint = 2 * sum / (_p.Length * Primary + Collector);
             float arriving = _tail.FarEndSteepened(9);
             // Low notes reflect at the open end, high ones escape.
             _reflect += (arriving - _reflect) * 0.38f;
             float back = -0.82f * _reflect, outside = arriving - back; // gas flowing out, which is what radiates
             float tailIn = joint - _tail.AtNearEnd + pop; // fuel lights where the pipes meet
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < _p.Length; i++)
             {
                 bool open = cycle[first + i] < 260;
                 float into = flow[i] + _p[i].AtNearEnd * (open ? 0.45f : 0.93f);

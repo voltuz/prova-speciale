@@ -57,7 +57,7 @@ public partial class MenuCheck : Node
         Prompts.Pretend = PadStyle.PlayStation;
         string folder = Settings.Folder, player = Saved(), falco = Stages.All[0].Id; var day = new DateTime(2026, 3, 5, 12, 0, 0);
         // A best time as version 0.1.2 left it.
-        File.WriteAllText(Boards.BestFile(falco), JsonSerializer.Serialize(new StageRun.Record { Time = 171.25f, Splits = [61, 118] })); File.SetLastWriteTime(Boards.BestFile(falco), day);
+        File.WriteAllText(Boards.BestFile(falco, Cars.All[0]), JsonSerializer.Serialize(new StageRun.Record { Time = 171.25f, Splits = [61, 118] })); File.SetLastWriteTime(Boards.BestFile(falco, Cars.All[0]), day);
         await Frames(10);
         var args = OS.GetCmdlineUserArgs(); int at = Array.IndexOf(args, "--shots");
         if (at >= 0) { await Photograph(args[at + 1]); GetTree().Quit(); return; }
@@ -75,7 +75,7 @@ public partial class MenuCheck : Node
             for (int i = 1; i <= front.Rows.Count; i++) { await Tap(JoyButton.DpadDown); rows++; if (Focused != front.Rows[(from + i) % front.Rows.Count]) lost += $" {screen} row {i}"; }
             await Tap(JoyButton.B); if (front.Now == screen && screen != FrontEnd.Screen.Home) lost += $" {screen} back";
         }
-        Expect(lost == "" && rows == 14 + 2 * Stages.All.Length, $"down reaches all {rows} rows and Circle goes back on every screen{lost}");
+        Expect(lost == "" && rows == 16 + 2 * Stages.All.Length, $"down reaches all {rows} rows and Circle goes back on every screen{lost}");
 
         front.Open(FrontEnd.Screen.Home);
         int clicks = MenuSound.Count; await Pick("Settings");
@@ -119,8 +119,13 @@ public partial class MenuCheck : Node
         Expect(Current.Front is { Now: FrontEnd.Screen.Home } && !GetTree().Paused, "the pause menu leads back to the main menu"); front = Current.Front!;
 
         // --- Rally ---
-        await Pick("Drive"); await Pick("Rally"); Expect(front.Now == FrontEnd.Screen.Car && front.Choice.Tyres == "tarmac", "the rally goes straight to the car, with its own tyres"); await Leave("Start");
+        await Pick("Drive"); await Pick("Rally"); Expect(front.Now == FrontEnd.Screen.Car && front.Choice.Tyres == "tarmac", "the rally goes straight to the car, with its own tyres");
+        await Pick("Stratos", false); await Tap(JoyButton.DpadRight); await Frames(3);
+        Expect(front.Choice.Car == "delta" && front.Room.Car == Cars.Find("delta"), "the Delta can be chosen and stands in the garage"); await Leave("Start");
         Expect(Current.Rallying is { Done.Count: 0 } && Current.Driving is { Mode: Mode.Rally } && Current.Driving.Track == falco, "the rally starts on the first stage");
+        // The Stratos has a time here, the Delta has none yet.
+        bool none = Current.Run!.Best == null; await Tap(JoyButton.Start); await Tap(JoyButton.RightShoulder); await Pick("With this car"); await Tap(JoyButton.LeftShoulder); await Tap(JoyButton.B); Current.Run.Restart(); await Frames(3);
+        Expect(Current.Car.Info.Id == "delta" && Current.Car.Sim.Spec.AllWheelDrive && none && Current.Run is { Best: not null, BestCar.Id: "stratos" }, "a new car has no ghost of its own; with the setting on any car it chases the Stratos");
         for (int i = 0; i < 600 && Current.Run!.State == StageRun.Phase.Countdown; i++) await Frames(1);
         await Wait(1); await Key(Godot.Key.F); await Key(Godot.Key.R); await Wait(0.3);
         Expect(Current.Run!.State == StageRun.Phase.Running && Current.Run.Clock > 1 && Current.Car.Setup == "tarmac", "the tyre and reset buttons don't stop the rally clock");
@@ -131,11 +136,16 @@ public partial class MenuCheck : Node
         Expect(half && Current.Driving?.Track == Stages.All[1].Id && Current.Rallying is { Done.Count: 1 } && Current.Run != null, $"the next stage follows: {Current.Driving?.Track}");
         await DriveToFinish(); var sum = Boards.Rally().List; var done = Current.Rallying!.Done;
         Expect(sum.Count == 1 && done.Count == 2 && Mathf.Abs(sum[0].Time - done.Sum(r => r.Time)) < 0.01f && sum[0].Splits.Length == 2 && Current.Finish!.RallyPlace == 1, $"the rally total {StageRun.Format(sum.FirstOrDefault()?.Time ?? 0)} is saved");
+        var both = Boards.Stage(falco).List.Select(r => Cars.Of(r).Id).ToArray();
+        Expect(both.Count(c => c == "delta") == 1 && both.Count(c => c == "stratos") == 2 && StageRun.LoadBest(falco, Cars.Find("delta")) != null && StageRun.LoadBest(falco, Cars.Find("stratos")) is { Time: < 100 } && Cars.Of(sum[0]).Id == "delta" && Current.Driving!.Car == "delta",
+            $"one shared leaderboard, a ghost saved for each car, and the same car for the whole rally: {string.Join(" ", both)}");
         Expect(Boards.Stage(falco).List.Count == 3 && Boards.Stage(Stages.All[1].Id).List.Count == 1, "its stages count for the stage leaderboards too");
         await Leave("Main menu"); front = Current.Front!; Expect(front != null && Current.Rallying == null, "leaving ends the rally");
 
         // --- Free drive ---
-        await Pick("Drive"); Expect(Focused?.State == "Rally", "the mode driven last is preselected"); await Pick("Free drive"); await Pick("Costa"); await Leave("Start");
+        await Pick("Drive"); Expect(Focused?.State == "Rally", "the mode driven last is preselected");
+        await Tap(JoyButton.A); string rallyCar = front!.Choice.Car; await Tap(JoyButton.B); await Pick("Time trial"); await Pick("Passo"); string trialCar = front.Choice.Car; await Tap(JoyButton.B); await Tap(JoyButton.B);
+        Expect(rallyCar == "delta" && trialCar == "stratos", $"each stage and the rally remember their car: {trialCar} there, {rallyCar} in the rally"); await Pick("Free drive"); await Pick("Costa"); await Leave("Start");
         Expect(Current.Driving is { Mode: Mode.Free } && Current.Run == null && !Current.IsStage, "free drive on a stage has no clock");
         await Key(Godot.Key.Escape); await Leave("Main menu"); await Pick("Drive"); await Pick("Free drive"); await Pick("Test area"); await Leave("Start");
         Expect(Current.Driving is { Mode: Mode.Free, Track: Stages.Test } && Current.Car.Setup == "gravel", "free drive in the test area starts on gravel tyres");
@@ -153,7 +163,7 @@ public partial class MenuCheck : Node
             GetViewport().GetTexture().GetImage().SavePng($"{to}/{name}.png");
         }
         // A few made-up runs, so the lists have something to show. They stay in the check's own folder.
-        foreach (var s in Stages.All) for (int i = 0; i < 6; i++) Boards.Stage(s.Id).Add(new Result { Time = 168.4f + i * 2.37f, Date = DateTime.Now.AddDays(-i * 9), Tyres = i == 4 ? "gravel" : "tarmac", Abs = i % 4 / 3f, Traction = i % 2 / 3f, Stability = i == 5 ? 1 : 0, AutoGears = i % 2 == 0 });
+        foreach (var s in Stages.All) for (int i = 0; i < 6; i++) Boards.Stage(s.Id).Add(new Result { Time = 168.4f + i * 2.37f, Date = DateTime.Now.AddDays(-i * 9), Tyres = i == 4 ? "gravel" : "tarmac", Abs = i % 4 / 3f, Traction = i % 2 / 3f, Stability = i == 5 ? 1 : 0, AutoGears = i % 2 == 0, Car = i % 3 == 0 ? Cars.All[1].FullName : "" });
         Boards.Rally().Add(new Result { Time = 352.9f, Date = DateTime.Now, Tyres = "tarmac", Abs = 0.67f, Traction = 0, Stability = 0, AutoGears = false });
         foreach (var style in new[] { PadStyle.PlayStation, PadStyle.Xbox, PadStyle.Keyboard })
         {
@@ -167,7 +177,7 @@ public partial class MenuCheck : Node
             front.Open(FrontEnd.Screen.Boards); await Shot($"{style}_5boards"); front.Open(FrontEnd.Screen.Home); await Down(); await Down(); await Yes(); await Shot($"{style}_6settings"); await Off();
         }
         // The results: a stage of a rally, then the end of it.
-        Current!.Front!.Open(FrontEnd.Screen.Modes); await Pick("Free drive"); await Pick("Test area", false); await Shot("test_area"); await Tap(JoyButton.B); await Pick("Rally"); await Leave("Start"); await DriveToFinish(); await Shot("finish_stage");
+        Current!.Front!.Open(FrontEnd.Screen.Modes); await Pick("Free drive"); await Pick("Test area", false); await Shot("test_area"); await Tap(JoyButton.B); await Pick("Rally"); await Pick("Stratos", false); await Tap(JoyButton.DpadRight); await Shot("delta_car"); await Leave("Start"); await Shot("delta_start"); await DriveToFinish(); await Shot("finish_stage");
         await Tap(JoyButton.Start); await Shot("pause_rally"); await Tap(JoyButton.B); await Leave("Next stage"); await DriveToFinish(); await Shot("finish_rally");
     }
 }

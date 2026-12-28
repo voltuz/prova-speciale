@@ -15,14 +15,20 @@ public partial class StageRun : Node
     public Controls Controls = null!;
     public Hud Hud = null!;
     public bool Saving = true;
+    public Settings Settings = null!;
 
     public Phase State { get; private set; }
     public float Clock { get; private set; }
     public float CountdownLeft { get; private set; }
     public float Distance { get; private set; }
     public readonly List<float> Splits = [];
+    /// <summary>The run to beat, driven by the ghost and used for split gaps, and the car it was driven with.</summary>
     public Record? Best { get; private set; }
+    public CarInfo BestCar { get; private set; } = Cars.All[0];
+    /// <summary>The finished run is the fastest with this car. It may still be slower than another car's.</summary>
     public bool NewBest { get; private set; }
+    readonly Dictionary<CarInfo, Record> _records = [];
+    bool _staged; // a check chose the ghost
 
     const float GhostStep = 0.1f;
     readonly List<float> _track = [];
@@ -42,22 +48,31 @@ public partial class StageRun : Node
     public Action Done = () => { };
     float _abs, _traction, _stability; bool _auto; // the strongest help at any moment of the run
 
-    public static Record? LoadBest(string stage)
+    public static Record? LoadBest(string stage, CarInfo car)
     {
-        string file = Boards.BestFile(stage);
+        string file = Boards.BestFile(stage, car);
         try { return File.Exists(file) ? JsonSerializer.Deserialize<Record>(File.ReadAllText(file)) : null; }
         catch (Exception e) when (e is JsonException or IOException) { GD.PushWarning($"Best time could not be read: {e.Message}"); return null; }
     }
 
     public override void _Ready()
     {
-        if (Saving) Best = LoadBest(World.Id);
+        if (Saving) foreach (var car in Cars.All) if (LoadBest(World.Id, car) is { } r) _records[car] = r;
         Board = Saving ? Boards.Stage(World.Id) : new Leaderboard(null);
         Restart();
     }
 
+    /// <summary>Picks the ghost by the player's setting: the fastest run with this car, or with any.</summary>
+    void PickGhost()
+    {
+        if (_staged) return;
+        var pick = _records.Where(r => Settings.GhostEver || r.Key == Car.Info).OrderBy(r => r.Value.Time).ToArray();
+        Best = pick.Length > 0 ? pick[0].Value : null; BestCar = pick.Length > 0 ? pick[0].Key : Car.Info;
+    }
+
     public void Restart()
     {
+        PickGhost();
         State = Phase.Countdown;
         CountdownLeft = 5;
         Clock = 0;
@@ -74,7 +89,7 @@ public partial class StageRun : Node
         _ghost = null;
         if (Best is { Ghost.Length: > 14 })
         {
-            _ghost = new CarModel(Car.Sim.Spec) { PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off, Visible = false };
+            _ghost = new CarModel(BestCar, BestCar == Car.Info ? Car.Sim.Spec : CarSpec.Parse(BestCar.Data, BestCar.Setups[0])) { PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off, Visible = false };
             _ghostLook = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/ghost.gdshader") };
             foreach (var n in _ghost.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
             {
@@ -88,6 +103,7 @@ public partial class StageRun : Node
     /// <summary>Starts again with the current drive as the ghost, a little ahead in time. For the automatic check.</summary>
     public void RaceThisRun(float ahead)
     {
+        _staged = true; BestCar = Car.Info;
         Best = new Record { Time = 999, Ghost = [.. _track.Skip((int)(ahead / GhostStep) * 7)] };
         Restart();
     }
@@ -129,15 +145,16 @@ public partial class StageRun : Node
     void Finish()
     {
         State = Phase.Finished;
-        NewBest = Best == null || Clock < Best.Time;
+        NewBest = !_records.TryGetValue(Car.Info, out var own) || Clock < own.Time;
         PreviousBest = Best?.Time;
         Last = new Result { Time = Clock, Splits = [.. Splits], Date = DateTime.Now, Car = Car.Sim.Spec.Name, Tyres = Car.Setup, Abs = _abs, Traction = _traction, Stability = _stability, AutoGears = _auto };
         Place = Board.Add(Last);
         if (Board.Trouble is { } t) GD.PushWarning($"Leaderboard {t}");
         if (NewBest)
         {
-            Best = new Record { Time = Clock, Splits = [.. Splits], Ghost = [.. _track] };
-            try { if (Saving) File.WriteAllText(Boards.BestFile(World.Id), JsonSerializer.Serialize(Best)); }
+            // It becomes the ghost at the next start.
+            var record = _records[Car.Info] = new Record { Time = Clock, Splits = [.. Splits], Ghost = [.. _track] };
+            try { if (Saving) File.WriteAllText(Boards.BestFile(World.Id, Car.Info), JsonSerializer.Serialize(record)); }
             catch (IOException e) { GD.PushWarning($"Best time could not be saved: {e.Message}"); }
         }
         Controls.Takeover = RollOut;

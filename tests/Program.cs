@@ -3,9 +3,12 @@ using System.Numerics;
 using RallySim;
 
 string data = Path.Combine(FindRoot(), "game", "data");
-string g4 = File.ReadAllText(Path.Combine(data, "stratos_gr4.json"));
+// "--car delta_gra" in front of other switches makes them measure that car. Without it, everything is about the Stratos.
+string measured = "stratos_gr4";
+if (args is ["--car", var chosenCar, ..]) { measured = chosenCar; args = args[2..]; }
+string g4 = File.ReadAllText(Path.Combine(data, measured + ".json")), delta = File.ReadAllText(Path.Combine(data, "delta_gra.json"));
 CarSpec Fit(string setup) => CarSpec.Parse(g4, setup);
-CarSpec G4(Surface s) => Fit(s.ToString().ToLowerInvariant()); // the right setup for a surface
+CarSpec G4(Surface s, string? car = null) => CarSpec.Parse(car ?? g4, s.ToString().ToLowerInvariant()); // the right setup for a surface
 CarSpec Road() => CarSpec.Parse(File.ReadAllText(Path.Combine(data, "stratos_road.json")));
 FuncGround Flat(Surface s) => FuncGround.Flat(s);
 CarInput Straight(Rig r, float throttle, float brake = 0) =>
@@ -16,19 +19,19 @@ float TimeTo(Rig r, float kmh, float max = 60)
     while (r.Kmh < kmh && r.Time < max) r.Step(Straight(r, 1));
     return r.Time;
 }
-float BrakeDistance(Surface s, float abs, string? setup = null)
+float BrakeDistance(Surface s, float abs, string? setup = null, string? car = null)
 {
-    var r = new Rig(setup == null ? G4(s) : Fit(setup), Flat(s), 100 / 3.6f); r.Car.Assists.Abs = abs; r.Car.RequestGear(3);
+    var r = new Rig(setup == null ? G4(s, car) : Fit(setup), Flat(s), 100 / 3.6f); r.Car.Assists.Abs = abs; r.Car.RequestGear(3);
     r.Run(0.3f, q => Straight(q, 0.2f));
     float z0 = r.S.Position.Z, v0 = r.Kmh;
     while (r.Speed > 0.3f && r.Time < 20) r.Step(Straight(r, 0, 1));
     return (z0 - r.S.Position.Z) * (100 / v0) * (100 / v0);
 }
 // Hold a 40 m radius circle and creep up in speed until the car can't.
-(float g, float balance) Skidpad(Surface s)
+(float g, float balance) Skidpad(Surface s, string? car = null)
 {
     const float R = 40;
-    var r = new Rig(G4(s), Flat(s), 6); r.S.Position.X = 0; float best = 0, bal = 0;
+    var r = new Rig(G4(s, car), Flat(s), 6); r.S.Position.X = 0; float best = 0, bal = 0;
     r.Run(40, q =>
     {
         var c = new Vector3(R, 0, 0); var p = q.S.Position; p.Y = 0;
@@ -42,9 +45,9 @@ float BrakeDistance(Surface s, float abs, string? setup = null)
 }
 
 // Turn in, brake to swing the tail, then release and drive out of it with on/off keys, like a player would.
-(float slide, float after, float spinFree) BrakeTurn(Surface s, float brake, float speed)
+(float slide, float after, float spinFree) BrakeTurn(Surface s, float brake, float speed, string? car = null)
 {
-    var r = new Rig(G4(s), Flat(s), speed); r.Car.RequestGear(speed > 20 ? 3 : 2); var f = new SteeringFilter(); float peak = 0, late = 0; bool caught = false;
+    var r = new Rig(G4(s, car), Flat(s), speed); r.Car.RequestGear(speed > 20 ? 3 : 2); var f = new SteeringFilter(); float peak = 0, late = 0; bool caught = false;
     r.Run(5, q =>
     {
         float b = q.Car.SlipAngle * 57.3f, a = MathF.Abs(b); peak = MathF.Max(peak, a); if (q.Time > 4) late = MathF.Max(late, a);
@@ -55,14 +58,14 @@ float BrakeDistance(Surface s, float abs, string? setup = null)
     });
     return (peak, late, r.Speed);
 }
-(bool, string) TailOut(Surface s, float speed, float brake = 0.6f)
+(bool, string) TailOut(Surface s, float speed, float brake = 0.6f, string? car = null)
 {
-    var (without, _, _) = BrakeTurn(s, 0, speed); var (slide, after, _) = BrakeTurn(s, brake, speed);
+    var (without, _, _) = BrakeTurn(s, 0, speed, car); var (slide, after, _) = BrakeTurn(s, brake, speed, car);
     return (slide > without + 5 && slide < 60 && after < 8, $"slide {without:F0} deg without brake, {slide:F0} with, {after:F0} after recovery");
 }
-(bool, string) StraightStop(Surface s, float abs)
+(bool, string) StraightStop(Surface s, float abs, string? car = null)
 {
-    var r = new Rig(G4(s), Flat(s), 28); r.Car.Assists.Abs = abs; r.Car.RequestGear(4); r.S.AngularVelocity = new(0, 0.05f, 0); float peak = 0;
+    var r = new Rig(G4(s, car), Flat(s), 28); r.Car.Assists.Abs = abs; r.Car.RequestGear(4); r.S.AngularVelocity = new(0, 0.05f, 0); float peak = 0;
     r.Run(6, q => { if (q.Speed > 3) peak = MathF.Max(peak, MathF.Abs(q.Car.SlipAngle) * 57.3f); return new CarInput { Brake = 1 }; });
     return (peak < 10, $"worst angle {peak:F1} deg, hands off");
 }
@@ -72,18 +75,18 @@ if (args is ["--wav", var folder])
     // Renders test sounds for analysis: steady notes, then a run through the gears with a lift at the end.
     void Save(string name, float seconds, Action<EngineSound, float> drive)
     {
-        const int Fs = 44100; var e = new EngineSound(Fs); int n = (int)(seconds * Fs); var l = new float[n]; var r = new float[n];
+        const int Fs = 44100; var e = new EngineSound(Fs, G4(Surface.Tarmac).Engine); int n = (int)(seconds * Fs); var l = new float[n]; var r = new float[n];
         for (int i = 0; i < n; i += 256) { drive(e, i / (float)Fs); int c = Math.Min(256, n - i); e.Fill(l.AsSpan(i, c), r.AsSpan(i, c)); }
         using var w = new BinaryWriter(File.Create(Path.Combine(folder, name + ".wav")));
         w.Write("RIFF"u8); w.Write(36 + n * 4); w.Write("WAVEfmt "u8); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(Fs); w.Write(Fs * 4); w.Write((short)4); w.Write((short)16); w.Write("data"u8); w.Write(n * 4);
         for (int i = 0; i < n; i++) { w.Write((short)(Math.Clamp(l[i], -1, 1) * 32000)); w.Write((short)(Math.Clamp(r[i], -1, 1) * 32000)); }
     }
     foreach (var (rpm, load) in new[] { (1100, 0.08f), (3000, 1f), (5000, 1f), (7800, 1f), (6000, 0f) })
-        Save($"steady_{rpm}_{load * 100:F0}", 2, (e, t) => { e.Rpm = rpm; e.Throttle = e.Load = load; });
+        Save($"steady_{rpm}_{load * 100:F0}", 2, (e, t) => { e.Rpm = rpm; e.Throttle = e.Load = load; e.Boost = rpm > 3500 ? load : 0; });
     var lim = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel)); lim.Car.Assists.AutoGears = false;
     Save("limiter", 5, (e, t) => { while (lim.Time < t) lim.Step(Straight(lim, 1)); lim.Car.Feed(e, lim.Speed, 0); });
     foreach (float pops in new[] { 0f, 0.5f, 1f })
-        Save($"lift_{pops * 100:F0}", 4, (e, t) => { e.Pops = pops; e.Throttle = e.Load = t < 1 ? 1 : 0; e.Rpm = t < 1 ? 7500 : MathF.Max(2200, 7500 - (t - 1) * 1900); });
+        Save($"lift_{pops * 100:F0}", 4, (e, t) => { e.Pops = pops; e.Throttle = e.Load = e.Boost = t < 1 ? 1 : 0; e.Rpm = t < 1 ? 7500 : MathF.Max(2200, 7500 - (t - 1) * 1900); });
     var rig = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel));
     Save("drive", 14, (e, t) =>
     {
@@ -305,6 +308,79 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         var r = new Rig(G4(Surface.Tarmac), Flat(Surface.Tarmac)); r.Car.Assists.AutoGears = r.Car.Assists.AutoClutch = false;
         r.Run(5, q => { if (q.Time > 3) q.Car.RequestGear(2); return new CarInput { Throttle = 0.6f, ClutchPedal = q.Time is > 2.9f and < 3.3f ? 1 : MathF.Max(0, 1 - q.Time) }; });
         return (r.Car.Gear == 2 && r.Kmh is > 40 and < 60, $"gear {r.Car.Gear}, {r.Kmh:F0} km/h");
+    }),
+    // --- The Delta: four-wheel drive and a turbo ---
+    ("Delta 0-100 km/h, revs held on the line, and quicker off it on gravel than the Stratos", () =>
+    {
+        float Go(Surface s, string car) { var r = new Rig(G4(s, car), Flat(s)); r.Run(3, _ => new CarInput { Throttle = 1, ClutchPedal = 1, Handbrake = 1, Brake = 1 }); float t0 = r.Time; while (r.Kmh < 100 && r.Time < 30) r.Step(new CarInput { Throttle = 1 }); return r.Time - t0; }
+        float tarmac = Go(Surface.Tarmac, delta), gravel = Go(Surface.Gravel, delta), two = Go(Surface.Gravel, g4);
+        return (tarmac is > 3.2f and < 4.2f && gravel is > 4f and < 5.2f && two - gravel > 1, $"tarmac {tarmac:F2} s, gravel {gravel:F2} s against {two:F2} s");
+    }),
+    ("Delta makes the published power and torque", () =>
+    {
+        var c = G4(Surface.Tarmac, delta); var peak = Enumerable.Range(20, 59).Select(k => k * 100f).MaxBy(n => n * c.TorqueAt(n, 1)); float hp = peak * c.TorqueAt(peak, 1) * MathF.Tau / 60 / 745.7f;
+        return (hp is > 326 and < 334 && peak is > 6500 and < 7300 && c.PeakTorque == 535, $"{hp:F0} bhp at {peak:F0} rpm, {c.PeakTorque} Nm");
+    }),
+    ("Delta drives all four wheels, a little more at the back", () =>
+    {
+        var r = new Rig(G4(Surface.Tarmac, delta), Flat(Surface.Tarmac), 24); r.Car.RequestGear(3); float front = 0, all = 0;
+        r.Run(2.5f, q => { if (q.Time > 1.5f) { front += q.Car.Wheels[0].ForceX + q.Car.Wheels[1].ForceX; all += q.Car.Wheels.Sum(w => w.ForceX); } return new CarInput { Throttle = 1 }; });
+        return (front / all is > 0.42f and < 0.52f && all > 0, $"{100 * front / all:F0}% at the front");
+    }),
+    ("Delta turbo lags low down, answers quickly higher up, and drops when you lift", () =>
+    {
+        // From cruising to full throttle in third at two speeds.
+        (float time, float lost) Lag(float rpm) { var spec = G4(Surface.Tarmac, delta); var r = new Rig(spec, Flat(Surface.Tarmac), rpm / 9.549f / spec.Ratio(3) * spec.WheelRadius); r.Car.Assists.AutoGears = false; r.Car.RequestGear(3); r.Run(0.6f, _ => new CarInput { Throttle = 0.08f });
+            float t0 = r.Time; while (r.Car.Boost < 0.8f && r.Time < 9) r.Step(new CarInput { Throttle = 1 }); float t = r.Time - t0; r.Run(1, _ => default); return (t, r.Car.Boost); }
+        var low = Lag(2600); var high = Lag(5000);
+        return (low.time is > 0.8f and < 2.5f && high.time is > 0.2f and < 0.8f && high.lost < 0.2f, $"{low.time:F2} s from 2600 rpm, {high.time:F2} s from 5000, {100 * high.lost:F0}% left a second after lifting");
+    }),
+    ("Delta braking swings the tail and it can be caught, tarmac", () => TailOut(Surface.Tarmac, 24, 0.35f, delta)),
+    ("Delta braking swings the tail and it can be caught, gravel", () => TailOut(Surface.Gravel, 22, 0.6f, delta)),
+    ("Delta stops straight and in a sensible distance", () =>
+    {
+        var (a, ta) = StraightStop(Surface.Tarmac, 0.5f, delta); var (b, tb) = StraightStop(Surface.Gravel, 0.5f, delta); float t = BrakeDistance(Surface.Tarmac, 0.5f, null, delta), g = BrakeDistance(Surface.Gravel, 0.5f, null, delta);
+        return (a && b && t is > 29 and < 38 && g is > 46 and < 62, $"{t:F0} m on tarmac, {g:F0} m on gravel; {ta}; {tb}");
+    }),
+    ("Delta corners hard and pushes on a little at the limit", () =>
+    {
+        var (t, bt) = Skidpad(Surface.Tarmac, delta); var (g, bg) = Skidpad(Surface.Gravel, delta);
+        return (t is > 0.95f and < 1.25f && g is > 0.55f and < 0.85f && bt > 0.1f && bg > 0.1f, $"tarmac {t:F2} g, gravel {g:F2} g, front minus rear slip {bt:F2} and {bg:F2}");
+    }),
+    ("Delta loads its front wheels when braking and dives visibly", () =>
+    {
+        var r = new Rig(G4(Surface.Gravel, delta), Flat(Surface.Gravel), 25); r.Car.RequestGear(3); r.Run(1, q => Straight(q, 0.2f)); float Front() => r.Car.Wheels[0].Load + r.Car.Wheels[1].Load; float before = Front(), most = 0, dive = 0;
+        r.Run(1, q => { most = MathF.Max(most, Front()); dive = MathF.Max(dive, MathF.Asin(-q.Fwd.Y) * 57.3f); return Straight(q, 0, 1); });
+        return (dive is > 2.5f and < 5.5f && most > before * 1.2f, $"{dive:F1} deg, front {before / 9.81f:F0} to {most / 9.81f:F0} kg");
+    }),
+    ("Delta is calmer than the Stratos on a floored throttle, and the helps still work", () =>
+    {
+        float Slide(string car, Action<Assists>? set = null) { var r = new Rig(G4(Surface.Gravel, car), Flat(Surface.Gravel), 14); r.Car.Assists.AutoGears = false; set?.Invoke(r.Car.Assists); r.Car.RequestGear(2); float m = 0; r.Run(3.5f, q => { m = MathF.Max(m, MathF.Abs(q.Car.SlipAngle) * 57.3f); return new CarInput { Throttle = q.Time > 0.8f ? 1 : 0.2f, Steer = 0.12f }; }); return m; }
+        float four = Slide(delta), two = Slide(g4), tc = Slide(delta, a => a.Traction = 1), st = Slide(delta, a => a.Stability = 1);
+        return (four < two / 2 && tc < four && st < four, $"slide {four:F0} deg against {two:F0}, {tc:F0} with traction control, {st:F0} with stability");
+    }),
+    ("Delta handbrake swings the tail, and the car settles after a kick at 180 km/h", () =>
+    {
+        var r = new Rig(G4(Surface.Tarmac, delta), Flat(Surface.Tarmac), 16); r.Car.RequestGear(2); float slip = 0; r.Run(1.6f, q => { slip = MathF.Max(slip, MathF.Abs(q.Car.SlipAngle) * 57.3f); return new CarInput { Handbrake = q.Time > 0.3f ? 1 : 0, Steer = 0.35f }; });
+        var k = new Rig(G4(Surface.Tarmac, delta), Flat(Surface.Tarmac), 50); k.Car.RequestGear(5); float early = 0, late = 0;
+        k.Run(5, q => { float y = MathF.Abs(q.YawRate); if (q.Time < 2) early = MathF.Max(early, y); if (q.Time > 4) late = MathF.Max(late, y); return new CarInput { Throttle = 0.6f, Steer = q.Time is > 1f and < 1.2f ? 0.03f : 0 }; });
+        return (slip > 25 && early > 0.05f && late < early * 0.1f, $"{slip:F0} deg on tarmac; yaw {early:F2} then {late:F4} rad/s");
+    }),
+    ("Delta sound: a four's note that follows the revs, a whistle with boost, and it never breaks", () =>
+    {
+        const int Fs = 44100, N = 32768; var l = new float[N]; var r = new float[N]; bool ok = true; var text = new List<string>();
+        float Power(float hz, float wide = 0) { float best = 0; for (float f = hz - wide; f <= hz + wide; f += 1.4f) { double a = 0, b = 0; for (int i = 0; i < N; i++) { double w = 0.5 - 0.5 * Math.Cos(Math.Tau * i / N), p = Math.Tau * f * i / Fs; a += l[i] * w * Math.Cos(p); b += l[i] * w * Math.Sin(p); } best = MathF.Max(best, (float)(a * a + b * b)); if (wide == 0) break; } return best; }
+        foreach (int rpm in new[] { 2500, 4500, 7000 })
+        {
+            var e = new EngineSound(Fs, "I4 turbo") { Rpm = rpm, Throttle = 1, Load = 1, Boost = 1 }; for (int i = 0; i < 4; i++) e.Fill(l, r);
+            float order = Enumerable.Range(1, 40).Select(k => k * 0.5f).MaxBy(k => Power(k * rpm / 60)), peak = l.Max(MathF.Abs), rms = MathF.Sqrt(l.Average(x => x * x));
+            ok &= order % 2 == 0 && peak < 1 && rms is > 0.03f and < 0.6f; text.Add($"{rpm} rpm order {order}, level {rms:F2}");
+        }
+        var quiet = new EngineSound(Fs, "I4 turbo") { Rpm = 5000, Throttle = 1, Load = 1 }; for (int i = 0; i < 4; i++) quiet.Fill(l, r); float without = Power(7500, 40);
+        var blown = new EngineSound(Fs, "I4 turbo") { Rpm = 5000, Throttle = 1, Load = 1, Boost = 1 }; for (int i = 0; i < 4; i++) blown.Fill(l, r); float with = Power(7500, 40); ok &= with > without * 10; text.Add($"whistle {10 * MathF.Log10(with / without):F0} dB up");
+        var rng = new Random(2); var x = new EngineSound(Fs, "I4 turbo"); var a = new float[512]; var b = new float[512];
+        for (int i = 0; i < 500; i++) { x.Rpm = rng.Next(0, 9000); x.Throttle = rng.Next(2); x.Load = rng.NextSingle(); x.Boost = rng.NextSingle(); x.Slide = rng.NextSingle(); x.Speed = rng.Next(60); x.Pops = 1; x.Fill(a, b); foreach (float v in a) ok &= float.IsFinite(v) && MathF.Abs(v) <= 1; }
+        return (ok, string.Join("; ", text));
     }),
     ("engine note follows the revs", () =>
     {

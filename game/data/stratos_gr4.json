@@ -33,6 +33,7 @@
   "clutchTorque": 420,       // [E]
 
   "gears": [3.143, 2.240, 1.762, 1.417, 1.154], // [S p9] the "Rally" set
+  "gearTeeth": [14, 17, 21, 24, 26], "dropTeeth": 30, // [S p9] driving gears, for the gear whine
   "reverse": 3.3,            // [S p9]
   "dropGear": 1.10,          // [S p9] options 0.937, 1.100, 1.375
   "finalDrive": 3.824,       // [S p9] options 3.824, 3.42

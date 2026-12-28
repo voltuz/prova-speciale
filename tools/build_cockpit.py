@@ -147,9 +147,10 @@ def lever():
     m = Mesh(); m.tube("metal", (0, 0, 0), (0, .20, -.03), .007, .006, 6); m.tube("white", (0, .185, -.028), (0, .225, -.034), .012, .022, 8); m.tube("white", (0, .225, -.034), (0, .245, -.037), .022, .010, 8, cap="white")
     return m
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-for name, mesh, deg in (("Cockpit", cabin(), 30), ("SteeringWheel", steering_wheel(), 60), ("GearLever", lever(), 60)):
-    export(mesh.build(name, deg), os.path.join(ROOT, "game", "models", {"Cockpit": "cockpit", "SteeringWheel": "steering_wheel", "GearLever": "gear_lever"}[name] + ".glb"))
-json.dump({"eye": EYE, "wheel": [DX, .674, .895], "wheelTilt": -18, "lever": [-.030, .325, .985],
-           "gauges": [dict(name=n, at=[x, y, DZ + .012], length=r * .80, start=a, end=b, min=lo, max=hi) for n, x, y, r, a, b, lo, hi in GAUGES]},
-          open(os.path.join(ROOT, "game", "data", "cockpit.json"), "w"), indent=1)
+if __name__ == "__main__":
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for name, mesh, deg in (("Cockpit", cabin(), 30), ("SteeringWheel", steering_wheel(), 60), ("GearLever", lever(), 60)):
+        export(mesh.build(name, deg), os.path.join(ROOT, "game", "models", {"Cockpit": "cockpit", "SteeringWheel": "steering_wheel", "GearLever": "gear_lever"}[name] + ".glb"))
+    json.dump({"eye": EYE, "wheel": [DX, .674, .895], "wheelTilt": -18, "lever": [-.030, .325, .985],
+               "gauges": [dict(name=n, at=[x, y, DZ + .012], length=r * .80, start=a, end=b, min=lo, max=hi) for n, x, y, r, a, b, lo, hi in GAUGES]},
+              open(os.path.join(ROOT, "game", "data", "cockpit.json"), "w"), indent=1)

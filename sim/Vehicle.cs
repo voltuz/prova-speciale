@@ -99,6 +99,8 @@ public sealed class Vehicle
     public bool IgnitionCut { get; private set; }
     /// <summary>Torque the front tyres feed back to the steering, Nm. Positive pulls to the right.</summary>
     public float SteerTorque { get; private set; }
+    /// <summary>Turbo pressure, 0 to 1 of its full boost. Always 0 without a turbo.</summary>
+    public float Boost { get; private set; }
     public float ForwardSpeed { get; private set; }
     /// <summary>Angle between where the car points and where it goes, rad. Positive = moving to its right.</summary>
     public float SlipAngle { get; private set; }
@@ -135,7 +137,7 @@ public sealed class Vehicle
         _shiftTimer = _shiftCooldown = _reverseTimer = _overRevTimer = _limiterTimer = 0;
         _tractionGain = _stabilityGain = 1;
         IgnitionCut = false;
-        Throttle = 0;
+        Throttle = Boost = 0;
         foreach (var w in Wheels) { w.Omega = w.Ux = w.Uy = 0; w.AbsGain = 1; w.Bump = 0; w.Compression = Spec.DroopTravel; }
     }
 
@@ -218,12 +220,14 @@ public sealed class Vehicle
     /// <summary>Hands the sound everything it needs to know about this moment.</summary>
     public void Feed(EngineSound sound, float speed, float cabin)
     {
-        // Tooth counts of the driving gears: rally set and drop gear from page 9 of the homologation form.
-        ReadOnlySpan<int> teeth = [14, 17, 21, 24, 26];
+        var teeth = Spec.GearTeeth;
         sound.GearTeethPerRev = teeth[Math.Clamp(Gear, 1, teeth.Length) - 1] / Spec.DropGear;
+        // The Stratos has a drop gear on the crank; a gearbox without one is followed by the pinion of the final drive.
+        sound.DropTeethPerRev = Spec.AllWheelDrive ? Spec.DropTeeth / Spec.Gears[Math.Clamp(Gear, 1, Spec.Gears.Length) - 1] : Spec.DropTeeth;
+        sound.Boost = Boost;
         sound.Rpm = Rpm;
         sound.Throttle = Throttle;
-        sound.Load = IgnitionCut ? 0 : Throttle * Spec.TorqueAt(Rpm) / 257f;
+        sound.Load = IgnitionCut ? 0 : Throttle * FullTorque(Rpm) / Spec.PeakTorque;
         sound.Speed = speed;
         sound.Cabin = cabin;
         float slide = 0; int gravel = 0;
@@ -354,7 +358,7 @@ public sealed class Vehicle
         if (Assists.Traction > 0 && Gear != 0)
         {
             float tyreSlip = 0;
-            for (int i = 2; i < 4; i++)
+            for (int i = Spec.AllWheelDrive ? 0 : 2; i < 4; i++)
             {
                 var w = Wheels[i];
                 if (w.Grounded && w.SlipX * Gear > 0.15f) tyreSlip = MathF.Max(tyreSlip, w.SlipTotal);
@@ -382,15 +386,73 @@ public sealed class Vehicle
         }
         if (_shiftTimer > 0 || Gear == 0 || input.Handbrake > 0.5f) { ClutchGrip = 0; return; }
         float shaft = wheelRpm * MathF.Abs(Spec.Ratio(Gear));
-        float hi = 2600 + 2600 * Throttle;
-        float slip = Smooth((Rpm - Spec.IdleRpm * 1.15f) / (hi - Spec.IdleRpm * 1.15f));
+        float lo = Spec.IdleRpm * 1.15f, hi = 2600 + 2600 * Throttle;
+        if (Spec.Turbo)
+        {
+            // Setting off with a turbo, a driver lets the clutch slip until the engine is up where the boost is.
+            lo += (Spec.SpoolRpm[0] + 700 - lo) * Throttle; hi = 2600 + (Spec.SpoolRpm[1] - 1000) * Throttle;
+        }
+        float slip = Smooth((Rpm - lo) / (hi - lo));
         ClutchGrip = MathF.Max(slip, Smooth((shaft - 1500) / 1500));
     }
 
     static float Smooth(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 
+    float FullTorque(float rpm) => Spec.Turbo ? Spec.TorqueAt(rpm, Boost) : Spec.TorqueAt(rpm);
+
+    /// <summary>
+    /// The turbo needs exhaust gas to spin up: it only builds pressure on the throttle, slowly at low revs and quickly at
+    /// high ones, and loses it within moments when the driver lifts off.
+    /// </summary>
+    void Spool(float dt)
+    {
+        float from = Spec.SpoolRpm[0], full = Spec.SpoolRpm[1], rpm = Rpm;
+        float want = Throttle * Smooth((rpm - from) / (full - from));
+        float time = want > Boost ? Spec.SpoolTime * Math.Clamp(full / MathF.Max(rpm, 1000), 0.45f, 2.2f) : Spec.SpoolDown;
+        Boost += (want - Boost) * (1 - MathF.Exp(-dt / time));
+    }
+
+    /// <summary>Holds two wheels, or two axles, together with a limited torque impulse.</summary>
+    static void Lock(ref float a, ref float b, float inertia, float cap)
+    {
+        float j = Math.Clamp((a - b) * inertia / 2, -cap, cap);
+        a -= j / inertia; b += j / inertia;
+    }
+
+    /// <summary>
+    /// Engine to four wheels: clutch, centre differential with its fixed split and coupling, then one differential per axle.
+    /// The centre is an epicyclic gear, so its input turns at the axle speeds weighted by their share of the torque.
+    /// </summary>
+    void DriveAll(float h, float ratio, in CarInput input)
+    {
+        float iw = Spec.WheelInertia, ie = Spec.EngineInertia, sf = Spec.FrontShare, sr = 1 - sf, carried = 0;
+        Wheel fl = Wheels[0], fr = Wheels[1], rl = Wheels[2], rr = Wheels[3];
+        if (ratio != 0 && ClutchGrip > 0)
+        {
+            float shaft = sf * (fl.Omega + fr.Omega) / 2 + sr * (rl.Omega + rr.Omega) / 2;
+            float j = (EngineOmega - ratio * shaft) / (1 / ie + ratio * ratio * (sf * sf + sr * sr) / (2 * iw));
+            float cap = Spec.ClutchTorque * ClutchGrip * h;
+            j = Math.Clamp(j, -cap, cap);
+            EngineOmega = MathF.Max(0, EngineOmega - j / ie);
+            float toWheels = j * ratio * (j * ratio * shaft > 0 ? Spec.DriveEfficiency : 1);
+            fl.Omega += toWheels * sf / 2 / iw; fr.Omega += toWheels * sf / 2 / iw;
+            rl.Omega += toWheels * sr / 2 / iw; rr.Omega += toWheels * sr / 2 / iw;
+            carried = MathF.Abs(toWheels) / h;
+        }
+
+        // Centre coupling: takes from the faster axle and gives to the slower one.
+        float front = (fl.Omega + fr.Omega) / 2, rear = (rl.Omega + rr.Omega) / 2, f0 = front, r0 = rear;
+        float hold = (Spec.CentrePreload + Spec.CentreViscous * MathF.Abs(front - rear)) * (input.Handbrake > 0.3f ? Spec.CentreHandbrake : 1);
+        Lock(ref front, ref rear, 2 * iw, hold * h);
+        fl.Omega += front - f0; fr.Omega += front - f0; rl.Omega += rear - r0; rr.Omega += rear - r0;
+
+        Lock(ref fl.Omega, ref fr.Omega, iw, (Spec.FrontDiffPreload + Spec.FrontDiffLock * carried * sf) * h);
+        Lock(ref rl.Omega, ref rr.Omega, iw, (Spec.DiffPreload + Spec.DiffLock * carried * sr) * h);
+    }
+
     void Drivetrain(float dt, in CarInput input)
     {
+        if (Spec.Turbo) Spool(dt);
         float h = dt / Substeps, r = Spec.WheelRadius, iw = Spec.WheelInertia, ie = Spec.EngineInertia;
         float ratio = Spec.Ratio(Gear), eff = Spec.DriveEfficiency;
         Wheel rl = Wheels[2], rr = Wheels[3];
@@ -421,7 +483,7 @@ public sealed class Vehicle
             float rpm = Rpm;
             if (!IgnitionCut && rpm > Spec.LimiterRpm) { IgnitionCut = true; _limiterTimer = 0.080f; }
             float drag = (20 + rpm * 0.0070f) * (1 - Throttle);
-            float te = IgnitionCut ? -(20 + rpm * 0.0070f) : Spec.TorqueAt(rpm) * Throttle - drag;
+            float te = IgnitionCut ? -(20 + rpm * 0.0070f) : FullTorque(rpm) * Throttle - drag;
             if (rpm < Spec.IdleRpm) te += (Spec.IdleRpm - rpm) * 0.25f + drag;
             EngineOmega = MathF.Max(0, EngineOmega + te / ie * h);
 
@@ -433,7 +495,8 @@ public sealed class Vehicle
 
             // Clutch and gears: an impulse that locks the two sides, limited by what the clutch can hold.
             float carried = 0;
-            if (ratio != 0 && ClutchGrip > 0)
+            if (Spec.AllWheelDrive) DriveAll(h, ratio, input);
+            else if (ratio != 0 && ClutchGrip > 0)
             {
                 float rel = EngineOmega - ratio * (rl.Omega + rr.Omega) / 2;
                 float j = rel / (1 / ie + ratio * ratio / (2 * iw));
@@ -447,6 +510,7 @@ public sealed class Vehicle
             }
 
             // Plate-type limited-slip differential
+            if (!Spec.AllWheelDrive)
             {
                 float cap = (Spec.DiffPreload + Spec.DiffLock * carried) * h;
                 float j = Math.Clamp((rl.Omega - rr.Omega) * iw / 2, -cap, cap);

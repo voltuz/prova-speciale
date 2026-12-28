@@ -1,0 +1,59 @@
+using Godot;
+using RallySim;
+
+namespace RallyGame;
+
+/// <summary>Everything the game needs to know about a car besides its physics, which is in its data file.</summary>
+public sealed class CarInfo(string id, string name, string data)
+{
+    /// <summary>Id is used in saved files. Name is the short one for lists.</summary>
+    public readonly string Id = id, Name = name;
+    /// <summary>The numbers of the car, as text for CarSpec.</summary>
+    public readonly string Data = Godot.FileAccess.GetFileAsString($"res://data/{data}.json");
+    /// <summary>Models in res://models, without their ending.</summary>
+    public string Body = "", Wheel = "", Livery = "", Cockpit = "", SteeringWheel = "", GearLever = "", Dials = "";
+    /// <summary>Where gauges and controls sit: a file in res://data.</summary>
+    public string Cabin = "";
+    /// <summary>Collision boxes: size, and the height of the centre above the ground and its distance behind the centre of gravity.</summary>
+    public (Vector3 size, float up, float back)[] Boxes = [];
+    /// <summary>Where the lever stands in each gear: columns to the right, -1 forward and 1 back.</summary>
+    public Dictionary<int, (int x, int z)> Gate = [];
+    /// <summary>End of the rev bar on screen.</summary>
+    public float RevScale = 9000;
+    /// <summary>Colours that differ from CarModel's palette.</summary>
+    public Dictionary<string, Color> Colours = [];
+
+    string[]? _setups;
+    public string[] Setups => _setups ??= CarSpec.SetupNames(Data);
+    string? _full;
+    /// <summary>The full name in the data file, which the leaderboards store.</summary>
+    public string FullName => _full ??= CarSpec.Parse(Data, Setups[0]).Name;
+}
+
+/// <summary>The one list of cars.</summary>
+public static class Cars
+{
+    public static readonly CarInfo[] All =
+    [
+        new("stratos", "Stratos", "stratos_gr4")
+        {
+            Body = "stratos", Wheel = "wheel", Livery = "livery_alitalia", Cockpit = "cockpit", SteeringWheel = "steering_wheel", GearLever = "gear_lever", Dials = "dials", Cabin = "cockpit",
+            Boxes = [(new(1.70f, 0.46f, 3.6f), 0.46f, 0), (new(1.15f, 0.42f, 1.4f), 0.88f, 0.05f)], // the low wedge body and the cabin
+            // Dog-leg gate: first is left and back, second to fifth form the H, reverse is left and forward.
+            Gate = new() { [-1] = (-1, -1), [1] = (-1, 1), [2] = (0, -1), [3] = (0, 1), [4] = (1, -1), [5] = (1, 1) },
+        },
+        new("delta", "Delta", "delta_gra")
+        {
+            Body = "delta", Wheel = "delta_wheel", Livery = "livery_martini", Cockpit = "delta_cockpit", SteeringWheel = "delta_steering_wheel", GearLever = "delta_gear_lever", Dials = "dials_delta", Cabin = "cockpit_delta",
+            Boxes = [(new(1.72f, 0.56f, 3.85f), 0.54f, 0.09f), (new(1.22f, 0.42f, 1.9f), 1.10f, 0.66f)],
+            // The six-speed gate on page 6 of the FIA form: odd gears forward, reverse far right and forward.
+            Gate = new() { [1] = (-1, -1), [2] = (-1, 1), [3] = (0, -1), [4] = (0, 1), [5] = (1, -1), [6] = (1, 1), [-1] = (2, -1) },
+            RevScale = 8000,
+            Colours = new() { ["rim"] = new("ecebe4"), ["belt"] = new("b01c1c"), ["dash"] = new("4b4c50"), ["pad"] = new("333438"), ["lining"] = new("8d8c86"), ["cloth"] = new("5a5b60"), ["floor"] = new("4c4a30"), ["metal"] = new("a2a3a6") },
+        },
+    ];
+    /// <summary>The car with this id. Unknown ones give the first car.</summary>
+    public static CarInfo Find(string? id) => All.FirstOrDefault(c => c.Id == id) ?? All[0];
+    /// <summary>The car a saved result names. Results from before there were two cars were all driven with the first.</summary>
+    public static CarInfo Of(Result r) => All.FirstOrDefault(c => c.FullName == r.Car) ?? All[0];
+}

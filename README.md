@@ -1,6 +1,6 @@
 # Rally Game
 
-A PS1-inspired simcade rally game with one car, the Lancia Stratos HF Group 4. Personal project.
+A PS1-inspired simcade rally game with two cars, the Lancia Stratos HF Group 4 and the Lancia Delta HF Integrale Evoluzione Group A. Personal project.
 
 - **Play:** double-click `play.bat`. It builds `build/Rally Game/Rally Game.exe` when something changed, then starts it. The exe also works on its own.
 - **Check everything:** `sh check.sh` in Git Bash. Add `shots <folder>` to save pictures too.
@@ -13,13 +13,14 @@ A PS1-inspired simcade rally game with one car, the Lancia Stratos HF Group 4. P
 - `sim/`: car physics in plain C#, no engine code
 - `tests/`: physics tests, run without Godot
 - `game/`: the Godot 4.8 project
-- `game/data/stratos_gr4.json`: the car's numbers. Each one is marked as sourced or estimated; edit and restart to try changes.
+- `game/data/stratos_gr4.json`, `delta_gra.json`: the cars' numbers. Each one is marked as sourced or estimated; edit and restart to try changes.
 - `game/data/stages/`: one file per stage. A stage is a list of road pieces (length, bend, gradient, width, roughness, what is on each side); the game builds land, scenery, spectators and pace notes from it.
 - `game/textures/stage_*.png`: the photos in the stage menu, taken by the game itself (command in `CLAUDE.md`).
 - `tools/paint_stage.py`: paints the road, ground, house and sign textures.
 - `tools/build_stratos.py`: builds the car model. Rerun it in Blender after changing a shape (command at the top of the file).
 - `tools/build_cockpit.py` and `tools/paint_dials.py`: build the cabin and draw its gauges.
-- `tools/paint_livery.py`: draws the livery texture (needs Python with Pillow).
+- `tools/build_delta.py`, `build_delta_cockpit.py`, `paint_delta.py`: the same for the Delta.
+- `tools/paint_livery.py`: draws the Stratos livery (needs Python with Pillow).
 - `tools/paint_icon.py`: draws the app icon and start screen.
 - `reference/`: photos and the FIA form. Local only, never committed or shipped.
 
@@ -27,4 +28,4 @@ A PS1-inspired simcade rally game with one car, the Lancia Stratos HF Group 4. P
 The number lives in `game/project.godot` (`config/version`) and shows in the menu. Each version has an entry in `CHANGELOG.md` and a git tag such as `v0.0.1`.
 
 ## Before any public release
-The Lancia, Stratos and sponsor names and logos would need replacing or licensing. The licence notices of the engine (Godot, MIT) and libraries must be included with the game; the game itself shows no engine branding.
+The Lancia, Stratos, Delta, Martini and other sponsor names and logos would need replacing or licensing. The licence notices of the engine (Godot, MIT) and libraries must be included with the game; the game itself shows no engine branding.

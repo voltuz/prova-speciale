@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 (2026-12-28)
+- **Second car:** Lancia Delta HF Integrale Evoluzione, the "Deltona", as the Group A works car of 1992 in Martini colours: number 3, Auriol and Occelli, 1000 Lakes. Own body, cabin, tyres and setups, with gearbox and dimensions from the FIA form.
+- **Four-wheel drive:** centre differential with 47% front and 53% rear and a coupling that holds the axles together, plus one differential per axle. Off the line on gravel it leaves the Stratos behind; braking still swings the tail.
+- **Turbo:** 330 hp, with lag you can feel below about 3,500 rpm. A thin orange line under the revs and a gauge in the cabin show the boost. Holding the revs on the start line builds it up.
+- **Sound:** a four-cylinder with turbo whistle, and a flutter when you lift off.
+- **Choosing:** pick the car before the start; each stage and the rally remember yours. One car drives a whole rally.
+- **Leaderboards:** shared by both cars, with a new column for the car. All your times so far count as Stratos times.
+- **Ghost:** a setting chooses your fastest run with this car or with any car. The best run of each car is kept, and the ghost looks like the car that drove it.
+- **Controls:** a sixth gear for H-shifters.
+- **Car screen:** power is now given in bhp like the sources, so the Stratos shows 266 instead of 269 hp. The car itself is unchanged.
+
 ## 0.2.0 (2026-12-28)
 - **Main menu:** the game now opens in a garage with the car on a turntable. Choose a mode, a stage and tyres; your last choices are preselected. The pause menu leads back there.
 - **Modes:** time trial as before; rally, every stage in a row with times added up; free drive without a clock.

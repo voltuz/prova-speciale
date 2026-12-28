@@ -8,6 +8,8 @@ namespace RallyGame;
 public partial class PlayerCar : RigidBody3D, IGround
 {
     public Vehicle Sim { get; private set; } = null!;
+    /// <summary>Which car this is. Set before it enters the scene.</summary>
+    public CarInfo Info = Cars.All[0];
     public CarInput LastInput { get; private set; }
     public Controls Controls = null!;
     public ForceFeedback Ffb = null!;
@@ -22,8 +24,6 @@ public partial class PlayerCar : RigidBody3D, IGround
     readonly HandWheel _handWheel = new();
     Transform3D? _teleport;
     string _json = "";
-    /// <summary>The numbers of the car, as text for CarSpec.</summary>
-    public static string Data => Godot.FileAccess.GetFileAsString("res://data/stratos_gr4.json");
     public string[] Setups { get; private set; } = [];
     public string Setup { get; private set; } = "gravel";
     /// <summary>Smoothed acceleration in g: X = to the right, Y = forward. Cameras use it to show weight moving.</summary>
@@ -35,7 +35,7 @@ public partial class PlayerCar : RigidBody3D, IGround
 
     public override void _Ready()
     {
-        _json = Data;
+        _json = Info.Data;
         Setups = CarSpec.SetupNames(_json);
         var spec = CarSpec.Parse(_json, Setup);
         Sim = new Vehicle(spec);
@@ -46,15 +46,14 @@ public partial class PlayerCar : RigidBody3D, IGround
         CanSleep = false;
         PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.35f, Bounce = 0.05f };
 
-        // Two boxes: the low wedge body and the cabin. Body origin is the centre of gravity.
+        // Boxes for body and cabin. The body's origin is the centre of gravity.
         float ground = -(spec.CgHeight - spec.RideHeight);
-        AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.70f, 0.46f, 3.6f) }, Position = new(0, ground + 0.46f, 0.0f) });
-        AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.15f, 0.42f, 1.4f) }, Position = new(0, ground + 0.88f, 0.05f) });
+        foreach (var (size, up, back) in Info.Boxes) AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size }, Position = new(0, ground + up, back) });
 
         _ray = new PhysicsRayQueryParameters3D { Exclude = [GetRid()] };
-        Model = new CarModel(spec);
+        Model = new CarModel(Info, spec);
         AddChild(Model);
-        Cockpit = new Cockpit(spec) { Visible = false };
+        Cockpit = new Cockpit(Info, spec) { Visible = false };
         AddChild(Cockpit);
         for (int i = 0; i < 4; i++)
         {
@@ -69,7 +68,7 @@ public partial class PlayerCar : RigidBody3D, IGround
         for (int i = 0; i < 4; i++)
         {
             _spin[i]?.QueueFree();
-            _spin[i] = CarModel.Wheel(Sim.Spec, i < 2, i % 2 == 0);
+            _spin[i] = CarModel.Wheel(Info, Sim.Spec, i < 2, i % 2 == 0);
             _hubs[i].AddChild(_spin[i]);
         }
     }

@@ -54,7 +54,7 @@ public partial class Main : Node3D
         {
             // The game starts in the main menu; the checks and "--track" go straight to a place.
             string? track = Array.IndexOf(args, "--track") is var t and >= 0 ? args[t + 1] : _checking ? Stages.Test : Settings.FileOverride != null ? _settings.Track : null;
-            if (track != null) _next = new(track == Stages.Test ? Mode.Free : Mode.Trial, track);
+            if (track != null) _next = new(track == Stages.Test ? Mode.Free : Mode.Trial, track, null, Array.IndexOf(args, "--car") is var c and >= 0 ? args[c + 1] : _checking ? Cars.All[0].Id : _settings.Car);
             _started = true;
         }
         _session = _next;
@@ -87,7 +87,7 @@ public partial class Main : Node3D
         AddChild(world);
         _world = !Godot.FileAccess.FileExists($"res://data/stages/{_session.Track}.json") ? new TestArea() : new StageWorld(_session.Track) { Crowd = _settings.Crowd, OnRoad = _settings.InTheRoad };
         world.AddChild(_world);
-        _car = new PlayerCar { Controls = _controls, Ffb = _ffb, Settings = _settings, World = _world };
+        _car = new PlayerCar { Info = Cars.Find(_session.Car), Controls = _controls, Ffb = _ffb, Settings = _settings, World = _world };
         world.AddChild(_car);
         _car.Fit(_session.Tyres is { } tyres && _car.Setups.Contains(tyres) ? tyres : _world.BestSetup);
         _car.GlobalTransform = _world.StartPose;
@@ -103,7 +103,7 @@ public partial class Main : Node3D
             stage.CarNow = () => { var t = _car.GetGlobalTransformInterpolated(); return (t.Origin, t.Basis.Orthonormalized(), _car.LinearVelocity); };
             if (_session.Mode != Mode.Free)
             {
-                _run = new StageRun { Car = _car, World = stage, Controls = _controls, Hud = _hud, Saving = !_checking, Done = Finished };
+                _run = new StageRun { Car = _car, World = stage, Controls = _controls, Hud = _hud, Settings = _settings, Saving = !_checking, Done = Finished };
                 world.AddChild(_run);
                 _hud.Run = _run;
             }
@@ -214,14 +214,15 @@ public partial class Main : Node3D
     // --- From one place to the next ---
 
     /// <summary>Loads a place directly, without the menus: a time trial, or a free drive in the test area.</summary>
-    public void Go(string track) => Load(new(track == Stages.Test ? Mode.Free : Mode.Trial, track));
+    public void Go(string track) => Load(new(track == Stages.Test ? Mode.Free : Mode.Trial, track, null, _session?.Car ?? Cars.All[0].Id));
 
     /// <summary>Starts what the player chose in the main menu and remembers it for next time.</summary>
     void Drive(Session choice)
     {
-        _settings.Mode = choice.Mode;
+        string key = choice.Mode == Mode.Rally ? "rally" : choice.Track;
+        _settings.Mode = choice.Mode; _settings.Car = _settings.Cars[key] = choice.Car;
         if (choice.Mode != Mode.Rally) _settings.Track = choice.Track;
-        if (choice.Tyres != null) _settings.Tyres[choice.Mode == Mode.Rally ? "rally" : choice.Track] = choice.Tyres;
+        if (choice.Tyres != null) _settings.Tyres[key] = choice.Tyres;
         _rally = choice.Mode == Mode.Rally ? new Rally() : null;
         Load(_rally != null ? choice with { Track = _rally.Route[0].Id } : choice);
     }
@@ -258,7 +259,7 @@ public partial class Main : Node3D
         {
             Run = run, Rally = rally, RallyPlace = place, RallyBoard = board, Setups = _car.Setups, Home = Home, Pause = () => Pause(true),
             Again = () => { if (rally != null) { _rally = new Rally(); Load(_session! with { Track = _rally.Route[0].Id, Tyres = _car.Setup }); } else Restart(); },
-            Next = tyres => Load(new(Mode.Rally, rally!.Next!.Id, tyres)),
+            Next = tyres => Load(new(Mode.Rally, rally!.Next!.Id, tyres, _car.Info.Id)),
         };
         _hud.Visible = false; // the panel says it all
         _hud.GetParent().AddChild(_finish);

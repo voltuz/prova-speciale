@@ -45,7 +45,7 @@ public sealed class Controls(Settings settings)
     public static readonly string[] Actions =
     [
         "Throttle", "Brake", "Steer left", "Steer right", Wheel, "Handbrake", "Clutch", "Shift up", "Shift down",
-        "Gear 1", "Gear 2", "Gear 3", "Gear 4", "Gear 5", "Gear R", "Camera", "Look back", "Look left", "Look right", "Look up", "Look down", "Reset car", "Change tyres", "Next surface", "Telemetry",
+        "Gear 1", "Gear 2", "Gear 3", "Gear 4", "Gear 5", "Gear 6", "Gear R", "Camera", "Look back", "Look left", "Look right", "Look up", "Look down", "Reset car", "Change tyres", "Next surface", "Telemetry",
     ];
 
     public static Dictionary<string, List<Binding>> Defaults()
@@ -173,12 +173,12 @@ public sealed class Controls(Settings settings)
     void HShifter(Vehicle car)
     {
         int lever = 0; bool bound = false;
-        for (int g = 1; g <= 6; g++)
+        for (int g = 1; g <= 7; g++)
         {
-            string name = g == 6 ? "Gear R" : $"Gear {g}";
+            string name = g == 7 ? "Gear R" : $"Gear {g}";
             if (settings.Bindings[name].Count == 0) continue;
             bound = true;
-            if (Value(name) > 0.5f) lever = g == 6 ? -1 : g;
+            if (Value(name) > 0.5f) lever = g == 7 ? -1 : g;
         }
         if (bound && lever != _lever) { _lever = lever; car.RequestGear(lever); }
     }

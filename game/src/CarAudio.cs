@@ -10,7 +10,7 @@ public partial class CarAudio : AudioStreamPlayer
     public PlayerCar Car = null!;
     public CarCamera Camera = null!;
     public Settings Settings = null!;
-    readonly EngineSound _sound = new(Rate);
+    EngineSound _sound = null!;
     AudioStreamGeneratorPlayback? _out;
     Thread? _thread;
     volatile bool _run, _silent = true; // quiet until the game is really on screen
@@ -26,6 +26,7 @@ public partial class CarAudio : AudioStreamPlayer
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
+        _sound = new EngineSound(Rate, Car.Sim.Spec.Engine);
         Stream = new AudioStreamGenerator { MixRate = Rate, BufferLength = 0.045f };
         Play();
         _out = GetStreamPlayback() as AudioStreamGeneratorPlayback;

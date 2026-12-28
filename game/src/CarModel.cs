@@ -3,7 +3,7 @@ using RallySim;
 
 namespace RallyGame;
 
-/// <summary>The Stratos body and wheels, made by tools/build_stratos.py. Materials are matched by name.</summary>
+/// <summary>A car's body and wheels, made by the build scripts in tools. Materials are matched by name.</summary>
 public partial class CarModel : Node3D
 {
     static readonly Dictionary<string, Color> Palette = new()
@@ -12,13 +12,13 @@ public partial class CarModel : Node3D
         ["red"] = new("8c1810"), ["amber"] = new("f08a1c"), ["metal"] = new("85858c"), ["well"] = new("0b0b0d"),
         ["lining"] = new("5a5856"), ["dash"] = new("77746f"), ["pad"] = new("413f3e"), ["cloth"] = new("4d4b52"), ["belt"] = new("ff3226"),
         ["alu"] = new("e4e2dc"), ["white"] = new("fff9e8"), ["tape"] = new("8f979c"), ["tube"] = new("66645f"), ["floor"] = new("3b3937"), ["switch"] = new("26252a"),
-        ["rim"] = new("f2c21e"), ["flap"] = new("b5b5aa"), ["seam"] = new("4a4a4a"),
+        ["rim"] = new("f2c21e"), ["flap"] = new("b5b5aa"), ["seam"] = new("4a4a4a"), ["tyre"] = new("1d1d20"),
     };
     readonly ShaderMaterial _tail = Textures.Material(Palette["red"]);
 
-    public CarModel(CarSpec spec)
+    public CarModel(CarInfo car, CarSpec spec)
     {
-        var body = Load("res://models/stratos.glb", new() { ["red"] = _tail, ["paint"] = Textures.Material(Palette["paint"], GD.Load<Texture2D>("res://models/livery_alitalia.png")) });
+        var body = Load(car, car.Body, new() { ["red"] = _tail, ["paint"] = Textures.Material(Palette["paint"], GD.Load<Texture2D>($"res://models/{car.Livery}.png")) });
         body.Position = Origin(spec);
         AddChild(body);
     }
@@ -28,16 +28,16 @@ public partial class CarModel : Node3D
 
     public void BrakeLights(bool on) => _tail.SetShaderParameter("tint", on ? new Color(2.6f, 0.35f, 0.2f) : Palette["red"]);
 
-    public static Node3D Load(string path, Dictionary<string, ShaderMaterial> own)
+    public static Node3D Load(CarInfo car, string model, Dictionary<string, ShaderMaterial> own)
     {
-        var root = GD.Load<PackedScene>(path).Instantiate<Node3D>();
+        var root = GD.Load<PackedScene>($"res://models/{model}.glb").Instantiate<Node3D>();
         foreach (var node in root.FindChildren("*", "MeshInstance3D", true, false))
         {
             var mi = (MeshInstance3D)node;
             for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
             {
                 string name = mi.Mesh.SurfaceGetMaterial(i).ResourceName;
-                if (!own.TryGetValue(name, out var mat)) own[name] = mat = Textures.Material(Palette[name]);
+                if (!own.TryGetValue(name, out var mat)) own[name] = mat = Textures.Material(car.Colours.TryGetValue(name, out var c) ? c : Palette[name]);
                 mi.SetSurfaceOverrideMaterial(i, mat);
             }
         }
@@ -45,11 +45,11 @@ public partial class CarModel : Node3D
     }
 
     /// <summary>A wheel that spins about X. The model is one metre in radius and width, so it scales to the fitted tyre.</summary>
-    public static Node3D Wheel(CarSpec spec, bool front, bool left)
+    public static Node3D Wheel(CarInfo car, CarSpec spec, bool front, bool left)
     {
         // Rubber colour tells the tyres apart: black for tarmac, dusty for gravel.
         var rubber = Textures.Material(spec.Tyre == "Gravel" ? new Color("40352b") : new Color("1d1d20"));
-        var mesh = Load("res://models/wheel.glb", new() { ["tyre"] = rubber });
+        var mesh = Load(car, car.Wheel, new() { ["tyre"] = rubber });
         mesh.Scale = new(front ? spec.WidthFront : spec.WidthRear, spec.WheelRadius, spec.WheelRadius);
         if (left) mesh.RotationDegrees = new(0, 180, 0);
         var spin = new Node3D();
