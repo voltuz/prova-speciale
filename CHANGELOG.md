@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 (2026-12-29)
+- **Day and night:** every place now has a real sky. Sun, moon and stars stand where they would for its place and date, with dawn, dusk, moonlight and dark nights. The clock runs in real time while you drive.
+- **Start time:** choose the hour next to car and tyres, in half hours, or "Now" for the time on your PC. A rally starts each stage two and a half hours after the one before, so it can run from the afternoon into the night.
+- **Lamps:** headlights that light the road, tail and brake lights, lit dials. They come on by themselves at dusk; L or D-pad down switches them by hand. Road signs shine back in the headlights.
+- **Villages at night:** street lamps, and lit windows that go dark one by one as people go to bed.
+- **Replay:** shows the hour of the drive, the glare of the headlights, and crickets and an owl instead of birds.
+- **Leaderboards:** a new column with the start time. Older runs say "day". Grip is the same at every hour, so times stay comparable.
+- **Fixed:** a very rare crash or missing piece of scenery while a stage loads.
+
 ## 0.8.2 (2026-12-29)
 - **Steadier camera:** from the driver's seat, your head only moves a touch when you accelerate or brake: it slides about half a centimetre instead of five, nods a quarter as much, and the view no longer zooms. The cameras behind the car also move much less, and zoom only half as much with speed.
 

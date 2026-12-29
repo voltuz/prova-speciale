@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Prova Speciale"
-config/version="0.8.2"
+config/version="0.9.0"
 config/icon="res://branding/icon.png"
 config/windows_native_icon="res://branding/icon.ico"
 config/use_custom_user_dir=true
@@ -36,6 +36,10 @@ common/physics_interpolation=true
 renderer/rendering_method="mobile"
 textures/canvas_textures/default_texture_filter=0
 lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/positional_shadow/atlas_size=4096
+lights_and_shadows/positional_shadow/atlas_16_bits=false
+lights_and_shadows/positional_shadow/atlas_quadrant_0_subdiv=1
+lights_and_shadows/positional_shadow/atlas_quadrant_1_subdiv=1
 
 [shader_globals]
 ps1_wobble={
@@ -45,4 +49,29 @@ ps1_wobble={
 ps1_warp={
 "type": "float",
 "value": 0.25
+}
+
+windows_lit={
+"type": "float",
+"value": 0.0
+}
+lamps_lit={
+"type": "float",
+"value": 0.0
+}
+scene_light={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+haze_light={
+"type": "vec3",
+"value": Vector3(0.332, 0.578, 0.807)
+}
+key_dir={
+"type": "vec3",
+"value": Vector3(0.38, 0.74, 0.55)
+}
+key_light={
+"type": "vec3",
+"value": Vector3(1, 0.9, 0.7)
 }

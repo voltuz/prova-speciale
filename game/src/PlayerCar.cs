@@ -29,6 +29,8 @@ public partial class PlayerCar : RigidBody3D, IGround
     /// <summary>Smoothed acceleration in g: X = to the right, Y = forward. Cameras use it to show weight moving.</summary>
     public Vector2 Push { get; private set; }
     float _teleportSpeed;
+    public CarLights Lights { get; private set; } = null!;
+    bool _lampsThen;
     /// <summary>A recorded moment is shown instead of driving.</summary>
     public bool Replaying { get; private set; }
     Vector3 _motion;
@@ -62,6 +64,8 @@ public partial class PlayerCar : RigidBody3D, IGround
         AddChild(Model);
         Cockpit = new Cockpit(Info, spec) { Visible = false };
         AddChild(Cockpit);
+        AddChild(Lights = new CarLights(Info, spec, Model));
+        CarLights.Claim(Model); CarLights.Claim(Cockpit);
         for (int i = 0; i < 4; i++)
         {
             _hubs[i] = new Node3D { PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
@@ -76,7 +80,7 @@ public partial class PlayerCar : RigidBody3D, IGround
         {
             _spin[i]?.QueueFree();
             _spin[i] = CarModel.Wheel(Info, Sim.Spec, i < 2, i % 2 == 0);
-            _hubs[i].AddChild(_spin[i]);
+            _hubs[i].AddChild(_spin[i]); CarLights.Claim(_spin[i]);
         }
     }
 
@@ -111,7 +115,7 @@ public partial class PlayerCar : RigidBody3D, IGround
     public CarMoment Moment(float clock)
     {
         var q = GlobalBasis.GetRotationQuaternion(); var i = LastInput;
-        var m = new CarMoment { Position = V(GlobalPosition), Rotation = new(q.X, q.Y, q.Z, q.W), Velocity = V(LinearVelocity), Push = new(Push.X, Push.Y), Clock = clock, Brake = i.Brake, Handbrake = i.Handbrake, Steer = i.Steer, Hands = _hands };
+        var m = new CarMoment { Position = V(GlobalPosition), Rotation = new(q.X, q.Y, q.Z, q.W), Velocity = V(LinearVelocity), Push = new(Push.X, Push.Y), Clock = clock, Brake = i.Brake, Handbrake = i.Handbrake, Steer = i.Steer, Hands = _hands, Lamps = Lights.On };
         Sim.Write(ref m); return m;
     }
 
@@ -121,7 +125,7 @@ public partial class PlayerCar : RigidBody3D, IGround
         if (!Replaying) { Replaying = true; Freeze = true; PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; }
         GlobalTransform = new Transform3D(new Basis(new Quaternion(m.Rotation.X, m.Rotation.Y, m.Rotation.Z, m.Rotation.W).Normalized()), V(m.Position));
         _motion = V(m.Velocity); Push = new(m.Push.X, m.Push.Y); _hands = m.Hands; LastInput = new CarInput { Brake = m.Brake, Handbrake = m.Handbrake, Steer = m.Steer, Throttle = m.Throttle };
-        Sim.Show(m);
+        Sim.Show(m); _lampsThen = m.Lamps;
     }
 
     /// <summary>Ends a replay: the car stands where the recording ended.</summary>
@@ -172,7 +176,8 @@ public partial class PlayerCar : RigidBody3D, IGround
 
     public override void _Process(double delta)
     {
-        Model.BrakeLights(LastInput.Brake > 0.05f);
+        if (!Replaying && Controls.Pressed("Headlights")) Lights.Switch();
+        Lights.Update(World.Dark, LastInput.Brake > 0.05f, Replaying ? _lampsThen : null); Cockpit.Lamps(Lights.On);
         // The wheel in the cabin: exact with a real steering wheel, calm hands with a gamepad or keyboard.
         if (!Replaying)
         {

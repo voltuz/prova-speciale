@@ -29,7 +29,7 @@ public partial class FrontEnd : MenuBase
     bool _straight; // came from the leaderboards, so Back returns there
 
     public Screen Now { get; private set; }
-    public Session Choice => new(_mode, _track, _tyres, _car.Id);
+    public Session Choice => new(_mode, _track, _tyres, _car.Id, Settings.StartHour);
     public StageCard StageCard => _stageCard;
     public BoardCard BoardCard => _boardCard;
     public override IReadOnlyList<MenuRow> Rows => _rows;
@@ -84,7 +84,8 @@ public partial class FrontEnd : MenuBase
         foreach (var r in _rows) { _list.RemoveChild(r); r.QueueFree(); }
         _rows.Clear();
         foreach (var c in new Card[] { _stageCard, _boardCard, _textCard }) c.Visible = false;
-        int at = 0;
+        int at = 0; bool full = screen == Screen.Car; // six rows and a card with a lot to say
+        _list.AddThemeConstantOverride("separation", full ? 1 : 5); _textCard.OffsetTop = full ? -211 : -232; _textCard.Line = full ? 16 : 19;
         switch (screen)
         {
             case Screen.Home:
@@ -128,6 +129,8 @@ public partial class FrontEnd : MenuBase
                 Add(new ChoiceRow("Car", [.. Cars.All.Select(c => c.Name)], Array.IndexOf(Cars.All, _car), i => { _car = Cars.All[i]; Room.Fit(_car, _tyres); DescribeCar(); }, 60));
                 var setups = _car.Setups;
                 Add(new ChoiceRow("Tyres", [.. setups.Select(s => s.Capitalize())], Array.IndexOf(setups, _tyres), i => { _tyres = setups[i]; Room.Fit(_car, _tyres); DescribeCar(); }, 60));
+                var hour = new WheelRow("Start time", Hours, Settings.Hour < 0 ? 0 : 1 + Mathf.RoundToInt(Settings.Hour * 2) % 48, i => { Settings.Hour = i == 0 ? Settings.Clock : (i - 1) / 2f; DescribeSky(); }, 60);
+                hour.FocusEntered += DescribeSky; hour.FocusExited += DescribeCar; Add(hour);
                 if (_mode != Mode.Free) Add(new ChoiceRow("Ghost", ["This car", "Any car"], Settings.GhostEver ? 1 : 0, i => Settings.GhostEver = i == 1, 60));
                 Row("Back", Back);
                 DescribeCar();
@@ -160,6 +163,24 @@ public partial class FrontEnd : MenuBase
     {
         row.FocusEntered += () => _last = row;
         _rows.Add(row); _list.AddChild(row);
+    }
+
+    static readonly string[] Hours = ["Now", .. Enumerable.Range(0, 48).Select(i => Daylight.Clock(i / 2f))];
+
+    /// <summary>What the chosen hour means: light or dark, sunrise and sunset, the moon, and for a rally every stage's own hour.</summary>
+    void DescribeSky()
+    {
+        float start = Settings.StartHour; 
+        static string Light(Daylight sky, float hour) { var s = sky.At(hour); return s.SunHeight > 10 ? "day" : s.SunHeight > -0.8f ? "low sun" : s.SunHeight > -7 ? "twilight" : s.MoonHeight > 4 && s.MoonLit > 0.25f ? "moonlight" : "night"; }
+        static string Time(float? h) => h is { } x ? Daylight.Clock(x) : "none";
+        if (_mode == Mode.Rally)
+        {
+            _textCard.Show($"Start time: {Daylight.Clock(start)}", "PS1 starts then, each following stage two and a half hours later.",
+                [.. Stages.All.Select((s, i) => (s.Title, $"{Daylight.Clock(Rally.HourOf(start, i))}, {Light(s.Sky, Rally.HourOf(start, i))}"))]);
+            return;
+        }
+        var sky = Stages.Find(_track).Sky;
+        _textCard.Show($"Start time: {Daylight.Clock(start)}, {Light(sky, start)}", "The clock runs in real time. Headlights come on by themselves.", ("Sunrise, sunset", $"{Time(sky.Sunrise)}, {Time(sky.Sunset)}"), ("Moonrise, moonset", $"{Time(sky.Moonrise)}, {Time(sky.Moonset)}"), ("Moon", sky.MoonName));
     }
 
     static string Key(Mode mode, string track) => mode == Mode.Rally ? "rally" : track;

@@ -119,6 +119,15 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         Key(Godot.Key.Right, false);
         Expect(most > before * 1.2f && slide > 15, $"brake and turn from {kmh:F0} km/h: front load {before / 9.81f:F0} to {most / 9.81f:F0} kg, nose down {dive:F1} deg, slide {slide:F0} deg");
 
+        // Clock and lamps
+        var sky = GetTree().Root.FindChildren("*", "", true, false).OfType<SkyLight>().First(); double hour = sky.Hour; await Wait(3); double passed = (sky.Hour - hour) * 3600;
+        Expect(passed is > 2.9 and < 3.2, $"the clock runs in real time: {passed:F2} s in 3");
+        async Task<bool> Lit(double at) { sky.Set(at); await Wait(0.1); return car.Lights.On; }
+        bool noon = await Lit(12), dusk = await Lit(sky.Day.Sunset!.Value + 0.6), midnight = await Lit(24);
+        await Tap(Godot.Key.L); bool put = car.Lights.On; bool still = await Lit(25); await Tap(Godot.Key.L); bool back = car.Lights.On, day = await Lit(36);
+        Expect(!noon && dusk && midnight && !put && !still && back && day, $"headlights: off at noon, on at dusk and midnight, then as the L key says: {noon} {dusk} {midnight}, {put} {still}, {back} {day}");
+        car.Lights.Auto(); sky.Set(hour);
+
         await Tap(Godot.Key.Escape);
         var at = car.GlobalPosition;
         await Wait(0.3);

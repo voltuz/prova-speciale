@@ -203,3 +203,19 @@ for k, tone in enumerate(((164, 150, 126), (150, 140, 122), (222, 178, 112), (21
     save(im, f"hill_house{k}")
 sign("sign_town_ronda", (144, 40), lambda d, w, h: (d.rectangle([0, 0, w, h], fill=(238, 236, 228)), d.rectangle([2, 2, w - 3, h - 3], outline=(20, 20, 24), width=2), d.text((w / 2, h / 2), "CASTELBRUNO", font=font("arialbd.ttf", 18), fill=(20, 20, 24), anchor="mm")))
 sign("sign_pass_ronda", (144, 60), lambda d, w, h: (d.rectangle([0, 0, w, h], fill=(104, 64, 36)), d.rectangle([2, 2, w - 3, h - 3], outline=(240, 236, 224), width=2), d.text((w / 2, 20), "COLLE DELLA RONDA", font=font("arialbd.ttf", 12), fill=(240, 236, 224), anchor="mm"), d.text((w / 2, 44), "741 m s.l.m.", font=font("arialbd.ttf", 14), fill=(240, 236, 224), anchor="mm")))
+
+# --- Windows at night: what glows in the house fronts, black everywhere else. The game picks which rooms are lit. ---
+def lit(name, panes, cross, shut=()):
+    im = Image.new("RGB", (128, 128)); d = ImageDraw.Draw(im)
+    for n, (cx, cy) in enumerate(((a, b) for a in panes[0] for b in panes[1])):
+        w, up, down = panes[2]
+        if n in shut:                                                                                    # closed shutters let out a few lines of light
+            for y in range(cy - up + 2, cy + down, 4): d.line([cx - w + 2, y, cx + w - 2, y], fill=(96, 62, 26))
+            continue
+        for y in range(cy - up, cy + down + 1): t = (y - cy + up) / (up + down); d.line([cx - w, y, cx + w, y], fill=mix((255, 214, 140), (214, 142, 70), t))      # brighter near the lamp
+        d.rectangle([cx - w, cy - up, cx - w + 3, cy + down], fill=(176, 108, 58)); d.rectangle([cx + w - 3, cy - up, cx + w, cy + down], fill=(176, 108, 58))    # curtains
+        if cross: d.line([cx, cy - up, cx, cy + down], fill=(30, 20, 12), width=2); d.line([cx - w, cy - 2, cx + w, cy - 2], fill=(30, 20, 12), width=2)
+    save(im, name)
+for k in range(3): lit(f"house{k}_lit", ((34, 94), (30, 88), (10, 14, 14)), True)
+for k in range(4): lit(f"coast_house{k}_lit", ((34, 94), (28, 90), (10, 15, 15)), False)
+for k in range(4): lit(f"hill_house{k}_lit", ((32, 96), (28, 90), (7, 12, 13)), False, [n for n, (cx, cy) in enumerate(((a, b) for a in (32, 96) for b in (28, 90))) if (cx + cy + k) % 3 == 0])

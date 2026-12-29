@@ -6,6 +6,7 @@
   "surface": "tarmac",
   "theme": "coast",
   "startAltitude": 52,
+  "date": "2027-06-20", "latitude": 44.1, "longitude": 9.7, "north": 41,   // sun, moon and stars: Liguria at midsummer, nearly full moon, sunset over the sea
   "seaSide": "R",
   "seaBelow": 52,
   "wander": 1,

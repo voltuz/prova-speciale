@@ -37,7 +37,7 @@ public partial class StageWorld
         BuildVillage();
         if (Liguria) BuildTerraces();
         BuildSigns();
-        BuildPoles();
+        BuildPoles(); BuildLampLight();
         BuildPlants();
         if (Land.HasSea) BuildShoreLife();
         BuildCrowd(Crowd);
@@ -343,8 +343,8 @@ public partial class StageWorld
             // Local axes: X along the road, Z away from it.
             Vector3 along = new(Route.Dir[i].X, 0, Route.Dir[i].Y), outward = Out(i, s); var b = new Basis(along, Vector3.Up, outward);
             if (Land.HasSea && Land.Height(centre.X, centre.Z) < Land.Sea + 2.5f) return;
-            float ground = above ? centre.Y - 0.4f : P(i, s * Half(i)).Y - 0.1f; var t = new Transform3D(b, centre with { Y = ground }); var m = walls[style];
-            void Wall(Vector3 a, Vector3 c, float tiles, Vector3 face) { Vector3 u = Vector3.Up * h, low = Vector3.Down * 2.5f; m.Quad(t * a, t * c, t * (a + u), t * (c + u), new(0, h / 6), new(tiles, h / 6), new(0, 0), new(tiles, 0), Colors.White, b * face); m.Quad(t * (a + low), t * (c + low), t * a, t * c, new(0, 0.99f), new(0.1f, 0.99f), new(0, 0.9f), new(0.1f, 0.9f), new Color(0.75f, 0.75f, 0.75f), b * face); }
+            Color own = new(1, 1, 1, (Math.Abs(i * 31 + s * 7 + (above ? 101 : 0)) % 251 + 1) / 255f); float ground = above ? centre.Y - 0.4f : P(i, s * Half(i)).Y - 0.1f; var t = new Transform3D(b, centre with { Y = ground }); var m = walls[style];
+            void Wall(Vector3 a, Vector3 c, float tiles, Vector3 face) { Vector3 u = Vector3.Up * h, low = Vector3.Down * 2.5f; m.Quad(t * a, t * c, t * (a + u), t * (c + u), new(0, h / 6), new(tiles, h / 6), new(0, 0), new(tiles, 0), own, b * face); m.Quad(t * (a + low), t * (c + low), t * a, t * c, new(0, 0.99f), new(0.1f, 0.99f), new(0, 0.9f), new(0.1f, 0.9f), new Color(0.75f, 0.75f, 0.75f), b * face); }
             float x = w / 2, z = depth / 2, tw = Mathf.Max(1, Mathf.Round(w / 6)), td = Mathf.Max(1, Mathf.Round(depth / 6)), ridge = depth * (Coast ? 0.16f : Liguria ? 0.24f : 0.32f);
             Wall(new(-x, 0, -z), new(x, 0, -z), tw, Vector3.Forward); Wall(new(-x, 0, z), new(x, 0, z), tw, Vector3.Back); Wall(new(-x, 0, -z), new(-x, 0, z), td, Vector3.Left); Wall(new(x, 0, -z), new(x, 0, z), td, Vector3.Right);
             foreach (int e in new[] { -1, 1 })
@@ -404,7 +404,7 @@ public partial class StageWorld
             roofs.Quad(t * new Vector3(-w - 1.1f, 6.42f, -1.2f), t * new Vector3(w + 1.1f, 6.42f, -1.2f), t * new Vector3(-w - 1.1f, 6.42f, 1.2f), t * new Vector3(w + 1.1f, 6.42f, 1.2f), Colors.White, Vector3.Up, 2, 0.5f);
             Block(t.TranslatedLocal(new(0, 5.9f, 0)), new BoxShape3D { Size = new(w * 2, 1.0f, Deep) });
         }
-        for (int k = 0; k < styles; k++) if (walls[k].Count > 0) AddChild(new MeshInstance3D { Mesh = walls[k].Mesh(Textures.Named($"{house}{k}")) });
+        for (int k = 0; k < styles; k++) if (walls[k].Count > 0) AddChild(new MeshInstance3D { Mesh = walls[k].Mesh(Textures.House($"{house}{k}")) });
         if (masonry.Count > 0) AddChild(new MeshInstance3D { Mesh = masonry.Mesh(Textures.Named(WallTexture)) });
         if (roofs.Count > 0) AddChild(new MeshInstance3D { Mesh = roofs.Mesh(Textures.Named("roof")) });
         if (trim.Count > 0) AddChild(new MeshInstance3D { Mesh = trim.Mesh(Textures.Plain) });
@@ -439,11 +439,37 @@ public partial class StageWorld
             else if (kind == "light" && i % 13 == 0)
             {
                 int s = i % 26 == 0 ? 1 : -1; var foot = Foot(i, s * (Half(i) + 1.35f)); var t = new Transform3D(new Basis(new Vector3(Route.Dir[i].X, 0, Route.Dir[i].Y), Vector3.Up, Out(i, s)), foot);
-                steel.Cone(t, -0.3f, 5.8f, 0.09f, 0.06f, 6, new("4c545c"), new("5e6770")); steel.Box(t.TranslatedLocal(new(0, 5.8f, -0.75f)), new(0.07f, 0.07f, 1.6f), new("4c545c")); steel.Box(t.TranslatedLocal(new(0, 5.72f, -1.5f)), new(0.26f, 0.14f, 0.6f), new("3b4148")); lamps.Box(t.TranslatedLocal(new(0, 5.63f, -1.5f)), new(0.2f, 0.05f, 0.5f), new("fff3cf"));
+                steel.Cone(t, -0.3f, 5.8f, 0.09f, 0.06f, 6, new("4c545c"), new("5e6770")); steel.Box(t.TranslatedLocal(new(0, 5.8f, -0.75f)), new(0.07f, 0.07f, 1.6f), new("4c545c")); steel.Box(t.TranslatedLocal(new(0, 5.72f, -1.5f)), new(0.26f, 0.14f, 0.6f), new("3b4148")); lamps.Box(t.TranslatedLocal(new(0, 5.63f, -1.5f)), new(0.2f, 0.05f, 0.5f), new("fff3cf")); StreetLamps.Add(t * new Vector3(0, 5.55f, -1.5f));
                 Block(t.TranslatedLocal(new(0, 3, 0)), new CylinderShape3D { Radius = 0.1f, Height = 6 });
             }
         }
-        foreach (var m in new[] { wood, steel, lamps, wires }) if (m.Count > 0) AddChild(new MeshInstance3D { Mesh = m.Mesh(Textures.Plain), CastShadow = m == wires ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On });
+        foreach (var m in new[] { wood, steel, lamps, wires }) if (m.Count > 0) AddChild(new MeshInstance3D { Mesh = m.Mesh(m == lamps ? Textures.StreetLamp : Textures.Plain), CastShadow = m == wires ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On });
+    }
+
+    /// <summary>The bulbs of the street lamps.</summary>
+    public readonly List<Vector3> StreetLamps = [];
+    readonly SpotLight3D[] _pools = new SpotLight3D[6]; double _poolWait;
+
+    void BuildLampLight()
+    {
+        if (StreetLamps.Count == 0) return;
+        var glare = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/halo.gdshader") }; glare.SetShaderParameter("colour", new Color("ffd08a")); glare.SetShaderParameter("street", 1f); glare.SetShaderParameter("strength", 0.7f);
+        Scatter(new QuadMesh { Size = Vector2.One * 1.1f, Material = glare }, [.. StreetLamps.Select(l => new Transform3D(Basis.Identity, l))], 420, null, false);
+        for (int i = 0; i < _pools.Length; i++) AddChild(_pools[i] = new SpotLight3D { RotationDegrees = new(-90, 0, 0), SpotAngle = 66, SpotRange = 15, SpotAttenuation = 0.8f, SpotAngleAttenuation = 0.8f, LightColor = new Color("ffcf8e"), Visible = false, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off });
+    }
+
+    /// <summary>There are more lamps than lights the picture can afford: the real ones stand under the lamps nearest to the eye and fade with distance.</summary>
+    void LightLamps(double delta)
+    {
+        if (_pools[0] == null || (_poolWait -= delta) > 0) return;
+        _poolWait = 0.05; if (Dark < 0.02f) { foreach (var p in _pools) p.Visible = false; return; }
+        var eye = GetViewport().GetCamera3D()?.GlobalPosition ?? Vector3.Zero; var near = StreetLamps.OrderBy(l => l.DistanceSquaredTo(eye)).Take(_pools.Length + 1).ToArray();
+        float edge = near.Length > _pools.Length ? near[^1].DistanceTo(eye) : 90; // whoever is next in line starts from nothing
+        for (int i = 0; i < _pools.Length; i++)
+        {
+            float d = i < near.Length ? near[i].DistanceTo(eye) : 999, share = Mathf.Clamp((Mathf.Min(edge, 90) - d) / 14, 0, 1); _pools[i].Visible = share > 0.01f;
+            if (_pools[i].Visible) { _pools[i].Position = near[i]; _pools[i].LightEnergy = 9 * share * Dark; }
+        }
     }
 
     void BuildSigns()
@@ -493,6 +519,6 @@ public partial class StageWorld
         foreach (float split in Route.File.Splits) Gantry(Route.IndexAt(split), "banner_split", new("224e96"));
 
         AddChild(new MeshInstance3D { Mesh = legs.Mesh(Textures.Plain) });
-        foreach (var (tex, m) in pictures) AddChild(new MeshInstance3D { Mesh = m.Mesh(tex == "sign_bend" ? Textures.Cutout(tex) : Textures.Named(tex)) });
+        foreach (var (tex, m) in pictures) AddChild(new MeshInstance3D { Mesh = m.Mesh(Textures.Sign(tex, tex == "sign_bend")) });
     }
 }

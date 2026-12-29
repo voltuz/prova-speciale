@@ -711,6 +711,27 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         }
         return (MathF.Abs(come - 1096) < 14 && MathF.Abs(go - 920) < 14 && jump < usual * 1.6f && load < 0.1, $"{come:F0} Hz coming, {go:F0} Hz going; largest step at a cut {jump / usual:F1} times the usual; takes {load:P1} of one core");
     }),
+    ("sun and moon rise and set as in the tables of the US Naval Observatory", () => EachStage(name =>
+    {
+        // Sunrise, sunset, moonrise, moonset in minutes, lit part of the moon in percent, for the date and place in the stage file.
+        var (table, moon) = name switch { "passo_del_falco" => (new[] { 350, 1281, 826, 9 }, 46), "costa_dei_corvi" => ([338, 1268, 1354, 388], 98), "colle_della_ronda" => (new[] { 464, 1125, 1125, 526 }, 99), _ => throw new Exception("no table for this stage") };
+        var sky = Daylight.Of(Stage(name).File); float?[] ours = [sky.Sunrise, sky.Sunset, sky.Moonrise, sky.Moonset]; int lit = (int)MathF.Round(sky.At(12).MoonLit * 100);
+        int worst = ours.Zip(table).Max(p => (int)MathF.Round(MathF.Abs((p.First ?? 99) * 60 - p.Second)));
+        return (worst <= 4 && Math.Abs(lit - moon) <= 4, $"sun {Daylight.Clock(ours[0] ?? 0)} to {Daylight.Clock(ours[1] ?? 0)}, moon {Daylight.Clock(ours[2] ?? 0)} to {Daylight.Clock(ours[3] ?? 0)}, {lit}% lit, {sky.MoonName}, at most {worst} min off");
+    })),
+    ("the light changes smoothly through 24 hours, and a high sun looks as it always did", () => EachStage(name =>
+    {
+        var sky = Daylight.Of(Stage(name).File); var last = sky.At(0); float jump = 0, turned = 0, darkest = 9, least = 9; bool real = true;
+        for (int i = 1; i <= 24 * 60 * 4; i++) // every quarter of a minute
+        {
+            var s = sky.At(i / 240.0); float D(Vector3 a, Vector3 b) => (a - b).Length();
+            jump = MathF.Max(jump, MathF.Max(MathF.Max(D(s.Zenith, last.Zenith), D(s.Haze, last.Haze)), MathF.Max(D(s.Scene, last.Scene), D(s.KeyColour * s.KeyEnergy, last.KeyColour * last.KeyEnergy))));
+            if (Vector3.Dot(s.Key, last.Key) < 0.9999f) turned = MathF.Max(turned, MathF.Max(s.KeyEnergy, last.KeyEnergy)); // sun and moon change places
+            darkest = MathF.Min(darkest, s.Scene.Y); least = MathF.Min(least, MathF.Min(s.Haze.X, s.AmbientEnergy)); real &= float.IsFinite(s.Scene.Length() + s.Key.Length() + s.StarX.Length()) && MathF.Abs(s.Key.Length() - 1) < 0.001f; last = s;
+        }
+        var noon = new Daylight(new(2027, 6, 21), 40, 9).At(13.4); bool same = noon.KeyEnergy == 1.10f && noon.AmbientEnergy == 0.650f && (noon.Haze - new Vector3(0x9c, 0xc8, 0xe8) / 255).Length() < 0.001f && (noon.Scene - Vector3.One).Length() < 0.001f;
+        return (real && jump < 0.012f && turned < 0.006f && darkest > 0.002f && least > 0.01f && same, $"largest step in 15 s {jump:F4}, {turned:F4} left when the moon takes over, darkest {darkest:P1} of midday, midday unchanged: {same}");
+    })),
     ("same inputs give the same result", () =>
     {
         Vector3 Go() { var r = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel), 15); r.Run(6, q => new CarInput { Throttle = 0.8f, Steer = 0.2f * MathF.Sin(q.Time * 2) }); return r.S.Position; }

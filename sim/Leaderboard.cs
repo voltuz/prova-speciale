@@ -16,6 +16,8 @@ public sealed class Result
     public float? Traction { get; set; }
     public float? Stability { get; set; }
     public bool? AutoGears { get; set; }
+    /// <summary>Local time at the start in hours. Null for runs from before 0.9.0, when it was always day.</summary>
+    public float? Hour { get; set; }
 }
 
 /// <summary>The ten best runs of one stage or rally, fastest first, kept in one file.</summary>

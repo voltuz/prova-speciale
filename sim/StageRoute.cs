@@ -44,6 +44,11 @@ public sealed class StageFile
     public float Ease { get; set; } = 8;
     public string TownSign { get; set; } = "sign_town";
     public string TopSign { get; set; } = "";
+    /// <summary>Where and when the stage lies, for sun, moon and stars. The date fits the plants. North is where it lies in the game, degrees clockwise from -Z.</summary>
+    public string Date { get; set; } = "2027-07-10";
+    public float Latitude { get; set; } = 45.9f;
+    public float Longitude { get; set; } = 7.4f;
+    public float North { get; set; }
     public float[] Splits { get; set; } = [];
     public StagePiece[] Pieces { get; set; } = [];
 }

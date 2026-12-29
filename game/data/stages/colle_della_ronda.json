@@ -6,6 +6,7 @@
   "surface": "tarmac",
   "theme": "liguria",
   "startAltitude": 540,
+  "date": "2027-10-16", "latitude": 43.9, "longitude": 7.7,   // sun, moon and stars: behind Sanremo, the full moon rises as the sun sets
   "wander": 1,
   "rolling": 0.9,
   "ease": 5,

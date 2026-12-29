@@ -16,6 +16,12 @@ public partial class StageRun : Node
     public Hud Hud = null!;
     public bool Saving = true;
     public Settings Settings = null!;
+    public SkyLight Sky = null!;
+    /// <summary>Local time at which this stage is started, every time anew.</summary>
+    public float Hour;
+    double _filmedAt;
+    /// <summary>Local time at a moment of the tape.</summary>
+    public double HourAt(float tape) => _filmedAt + tape / 3600.0;
 
     public Phase State { get; private set; }
     public float Clock { get; private set; }
@@ -91,7 +97,7 @@ public partial class StageRun : Node
         Clock = 0;
         NewBest = false;
         Splits.Clear();
-        _track.Clear(); Tape.Clear(); _tick = 0; _stood = 0;
+        _track.Clear(); Tape.Clear(); _tick = 0; _stood = 0; _filmedAt = Hour; Sky.Set(Hour);
         _index = World.Route.StartIndex;
         Car.Teleport(World.StartPose);
         World.Daring?.Restart();
@@ -139,7 +145,7 @@ public partial class StageRun : Node
         if (State == Phase.Countdown)
         {
             CountdownLeft -= dt;
-            if (CountdownLeft <= 0) { State = Phase.Running; Controls.Held = false; Tape.Start(3.5f); }
+            if (CountdownLeft <= 0) { State = Phase.Running; Controls.Held = false; float before = Tape.Length; Tape.Start(3.5f); _filmedAt += Math.Max(0, before - Tape.Length) / 3600.0; }
             return;
         }
         var p = Car.GlobalPosition;
@@ -169,7 +175,7 @@ public partial class StageRun : Node
         State = Phase.Finished; FinishedAt = Tape.Length;
         NewBest = !_records.TryGetValue(Car.Info, out var own) || Clock < own.Time;
         PreviousBest = Best?.Time;
-        Last = new Result { Time = Clock, Splits = [.. Splits], Date = DateTime.Now, Car = Car.Sim.Spec.Name, Tyres = Car.Setup, Abs = _abs, Traction = _traction, Stability = _stability, AutoGears = _auto };
+        Last = new Result { Time = Clock, Splits = [.. Splits], Date = DateTime.Now, Car = Car.Sim.Spec.Name, Tyres = Car.Setup, Abs = _abs, Traction = _traction, Stability = _stability, AutoGears = _auto, Hour = Hour };
         Place = Board.Add(Last);
         if (Board.Trouble is { } t) GD.PushWarning($"Leaderboard {t}");
         if (NewBest)

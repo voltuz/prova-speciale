@@ -19,6 +19,11 @@ public sealed class Settings
     /// <summary>The ghost and split gaps: false for your fastest run with the current car, true for your fastest ever.</summary>
     public bool GhostEver { get; set; }
 
+    /// <summary>Local time at the start in hours, or Clock for the time on this PC.</summary>
+    public float Hour { get; set; } = RallySim.Daylight.DefaultHour;
+    public const float Clock = -1;
+    [System.Text.Json.Serialization.JsonIgnore] public float StartHour => Hour < 0 ? (float)DateTime.Now.TimeOfDay.TotalHours : Hour % 24;
+
     /// <summary>Camera used last: 0 near, 1 far, 2 driver's seat.</summary>
     public int View { get; set; }
     /// <summary>The same for replays, where 3 is television.</summary>

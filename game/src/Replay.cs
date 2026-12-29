@@ -17,7 +17,8 @@ public partial class Replay : Control
     public StageWorld World = null!;
     public CarCamera Camera = null!;
     public CarAudio Audio = null!;
-    public DirectionalLight3D Sun = null!;
+    public SkyLight Sky = null!;
+    DirectionalLight3D Sun => Sky.Light;
     public Action Close = () => { };
 
     ReplayTape Tape => Run.Tape;
@@ -38,7 +39,7 @@ public partial class Replay : Control
         var watch = System.Diagnostics.Stopwatch.StartNew();
         Tv = Broadcast.Make(Tape, World.Crew(Car.GetRid()), World.Sees); if (Tv.Shots.Count == 0) Tv = null;
         Prepared = watch.Elapsed.TotalMilliseconds;
-        _shadows = Sun.DirectionalShadowMaxDistance; World.Daring?.SetProcess(false);
+        Sky.Waiting = true; _shadows = Sun.DirectionalShadowMaxDistance; World.Daring?.SetProcess(false);
         Camera.Tv = Tv == null ? null : () => _pose;
         Jump(0);
     }
@@ -47,7 +48,7 @@ public partial class Replay : Control
     public void End()
     {
         Car.DriveOn(Tape[Tape.Count - 1]); World.Daring?.SetProcess(true);
-        Camera.Tv = null; Sun.DirectionalShadowMaxDistance = _shadows; Audio.Roadside = null; Audio.Mute = false;
+        Sky.Set(Run.HourAt(Tape.Length)); Sky.Waiting = Sky.Television = false; Camera.Tv = null; Sun.DirectionalShadowMaxDistance = _shadows; Audio.Roadside = null; Audio.Mute = false;
     }
 
     /// <summary>Goes to a time on the tape. The people in the road live through the last half minute before it.</summary>
@@ -76,10 +77,10 @@ public partial class Replay : Control
 
     void Show(float dt)
     {
-        var m = Tape.At(Time); Car.Show(m);
+        var m = Tape.At(Time); Car.Show(m); Sky.Hour = Run.HourAt(Time);
         if (dt > 0 && World.Daring is { } daring) People(daring, Mathf.Min(dt, 0.05f), m);
         bool tv = Tv != null && Camera.View == TvView;
-        Sun.DirectionalShadowMaxDistance = tv ? 190 : _shadows; // long lenses look further
+        Sun.DirectionalShadowMaxDistance = tv ? 190 : _shadows; Sky.Television = tv; // long lenses look further
         Audio.Mute = Paused; Audio.Roadside = null;
         if (Tv == null) return;
         _pose = Tv.At(Time, out int shot); if (tv != _wasTv) { _wasTv = tv; _ears++; }

@@ -1,20 +1,29 @@
 shader_type spatial;
-render_mode diffuse_lambert, specular_disabled, vertex_lighting;
+render_mode diffuse_lambert, specular_disabled;
 
-// PS1-inspired surface: vertices snap to a coarse grid and textures warp slightly.
+// PS1-inspired surface: vertices snap to a coarse grid and textures warp slightly. Light is worked out per pixel, or
+// headlights would be blotches on the large triangles of the road.
 global uniform float ps1_wobble; // 0 = off, 1 = strong
 global uniform float ps1_warp;   // 0 = off, 1 = fully affine
+global uniform float windows_lit; // share of windows with a light behind them
+global uniform float lamps_lit;   // street lamps, 0 to 1
 
 uniform sampler2D tex : source_color, filter_nearest, repeat_enable, hint_default_white;
 uniform vec4 tint : source_color = vec4(1.0);
+uniform sampler2D lit : source_color, filter_nearest, repeat_enable, hint_default_black; // windows at night, 2 x 2 in one picture
+uniform float shine = 0.0;        // glows by itself
+uniform float shine_until = 99.0; // only in front of this z of the model, so that headlights glow and the lamps at the rear don't
+uniform float street = 0.0;       // glows with the street lamps
 
 varying vec2 uv_w;
 varying float w;
+varying float glows;
 
 void vertex() {
 	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 	uv_w = UV;
 	w = 1.0;
+	glows = VERTEX.z < shine_until ? shine : 0.0;
 	if (clip.w > 0.2) {
 		vec2 grid = vec2(427.0, 240.0);
 		vec2 snapped = floor(clip.xy / clip.w * grid + 0.5) / grid * clip.w;
@@ -27,6 +36,18 @@ void vertex() {
 
 void fragment() {
 	vec2 uv = mix(UV, uv_w / w, ps1_warp);
-	ALBEDO = texture(tex, uv).rgb * tint.rgb * COLOR.rgb;
+	vec3 c = texture(tex, uv).rgb * tint.rgb * COLOR.rgb;
+	ALBEDO = c;
+	// Each house brings its own number in the alpha of its vertices, so every window decides for itself.
+	float room = fract(sin(dot(vec3(floor(UV * 2.0), floor(COLOR.a * 255.0 + 0.5)), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	EMISSION = c * (glows + street * lamps_lit) + (room < windows_lit ? texture(lit, uv).rgb * (0.55 + 0.6 * fract(room * 17.0)) : vec3(0.0));
 	ROUGHNESS = 1.0;
+}
+
+// Lamps meet the road at a very flat angle. Rough ground throws part of that light back all the same, so it counts for more
+// than the angle alone would give. Sun and moon are left as they are.
+void light() {
+	float n = max(dot(NORMAL, LIGHT), 0.0);
+	if (!LIGHT_IS_DIRECTIONAL) n = n > 0.0 ? 0.22 + 0.78 * n : 0.0;
+	DIFFUSE_LIGHT += n * ATTENUATION * LIGHT_COLOR / PI; // throws back
 }

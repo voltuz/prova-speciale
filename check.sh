@@ -12,7 +12,7 @@ OUT=$(mktemp -d)
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --tyres tarmac > "$OUT/lap2.txt" 2>&1; echo $? > "$OUT/d") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check-input > "$OUT/keys.txt" 2>&1; echo $? > "$OUT/c") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --replay --track passo_del_falco > "$OUT/stage.txt" 2>&1; echo $? > "$OUT/e") &
-(timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --replay --track costa_dei_corvi > "$OUT/coast.txt" 2>&1; echo $? > "$OUT/i") &
+(timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check --replay --track costa_dei_corvi --hour 22 > "$OUT/coast.txt" 2>&1; echo $? > "$OUT/i") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check-switch > "$OUT/switch.txt" 2>&1; echo $? > "$OUT/f") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check-pad > "$OUT/pad.txt" 2>&1; echo $? > "$OUT/g") &
 (timeout 60 "$GODOT" --headless --fixed-fps 60 --path game -- --check-ghost --track passo_del_falco > "$OUT/ghost.txt" 2>&1; echo $? > "$OUT/h") &

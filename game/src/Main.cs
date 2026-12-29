@@ -17,7 +17,9 @@ public partial class Main : Node3D
     FrontEnd? _front;
     FinishPanel? _finish;
     Replay? _replay;
-    DirectionalLight3D _sun = null!;
+    SkyLight _sky = null!;
+    /// <summary>Clock and light of the place being driven.</summary>
+    public SkyLight Sky => _sky;
     CarAudio _audio = null!;
     bool _leaving;
     public FrontEnd? Front => _front;
@@ -61,7 +63,7 @@ public partial class Main : Node3D
         {
             // The game starts in the main menu; the checks and "--track" go straight to a place.
             string? track = Array.IndexOf(args, "--track") is var t and >= 0 ? args[t + 1] : _checking ? Stages.Test : Settings.FileOverride != null ? _settings.Track : null;
-            if (track != null) _next = new(track == Stages.Test ? Mode.Free : Mode.Trial, track, null, Array.IndexOf(args, "--car") is var c and >= 0 ? args[c + 1] : _checking ? Cars.All[0].Id : _settings.Car);
+            if (track != null) _next = new(track == Stages.Test ? Mode.Free : Mode.Trial, track, null, Array.IndexOf(args, "--car") is var c and >= 0 ? args[c + 1] : _checking ? Cars.All[0].Id : _settings.Car, Array.IndexOf(args, "--hour") is var o and >= 0 ? float.Parse(args[o + 1]) : _settings.StartHour);
             _started = true;
         }
         _session = _next;
@@ -80,16 +82,6 @@ public partial class Main : Node3D
         rect.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         if (_session == null) { BuildMenu(ui); return; }
 
-        var sky = new Color("9cc8e8");
-        _env = new Godot.Environment
-        {
-            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = sky,
-            AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color("b8c8e0"), AmbientLightEnergy = 0.65f,
-            FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Depth, FogLightColor = sky, FogDepthBegin = 60,
-        };
-        AddChild(new WorldEnvironment { Environment = _env });
-        AddChild(_sun = new DirectionalLight3D { RotationDegrees = new(-48, 35, 0), LightEnergy = 1.1f, LightColor = new Color("fff2d8"), ShadowEnabled = true, DirectionalShadowMaxDistance = 95 });
-
         var world = new Node3D { ProcessMode = ProcessModeEnum.Pausable };
         AddChild(world);
         _world = !Godot.FileAccess.FileExists($"res://data/stages/{_session.Track}.json") ? new TestArea() : new StageWorld(_session.Track) { Crowd = _settings.Crowd, OnRoad = _settings.InTheRoad };
@@ -98,6 +90,8 @@ public partial class Main : Node3D
         world.AddChild(_car);
         _car.Fit(_session.Tyres is { } tyres && _car.Setups.Contains(tyres) ? tyres : _world.BestSetup);
         _car.GlobalTransform = _world.StartPose;
+        AddChild(_sky = new SkyLight { Day = Stages.Find(_session.Track).Sky, Hour = _session.Hour, World = _world, Here = () => _car.GlobalPosition });
+        _env = _sky.Env;
         _camera = new CarCamera { Car = _car, Controls = _controls, View = Math.Clamp(_settings.View, 0, 2), ViewChanged = v => { if (_replay != null) _settings.ReplayView = v; else _settings.View = v; if (!_checking) _settings.Save(); } };
         world.AddChild(_camera);
         _camera.MakeCurrent();
@@ -110,7 +104,7 @@ public partial class Main : Node3D
             stage.CarNow = () => { var t = _car.GetGlobalTransformInterpolated(); return (t.Origin, t.Basis.Orthonormalized(), _car.Motion); };
             if (_session.Mode != Mode.Free)
             {
-                _run = new StageRun { Car = _car, World = stage, Controls = _controls, Hud = _hud, Settings = _settings, Saving = !_checking, Done = Finished };
+                _run = new StageRun { Car = _car, World = stage, Controls = _controls, Hud = _hud, Settings = _settings, Sky = _sky, Hour = _session.Hour, Saving = !_checking, Done = Finished };
                 world.AddChild(_run);
                 world.AddChild(_voice = new CoDriverVoice { Run = _run, Settings = _settings, Engine = _audio });
                 _hud.Run = _run;
@@ -130,7 +124,7 @@ public partial class Main : Node3D
         Apply();
         if (_run == null && _world is StageWorld) _hud.Say("{Throttle} {Brake} {Steer} drive   {Handbrake} handbrake   {Camera} camera\n{Change tyres} change tyres   {Reset car} back to the road   {Menu} menu", 9);
         else if (_run == null) _hud.Say("{Throttle} {Brake} {Steer} drive   {Handbrake} handbrake   {Camera} camera\n{Change tyres} change tyres   {Next surface} next surface   {Reset car} reset   {Menu} menu", 9);
-        if (Array.IndexOf(args, "--tour") is var q and >= 0 && _world is StageWorld sw) AddChild(new StageTour(sw, _camera, _car, _hud, args[q + 1]));
+        if (Array.IndexOf(args, "--tour") is var q and >= 0 && _world is StageWorld sw) AddChild(new StageTour(sw, _camera, _car, _hud, _sky, args[q + 1]));
         if (Array.IndexOf(args, "--photo") is var ph and >= 0) AddChild(new StagePhoto(_world, _camera, _car, _hud, args[ph + 1]));
         if (switching)
         {
@@ -223,7 +217,7 @@ public partial class Main : Node3D
     // --- From one place to the next ---
 
     /// <summary>Loads a place directly, without the menus: a time trial, or a free drive in the test area.</summary>
-    public void Go(string track) => Load(new(track == Stages.Test ? Mode.Free : Mode.Trial, track, null, _session?.Car ?? Cars.All[0].Id));
+    public void Go(string track) => Load(new(track == Stages.Test ? Mode.Free : Mode.Trial, track, null, _session?.Car ?? Cars.All[0].Id, _session?.Hour ?? _settings.StartHour));
 
     /// <summary>Starts what the player chose in the main menu and remembers it for next time.</summary>
     void Drive(Session choice)
@@ -232,7 +226,7 @@ public partial class Main : Node3D
         _settings.Mode = choice.Mode; _settings.Car = _settings.Cars[key] = choice.Car;
         if (choice.Mode != Mode.Rally) _settings.Track = choice.Track;
         if (choice.Tyres != null) _settings.Tyres[key] = choice.Tyres;
-        _rally = choice.Mode == Mode.Rally ? new Rally() : null;
+        _rally = choice.Mode == Mode.Rally ? new Rally(choice.Hour) : null;
         Load(_rally != null ? choice with { Track = _rally.Route[0].Id } : choice);
     }
 
@@ -248,7 +242,7 @@ public partial class Main : Node3D
         _menu.Visible = false; if (_front != null) _front.Visible = false; if (_finish != null) _finish.Visible = false;
         var cover = new CanvasLayer { Layer = 2 }; AddChild(cover);
         var dark = new ColorRect { Color = new Color("14151a") }; cover.AddChild(dark); dark.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        string where = next == null ? "" : Stages.Find(next.Track).Title + (_rally != null ? $"\nstage {_rally.Done.Count + 1} of {_rally.Route.Length}" : "");
+        string where = next == null ? "" : Stages.Find(next.Track).Title + (_rally != null ? $"\nstage {_rally.Done.Count + 1} of {_rally.Route.Length}, {Daylight.Clock(next.Hour)}" : $"\n{Daylight.Clock(next.Hour)}");
         var text = new Label { Text = where + "\n\nLoading...", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; text.AddThemeFontSizeOverride("font_size", 22);
         cover.AddChild(text); text.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -267,8 +261,8 @@ public partial class Main : Node3D
         _finish = new FinishPanel
         {
             Run = run, Rally = rally, RallyPlace = place, RallyBoard = board, Setups = _car.Setups, Home = Home, Pause = () => Pause(true), Watch = Watch,
-            Again = () => { if (rally != null) { _rally = new Rally(); Load(_session! with { Track = _rally.Route[0].Id, Tyres = _car.Setup }); } else Restart(); },
-            Next = tyres => Load(new(Mode.Rally, rally!.Next!.Id, tyres, _car.Info.Id)),
+            Again = () => { if (rally != null) { _rally = new Rally(rally.Start); Load(_session! with { Track = _rally.Route[0].Id, Tyres = _car.Setup, Hour = _rally.Hour }); } else Restart(); },
+            Next = tyres => Load(new(Mode.Rally, rally!.Next!.Id, tyres, _car.Info.Id, rally.Hour)),
         };
         _hud.Visible = false; // the panel says it all
         _hud.GetParent().AddChild(_finish);
@@ -281,7 +275,7 @@ public partial class Main : Node3D
         if (_replay != null || _leaving || _run is not { Tape.Count: > 30 } run || _finish == null) return;
         _finish.Visible = false; _ffb.Force = 0; int view = _camera.View; _camera.View = Math.Clamp(_settings.ReplayView, 0, Replay.TvView);
         run.ProcessMode = ProcessModeEnum.Disabled; _hud.Replaying = _hud.Visible = true;
-        _replay = new Replay { Run = run, Car = _car, World = run.World, Camera = _camera, Audio = _audio, Sun = _sun, Close = End };
+        _replay = new Replay { Run = run, Car = _car, World = run.World, Camera = _camera, Audio = _audio, Sky = _sky, Close = End };
         _hud.GetParent().AddChild(_replay); _hud.GetParent().MoveChild(_replay, _hud.GetIndex() + 1);
         if (_replay.Tv == null && _camera.View == Replay.TvView) _camera.View = 1;
 

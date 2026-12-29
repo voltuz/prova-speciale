@@ -97,6 +97,23 @@ public partial class ChoiceRow : MenuRow
     public override void Adjust(int direction) { int i = Math.Clamp(_index + direction, 0, _buttons.Length - 1); if (i != _index) Choose(i); }
 }
 
+/// <summary>One of many values, shown one at a time between two arrows. Goes round at the ends, as a clock does.</summary>
+public partial class WheelRow : MenuRow
+{
+    readonly string[] _options; readonly Action<int> _set; readonly Label _shown; int _index;
+    public WheelRow(string text, string[] options, int index, Action<int> set, float nameWidth = 330) : base(text, nameWidth)
+    {
+        _options = options; _set = set; _index = Math.Clamp(index, 0, options.Length - 1);
+        Button Arrow(string s, int by) { var b = new Button { Text = s, FocusMode = FocusModeEnum.None, CustomMinimumSize = new(30, 0), SizeFlagsVertical = SizeFlags.ShrinkCenter }; b.Pressed += () => { GrabFocus(); Adjust(by); }; return b; }
+        Line.AddChild(Arrow("<", -1));
+        Line.AddChild(_shown = new Label { Text = options[_index], HorizontalAlignment = HorizontalAlignment.Center, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, Modulate = new Color("ffd54a") });
+        Line.AddChild(Arrow(">", 1));
+    }
+    public override string State => _options[_index];
+    public override void Accept() => Adjust(1);
+    public override void Adjust(int direction) { _index = (_index + direction + _options.Length) % _options.Length; _shown.Text = _options[_index]; _set(_index); }
+}
+
 public partial class SliderRow : MenuRow
 {
     readonly HSlider _slider;

@@ -6,8 +6,8 @@ namespace RallyGame;
 /// <summary>Trial: one stage against the clock and your ghost. Rally: every stage in a row. Free: no clock.</summary>
 public enum Mode { Trial, Rally, Free }
 
-/// <summary>What to load next. Without tyres, the ones that suit the place are fitted.</summary>
-public sealed record Session(Mode Mode, string Track, string? Tyres = null, string Car = "stratos");
+/// <summary>What to load next. Without tyres, the ones that suit the place are fitted. Hour is the local time at the start.</summary>
+public sealed record Session(Mode Mode, string Track, string? Tyres = null, string Car = "stratos", float Hour = Daylight.DefaultHour);
 
 /// <summary>A place to drive as the menus show it. The test area has no route.</summary>
 public sealed class StageInfo(string id, string about)
@@ -18,6 +18,9 @@ public sealed class StageInfo(string id, string about)
     public string Name => Route?.File.Name ?? "Test area";
     /// <summary>With its number, as Italian rallies count: PS1 is the first prova speciale.</summary>
     public string Title => Array.IndexOf(Stages.All, this) is var i and >= 0 ? $"PS{i + 1}  {Name}" : Name;
+    Daylight? _sky;
+    /// <summary>Sun and moon over this place on its date.</summary>
+    public Daylight Sky => _sky ??= Daylight.Of(Route?.File ?? new StageFile());
     public string Tyres => Route?.File.Surface ?? "gravel";
     public Texture2D? Photo => ResourceLoader.Exists($"res://textures/stage_{Id}.png") ? GD.Load<Texture2D>($"res://textures/stage_{Id}.png") : null;
 }
@@ -37,8 +40,14 @@ public static class Stages
 }
 
 /// <summary>A rally under way. It survives loading the next stage and ends when the player leaves.</summary>
-public sealed class Rally
+public sealed class Rally(float start)
 {
+    /// <summary>From one start to the next, in hours: the stage, the drive to the next one and the service in between.</summary>
+    public const float Apart = 2.5f;
+    public readonly float Start = start;
+    public static float HourOf(float start, int stage) => (start + stage * Apart) % 24;
+    /// <summary>When the stage that comes now starts.</summary>
+    public float Hour => HourOf(Start, Done.Count);
     public readonly StageInfo[] Route = Stages.All;
     public readonly List<Result> Done = [];
     public StageInfo? Next => Done.Count < Route.Length ? Route[Done.Count] : null;
@@ -47,7 +56,7 @@ public sealed class Rally
     /// <summary>The whole rally as one line for its leaderboard: total time, a split per stage, the strongest helps used.</summary>
     public Result Sum() => new()
     {
-        Time = Total, Splits = [.. Done.Select(r => r.Time)], Date = DateTime.Now, Car = Done[0].Car,
+        Time = Total, Splits = [.. Done.Select(r => r.Time)], Date = DateTime.Now, Car = Done[0].Car, Hour = Start,
         Tyres = Done.All(r => r.Tyres == Done[0].Tyres) ? Done[0].Tyres : "mixed",
         Abs = Done.Max(r => r.Abs), Traction = Done.Max(r => r.Traction), Stability = Done.Max(r => r.Stability), AutoGears = Done.Any(r => r.AutoGears == true),
     };

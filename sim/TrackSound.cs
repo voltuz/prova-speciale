@@ -20,6 +20,8 @@ public sealed record Surroundings
     // What there is to hear without a car, each 0 to 1
     public float Birds { get; init; }
     public float Cicadas { get; init; }
+    public float Crickets { get; init; }
+    public float Owl { get; init; }
     public float Sea { get; init; }
     public float River { get; init; }
     public float Bells { get; init; }
@@ -50,9 +52,11 @@ public sealed class TrackSound
     uint _seed = 987654321;
 
     // Ambience: everything glides, so nothing clicks at a cut
-    float _birds, _cicadas, _sea, _river, _bells, _crowd, _cheer, _echo, _walls, _buffet;
+    float _birds, _cicadas, _crickets, _owl, _sea, _river, _bells, _crowd, _cheer, _echo, _walls, _buffet;
     float _t, _n1, _n2, _sea1, _sea2, _riv1, _riv2, _buf1, _buf2;
     readonly Bird[] _flock = new Bird[3]; readonly Insect[] _insects = new Insect[5]; readonly Bell[] _herd = new Bell[3]; readonly Voice[] _people = new Voice[12];
+    readonly Cricket[] _grass = new Cricket[6]; float _hootAt = 3, _hootPhase;
+    struct Cricket { public float At, Every, Pitch, Phase, Loud, Pan; }
     float _whistle, _whistleAt, _whistleFor, _whistlePitch, _whistlePan, _horn1, _horn2, _hornAt = 9, _hornFor, _hornLow, _hornPan, _clap1, _clap2, _clapLoud;
 
     struct Bird { public float Wait, At, For, From, To, Phase, Loud, Pan; public int Left; }
@@ -96,7 +100,7 @@ public sealed class TrackSound
         for (int n = 0; n < left.Length; n++)
         {
             _line[_w & Mask] = (left[n] + right[n]) * 0.5f;
-            _birds += (s.Birds - _birds) * glide; _cicadas += (s.Cicadas - _cicadas) * glide; _sea += (s.Sea - _sea) * glide; _river += (s.River - _river) * glide; _bells += (s.Bells - _bells) * glide;
+            _birds += (s.Birds - _birds) * glide; _cicadas += (s.Cicadas - _cicadas) * glide; _crickets += (s.Crickets - _crickets) * glide; _owl += (s.Owl - _owl) * glide; _sea += (s.Sea - _sea) * glide; _river += (s.River - _river) * glide; _bells += (s.Bells - _bells) * glide;
             _crowd += (s.Crowd - _crowd) * glide; _cheer += (s.Cheer - _cheer) * glide; _echo += (s.Echo - _echo) * glide; _walls += (s.Walls - _walls) * glide;
 
             Listen(ref _a, s, out float l, out float r);
@@ -191,6 +195,20 @@ public sealed class TrackSound
                 float w = 2 * MathF.Sin(MathF.PI * c.F / _fs); c.S1 += w * c.S2; c.S2 += w * (white * 0.5f - c.S1 - 0.10f * c.S2);
                 Put(ref l, ref r, c.S2 * env * c.Loud * _cicadas * 0.0055f, c.Pan);
             }
+        if (_crickets > 0.005f)
+            for (int i = 0; i < _grass.Length; i++)
+            {
+                // Three quick, pure pulses, then a rest; every one has its own beat.
+                ref var c = ref _grass[i]; if (c.Every == 0) c = new Cricket { Every = 0.42f + 0.25f * U(), Pitch = 3900 + 900 * U(), Loud = 0.3f + 0.7f * U(), Pan = -0.9f + 1.8f * i / (_grass.Length - 1), At = U() * 0.4f };
+                c.At += dt; if (c.At > c.Every) c.At -= c.Every; c.Phase = (c.Phase + c.Pitch * dt) % 1; float k = c.At / 0.034f;
+                if (k < 3) Put(ref l, ref r, MathF.Sin(MathF.Tau * c.Phase) * Bump(k % 1 / 0.62f) * c.Loud * _crickets * 0.0085f, c.Pan);
+            }
+        if (_owl > 0.005f)
+        {
+            // Hoo ... hu, hoo-hoo
+            _hootAt -= dt; if (_hootAt < -3.4f) _hootAt = 9 + 16 * U(); float t = -_hootAt, x = Bump(t / 0.7f) + 0.5f * Bump((t - 1.9f) / 0.16f) + Bump((t - 2.2f) / 1.0f) * (0.8f + 0.2f * MathF.Sin(t * 44));
+            if (x > 0) { _hootPhase = (_hootPhase + (385 - 20 * Bump(t / 3.4f)) * dt) % 1; Put(ref l, ref r, MathF.Sin(MathF.Tau * _hootPhase) * x * _owl * 0.020f, -0.55f); }
+        }
         if (_birds > 0.005f)
             for (int i = 0; i < _flock.Length; i++)
             {

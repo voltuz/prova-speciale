@@ -3,7 +3,7 @@ using Godot;
 namespace RallyGame;
 
 /// <summary>Started with "-- --tour folder --track name". Photographs a stage along the way, without driving it.</summary>
-public partial class StageTour(StageWorld world, CarCamera camera, PlayerCar car, Hud hud, string folder) : Node
+public partial class StageTour(StageWorld world, CarCamera camera, PlayerCar car, Hud hud, SkyLight sky, string folder) : Node
 {
     public override async void _Ready()
     {
@@ -21,6 +21,49 @@ public partial class StageTour(StageWorld world, CarCamera camera, PlayerCar car
         var args = OS.GetCmdlineUserArgs(); int at = Array.IndexOf(args, "--at");
         if (Array.IndexOf(args, "--crowd") is var c and >= 0) world.BuildCrowd(int.Parse(args[c + 1]));
         float[] places = at >= 0 ? [.. args[at + 1].Split(',').Select(float.Parse)] : [10, 330, 560, 690, 790, 925, 1010, 1250, 1540, 1830, 1960, 2215, 2480, 2640, 2800, 2960, 3230, 3480, 3700, 3870];
+        if (Array.IndexOf(args, "--hours") is var h and >= 0)
+        {
+            // The same places at different hours, as the player sees them: from behind the car and from the driver's seat.
+            camera.SetProcess(true); string rates = "";
+            foreach (float m in places)
+            {
+                car.Teleport(world.PoseAt(r.IndexAt(m))); await ToSignal(GetTree().CreateTimer(1.2), SceneTreeTimer.SignalName.Timeout);
+                foreach (float hour in args[h + 1].Split(',').Select(float.Parse))
+                    foreach (int view in new[] { 0, 2 })
+                    {
+                        sky.Set(hour); camera.View = view; camera.Snap(); for (int k = 0; k < 6; k++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                        await Shot($"m{m:0000}_{(view == 0 ? "chase" : "seat")}_{hour:00.0}");
+                        if (view == 2)
+                        {
+                            // How bright the road is ahead, out of 255, wherever it can be seen
+                            var picture = GetViewport().GetTexture().GetImage(); var from = r.IndexAt(m); var road = new List<string>();
+                            foreach (int far in new[] { 20, 40, 60, 90 })
+                            {
+                                float sum = 0; int count = 0;
+                                foreach (float side in new[] { -1.2f, 0, 1.2f })
+                                {
+                                    int i = Math.Min(from + far / 2, r.Count - 1); var p = new Vector3(r.Pos[i].X - r.Dir[i].Y * side, r.Pos[i].Y + 0.05f, r.Pos[i].Z + r.Dir[i].X * side); if (camera.IsPositionBehind(p)) continue;
+                                    var hit = car.GetWorld3D().DirectSpaceState.IntersectRay(new PhysicsRayQueryParameters3D { From = camera.GlobalPosition, To = p + Vector3.Up * 0.1f, Exclude = [car.GetRid()] }); if (hit.Count > 0) continue;
+                                    var dot = (Vector2I)camera.UnprojectPosition(p); if (dot.X < 1 || dot.Y < 1 || dot.X >= picture.GetWidth() - 1 || dot.Y >= picture.GetHeight() - 1) continue;
+                                    for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) { sum += picture.GetPixel(dot.X + x, dot.Y + y).Luminance; count++; }
+                                }
+                                if (count > 0) road.Add($"{far} m {sum / count * 255:F0}");
+                            }
+                            rates += $"\nTOUR road at {m:F0} m, {RallySim.Daylight.Clock(hour)}: {string.Join(", ", road)}\nTOUR "; continue;
+                        }
+                        var clock = System.Diagnostics.Stopwatch.StartNew(); for (int k = 0; k < 60; k++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                        rates += $"{m:F0} m at {RallySim.Daylight.Clock(hour)}: {60 / clock.Elapsed.TotalSeconds:F0} fps{(sky.Open < 1 ? $" (sun or moon {sky.Open:P0} clear)" : "")}  ";
+                    }
+            }
+            // Sun and moon themselves, wherever they stand
+            camera.SetProcess(false); camera.Fov = 22; car.Cockpit.Visible = false; var from0 = car.GlobalPosition + Vector3.Up * 60;
+            foreach (float hour in args[h + 1].Split(',').Select(float.Parse))
+            {
+                sky.Set(hour);
+                foreach (var (name, way) in new[] { ("sun", sky.Now.Sun), ("moon", sky.Now.Moon) }) if (way.Y > -0.02f) { camera.LookAtFromPosition(from0, from0 + new Vector3(way.X, Mathf.Max(way.Y, 0.05f), way.Z), Vector3.Up); await Shot($"{name}_{hour:00.0}"); }
+            }
+            GD.Print($"TOUR {rates}"); GetTree().Quit(); return;
+        }
         foreach (float m in places)
         {
             int i = r.IndexAt(m); var d = new Vector3(r.Dir[i].X, 0, r.Dir[i].Y);

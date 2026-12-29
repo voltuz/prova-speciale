@@ -17,6 +17,8 @@ public partial class Cockpit : Node3D
     readonly Dictionary<string, (Gauge gauge, Node3D needle)> _needles = [];
     readonly Node3D _wheel = new(), _lever;
     readonly Vector3 _origin;
+    readonly ShaderMaterial[] _dash; // glows with the headlights
+    readonly OmniLight3D _glow;
     float _water = 62, _oil = 55, _rpm;
 
     /// <summary>The driver's eye, relative to the car's centre of gravity.</summary>
@@ -56,7 +58,17 @@ public partial class Cockpit : Node3D
             _needles[g.Name] = (g, needle);
         }
         if (_layout.Display is { } display) BuildDisplay(display);
+        _dash = [dial, red, white];
+        // A little of the light from the dials falls on the wheel and the driver's side.
+        AddChild(_glow = new OmniLight3D { Position = _origin + V(_layout.Wheel) + new Vector3(0, 0.16f, 0.02f), OmniRange = 0.9f, LightEnergy = 0.025f, LightColor = new Color("ffc98a"), LightCullMask = 2, Visible = false });
         VisibilityChanged += () => _refresh = 0; // nothing left over from the last time the driver's view was open
+    }
+
+    /// <summary>Lights behind the dials, together with the headlights.</summary>
+    public void Lamps(bool on)
+    {
+        if (on == _glow.Visible) return;
+        _glow.Visible = on; foreach (var m in _dash) m.SetShaderParameter("shine", on ? 0.55f : 0);
     }
 
     // --- Digital display ---

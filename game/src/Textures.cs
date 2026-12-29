@@ -18,10 +18,28 @@ public static class Textures
     /// <summary>No texture: meshes bring their own colours.</summary>
     public static readonly ShaderMaterial Plain = Material(Colors.White);
 
+    /// <summary>The same for the glass of street lamps: glows when they are on.</summary>
+    public static readonly ShaderMaterial StreetLamp = Glowing("street", 3);
+    static ShaderMaterial Glowing(string what, float strength) { var m = Material(Colors.White); m.SetShaderParameter(what, strength); return m; }
+
     static readonly Dictionary<string, ShaderMaterial> Cache = [];
     /// <summary>A texture from res://textures, one shared material each.</summary>
     public static ShaderMaterial Named(string name) =>
         Cache.TryGetValue(name, out var m) ? m : Cache[name] = Material(Colors.White, GD.Load<Texture2D>($"res://textures/{name}.png"));
+
+    /// <summary>A house front with a second picture of its lit windows.</summary>
+    public static ShaderMaterial House(string name) { var m = Named(name); m.SetShaderParameter("lit", GD.Load<Texture2D>($"res://textures/{name}_lit.png")); return m; }
+
+    // Road signs throw light back to where it comes from: in the headlights they are the brightest thing around.
+    const string Plainly = "/ PI; // throws back", Brightly = "/ PI; if (!LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += 1.6 * pow(max(dot(VIEW, LIGHT), 0.0), 60.0) * ATTENUATION * LIGHT_COLOR / PI;";
+    static readonly Dictionary<string, Shader> Signs = [];
+    /// <summary>A road sign. With holes, its picture has transparent parts.</summary>
+    public static ShaderMaterial Sign(string name, bool holes = false)
+    {
+        if (Cache.TryGetValue("sign:" + name, out var m)) return m;
+        string file = holes ? "ps1_cutout" : "ps1"; if (!Signs.TryGetValue(file, out var shader)) Signs[file] = shader = new Shader { Code = GD.Load<Shader>($"res://shaders/{file}.gdshader").Code.Replace(Plainly, Brightly) };
+        m = new ShaderMaterial { Shader = shader }; m.SetShaderParameter("tex", GD.Load<Texture2D>($"res://textures/{name}.png")); return Cache["sign:" + name] = m;
+    }
 
     /// <summary>The same with holes where the picture is transparent, visible from both sides.</summary>
     public static ShaderMaterial Cutout(string name)

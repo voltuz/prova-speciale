@@ -93,7 +93,7 @@ public partial class BoardCard : Card
     {
         float w = Size.X; DrawRect(new Rect2(Vector2.Zero, Size), Panel); DrawRect(new Rect2(0, 0, w, 3), Gold);
         Text(10, 24, _title, 16, Colors.White); Text(0, 24, _note, 12, Soft, HorizontalAlignment.Right, w - 10);
-        (string head, float at, float wide, bool right)[] cols = [("", 2, 18, true), ("Time", 24, 52, true), ("Gap", 78, 50, true), ("Car", 138, 46, false), ("Date", 186, 64, false), ("Tyres", 252, 46, false), ("Gears", 300, 46, false), ("ABS", 350, 30, false), ("TC", 382, 30, false), ("Stab", 414, 34, false)];
+        (string head, float at, float wide, bool right)[] cols = [("", 0, 16, true), ("Time", 18, 50, true), ("Gap", 69, 50, true), ("Car", 126, 47, false), ("Date", 174, 62, false), ("Start", 237, 36, false), ("Tyres", 274, 48, false), ("Gears", 323, 38, false), ("ABS", 360, 29, false), ("TC", 389, 28, false), ("Stab", 417, 31, false)];
         float k = (w - 12) / 446, y = 46;
         void Row(string[] cells, Color c) { for (int i = 0; i < cells.Length; i++) Text(cols[i].at * k, y, cells[i], 12, c, cols[i].right ? HorizontalAlignment.Right : HorizontalAlignment.Left, cols[i].wide * k); }
         Row([.. cols.Select(c => c.head)], Gold);
@@ -104,8 +104,8 @@ public partial class BoardCard : Card
             if (i >= _list.Count) { Row([$"{i + 1}"], new Color(1, 1, 1, 0.25f)); continue; }
             var r = _list[i]; bool lit = i + 1 == _mark;
             if (lit) DrawRect(new Rect2(4, y - 14, w - 8, 20), new Color(1, 0.835f, 0.29f, 0.22f));
-            Row([$"{i + 1}", StageRun.Format(r.Time), i == 0 ? "" : $"+{r.Time - _list[0].Time:F2}", Cars.Of(r).Name, r.Date.Year < 2000 ? "?" : r.Date.ToString("d MMM yy"),
-                 r.Tyres == "" ? "?" : r.Tyres.Capitalize(), r.AutoGears switch { true => "Auto", false => "Manual", _ => "?" }, Level(r.Abs), Level(r.Traction), Level(r.Stability)], lit || i == 0 ? Colors.White : new Color(1, 1, 1, 0.82f));
+            Row([$"{i + 1}", StageRun.Format(r.Time), i == 0 ? "" : $"+{r.Time - _list[0].Time:F2}", Cars.Of(r).Name, r.Date.Year < 2000 ? "?" : r.Date.ToString("d MMM yy"), r.Hour is { } h ? Daylight.Clock(h) : "day",
+                 r.Tyres == "" ? "?" : r.Tyres.Capitalize(), r.AutoGears switch { true => "Auto", false => "Man.", _ => "?" }, Level(r.Abs), Level(r.Traction), Level(r.Stability)], lit || i == 0 ? Colors.White : new Color(1, 1, 1, 0.82f));
         }
         if (_list.Count == 0) Text(0, 46 + 20 * 5, "No times yet. Finish a run to open the list.", 13, Soft, HorizontalAlignment.Center, w);
         else if (_list.Any(r => r.Abs == null)) Text(10, Size.Y - 8, "? = not recorded before version 0.2.0", 11, new Color(1, 1, 1, 0.5f));
@@ -117,12 +117,14 @@ public partial class TextCard : Card
 {
     string _title = "", _body = "";
     (string name, string value)[] _facts = [];
+    /// <summary>Height of a line of facts.</summary>
+    public float Line = 19;
     public void Show(string title, string body, params (string, string)[] facts) { _title = title; _body = body; _facts = facts; QueueRedraw(); }
     public override void _Draw()
     {
         DrawRect(new Rect2(Vector2.Zero, Size), Panel with { A = 0.72f }); DrawRect(new Rect2(0, 0, Size.X, 3), Gold);
-        Text(12, 27, _title, 16, Colors.White); float y = 48;
-        if (_body != "") y += Lines(12, y, _body, 13, new Color(1, 1, 1, 0.85f), Size.X - 24) + 6;
-        foreach (var (name, value) in _facts) { Text(12, y, name, 13, Soft); Text(0, y, value, 13, Colors.White, HorizontalAlignment.Right, Size.X - 12); y += 19; }
+        float y = Line + 26; Text(12, Line + 6, _title, 16, Colors.White);
+        if (_body != "") y += Lines(12, y, _body, 13, new Color(1, 1, 1, 0.85f), Size.X - 24) + Line - 14;
+        foreach (var (name, value) in _facts) { Text(12, y, name, 13, Soft); Text(0, y, value, 13, Colors.White, HorizontalAlignment.Right, Size.X - 12); y += Line; }
     }
 }

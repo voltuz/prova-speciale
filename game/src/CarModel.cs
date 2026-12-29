@@ -14,19 +14,24 @@ public partial class CarModel : Node3D
         ["alu"] = new("e4e2dc"), ["white"] = new("fff9e8"), ["tape"] = new("8f979c"), ["tube"] = new("66645f"), ["floor"] = new("3b3937"), ["switch"] = new("26252a"),
         ["rim"] = new("f2c21e"), ["flap"] = new("b5b5aa"), ["seam"] = new("4a4a4a"), ["tyre"] = new("1d1d20"), ["fan"] = new("131316"), ["gold"] = new("d8ac3a"),
     };
-    readonly ShaderMaterial _tail = Textures.Material(Palette["red"]);
+    readonly ShaderMaterial _tail = Textures.Material(Palette["red"]), _lamp = Textures.Material(Palette["lamp"]);
 
     public CarModel(CarInfo car, CarSpec spec)
     {
-        var body = Load(car, car.Body, new() { ["red"] = _tail, ["paint"] = Textures.Material(Palette["paint"], GD.Load<Texture2D>($"res://models/{car.Livery}.png")) });
+        var body = Load(car, car.Body, new() { ["red"] = _tail, ["lamp"] = _lamp, ["paint"] = Textures.Material(Palette["paint"], GD.Load<Texture2D>($"res://models/{car.Livery}.png")) });
         body.Position = Origin(spec);
         AddChild(body);
+        _lamp.SetShaderParameter("shine_until", 0.5f); // the glass of the reversing lamps is the same material
     }
 
     /// <summary>The models have the front axle at z = 0 and the ground at y = 0; the car node is the centre of gravity.</summary>
     public static Vector3 Origin(CarSpec spec) => new(0, -(spec.CgHeight - spec.RideHeight), -spec.Wheelbase * (1 - spec.FrontWeight));
 
-    public void BrakeLights(bool on) => _tail.SetShaderParameter("tint", on ? new Color(2.6f, 0.35f, 0.2f) : Palette["red"]);
+    public void Lamps(bool on, bool brake)
+    {
+        _tail.SetShaderParameter("tint", brake ? new Color(2.6f, 0.35f, 0.2f) : on ? new Color(1.3f, 0.16f, 0.1f) : Palette["red"]); _tail.SetShaderParameter("shine", !on ? 0 : brake ? 0.8f : 0.35f);
+        _lamp.SetShaderParameter("shine", on ? 2.5f : 0);
+    }
 
     public static Node3D Load(CarInfo car, string model, Dictionary<string, ShaderMaterial> own)
     {

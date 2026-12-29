@@ -62,6 +62,8 @@ public partial class StageWorld(string id) : World
     /// <summary>Faces along the road, X to the right.</summary>
     Basis Along(int i) => Basis.LookingAt(new Vector3(Route.Dir[i].X, 0, Route.Dir[i].Y), Vector3.Up);
 
+    public override void _Process(double delta) => LightLamps(delta);
+
     public override void _Ready()
     {
         Route = StageRoute.Parse(Godot.FileAccess.GetFileAsString($"res://data/stages/{Id}.json"));
@@ -422,6 +424,21 @@ public partial class StageWorld(string id) : World
         AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new(13000, 13000), SubdivideWidth = 24, SubdivideDepth = 24, Material = mat }, Position = new(centre.X, Land.Sea, centre.Z), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
+    Vector3[][] _ridges = [];
+    public override float Horizon(Vector3 from, Vector3 toward)
+    {
+        var way = new Vector2(toward.X, toward.Z).Normalized(); float slope = -9;
+        foreach (float d in new[] { 25f, 45, 75, 120, 180, 260, 380, 540, 760, 1050, 1450 }) slope = Mathf.Max(slope, (Land.Height(from.X + way.X * d, from.Z + way.Y * d) - from.Y) / d);
+        foreach (var ridge in _ridges)
+        {
+            // The two peaks on either side of that direction
+            Vector3 best = ridge[0]; float close = -2, second = -2; Vector3 other = best;
+            foreach (var p in ridge) { float c = new Vector2(p.X - from.X, p.Z - from.Z).Normalized().Dot(way); if (c > close) { second = close; other = best; close = c; best = p; } else if (c > second) { second = c; other = p; } }
+            float S(Vector3 p) => (p.Y - from.Y) / new Vector2(p.X - from.X, p.Z - from.Z).Length(); slope = Mathf.Max(slope, (S(best) + S(other)) / 2);
+        }
+        return Mathf.RadToDeg(Mathf.Atan(slope));
+    }
+
     void BuildMountains()
     {
         // On the coast there are only hills, and only toward the mainland: the way from the middle of the route to its two ends.
@@ -439,6 +456,7 @@ public partial class StageWorld(string id) : World
             if (Coast) h = Mathf.Lerp(Land.Sea - 90, ring == 0 ? -20 : h * 0.42f, Inland(new(x - centre.X, z - centre.Y)));
             return new(x, h, z);
         }
+        _ridges = [.. Enumerable.Range(1, radius.Length - 1).Select(ring => Enumerable.Range(0, Around).Select(k => At(ring, k)).ToArray())];
         for (int ring = 0; ring + 1 < radius.Length; ring++)
             for (int k = 0; k < Around; k++)
             {

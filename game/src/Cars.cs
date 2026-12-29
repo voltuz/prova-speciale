@@ -16,6 +16,9 @@ public sealed class CarInfo(string id, string name, string data)
     public string Cabin = "";
     /// <summary>Collision boxes: size, and the height of the centre above the ground and its distance behind the centre of gravity.</summary>
     public (Vector3 size, float up, float back)[] Boxes = [];
+    /// <summary>Headlamps in the coordinates of the body model, one side only, and the tail lamp.</summary>
+    public Vector3[] Lamps = [];
+    public Vector3 TailLamp;
     /// <summary>Where the lever stands in each gear: columns to the right, -1 forward and 1 back.</summary>
     public Dictionary<int, (int x, int z)> Gate = [];
     /// <summary>End of the rev bar on screen.</summary>
@@ -39,6 +42,7 @@ public static class Cars
         {
             Body = "stratos", Wheel = "wheel", Livery = "livery_alitalia", Cockpit = "cockpit", SteeringWheel = "steering_wheel", GearLever = "gear_lever", Dials = "dials", Cabin = "cockpit",
             Boxes = [(new(1.70f, 0.46f, 3.6f), 0.46f, 0), (new(1.15f, 0.42f, 1.4f), 0.88f, 0.05f)], // the low wedge body and the cabin
+            Lamps = [new(0.560f, 0.682f, -0.52f), new(0.112f, 0.605f, -0.80f), new(0.330f, 0.605f, -0.79f)], TailLamp = new(0.625f, 0.640f, 2.82f),
             // Dog-leg gate: first is left and back, second to fifth form the H, reverse is left and forward.
             Gate = new() { [-1] = (-1, -1), [1] = (-1, 1), [2] = (0, -1), [3] = (0, 1), [4] = (1, -1), [5] = (1, 1) },
         },
@@ -46,6 +50,7 @@ public static class Cars
         {
             Body = "delta", Wheel = "delta_wheel", FrontWheel = "delta_wheel_front", Livery = "livery_martini", Cockpit = "delta_cockpit", SteeringWheel = "delta_steering_wheel", GearLever = "delta_gear_lever", Dials = "dials_delta", Cabin = "cockpit_delta",
             Boxes = [(new(1.72f, 0.56f, 3.85f), 0.54f, 0.09f), (new(1.22f, 0.42f, 1.9f), 1.10f, 0.66f)],
+            Lamps = [new(0.382f, 0.692f, -0.72f), new(0.565f, 0.692f, -0.71f)], TailLamp = new(0.66f, 0.74f, 3.12f),
             // The six-speed gate on page 6 of the FIA form: odd gears forward, reverse far right and forward.
             Gate = new() { [1] = (-1, -1), [2] = (-1, 1), [3] = (0, -1), [4] = (0, 1), [5] = (1, -1), [6] = (1, 1), [-1] = (2, -1) },
             RevScale = 8000,

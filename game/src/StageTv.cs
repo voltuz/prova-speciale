@@ -165,7 +165,8 @@ public partial class StageWorld
         {
             Height = Mathf.Clamp(eye.Y - Route.Pos[i].Y, 0.4f, 6), River = river, Sea = Mathf.Clamp(1.1f - shore / 90, 0, 1), Crowd = Mathf.Clamp(Mathf.Sqrt(near / 26f), 0, 1),
             Echo = Mathf.Clamp((Coast ? 0.18f : 0.32f) + 0.6f * cliff + (Route.Piece[i].Bridge > 0 ? 0.25f : 0) - (look is "forest" or "chestnut" ? 0.12f : 0), 0, 1), Walls = home ? 0.85f : look is "forest" or "chestnut" ? 0.45f : cliff * 0.3f,
-            Birds = home ? 0.35f : look switch { "forest" or "chestnut" => 1, "meadow" => 0.8f, "rock" => 0.15f, "pasture" => 0.4f, _ => 0.25f }, Cicadas = !Coast ? 0 : look == "olive" ? 1 : home ? 0.3f : 0.65f, Bells = look == "pasture" ? 1 : 0,
+            Crickets = Dark * (home ? 0.3f : look is "rock" ? 0.35f : 1), Owl = look is "forest" or "chestnut" ? Dark : 0,
+            Birds = (1 - Dark) * (home ? 0.35f : look switch { "forest" or "chestnut" => 1, "meadow" => 0.8f, "rock" => 0.15f, "pasture" => 0.4f, _ => 0.25f }), Cicadas = (1 - Dark) * (!Coast ? 0 : look == "olive" ? 1 : home ? 0.3f : 0.65f), Bells = look == "pasture" ? 1 : 0,
         };
     }
 }
