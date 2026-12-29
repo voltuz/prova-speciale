@@ -100,6 +100,7 @@ def find_flicker(ob, near=.0012):
                 p = a + (b - a) * u + (c - a) * v
                 for hit, n, k, dist in tree.find_nearest_range(p, near):
                     o = me.polygons[k]
+                    if set(o.vertices) & set(f.vertices): continue          # neighbours cut out of the same panel meet here, they don't overlap
                     if k == f.index or o.material_index == f.material_index or n.dot(f.normal) < .985 or (p - hit - n * (p - hit).dot(n)).length > 1e-4: continue
                     names = sorted((me.materials[f.material_index].name, me.materials[o.material_index].name)); key = (*names, round(p.x, 2), round(p.z, 2), round(-p.y, 2))
                     found[key] = found.get(key, 0) + 1

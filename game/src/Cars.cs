@@ -70,11 +70,11 @@ public static class Cars
             Maker = "Subaru", Year = 1998, Group = "WRC", Number = "3",
             Body = "impreza", Wheel = "impreza_wheel", GravelWheel = "impreza_wheel_gravel", Livery = "livery_555", Cockpit = "impreza_cockpit", SteeringWheel = "impreza_steering_wheel", GearLever = "impreza_gear_lever", Dials = "dials_impreza", Cabin = "cockpit_impreza",
             Boxes = [(new(1.74f, 0.58f, 4.20f), 0.53f, 0.13f), (new(1.24f, 0.42f, 1.9f), 1.08f, 0.60f)],
-            Lamps = [new(0.44f, 0.560f, -0.79f), new(0.64f, 0.560f, -0.72f)], TailLamp = new(0.60f, 0.70f, 3.36f),
+            Lamps = [new(0.440f, 0.578f, -0.775f), new(0.565f, 0.584f, -0.740f)], TailLamp = new(0.60f, 0.71f, 3.34f),
             // The gate in extension 06/04 VO of the FIA form: reverse far left and forward, odd gears forward.
             Gate = new() { [-1] = (-1, -1), [1] = (0, -1), [2] = (0, 1), [3] = (1, -1), [4] = (1, 1), [5] = (2, -1), [6] = (2, 1) },
             RevScale = 8000,
-            Colours = new() { ["rim"] = new("c39a3f"), ["tube"] = new("1c3796"), ["floor"] = new("1a3288"), ["dash"] = new("57534f"), ["pad"] = new("3b3836"), ["cloth"] = new("27272b"), ["lining"] = new("242427"), ["belt"] = new("d02a24"), ["gold"] = new("eebc2c"), ["switch"] = new("1a1a1d"), ["fan"] = new("2b2c30"), ["alu"] = new("b9b9b6"), ["metal"] = new("8d8d92"), ["tape"] = new("3aa79c") },
+            Colours = new() { ["seam"] = new("0b1230"), ["rim"] = new("c39a3f"), ["tube"] = new("1c3796"), ["floor"] = new("1a3288"), ["dash"] = new("57534f"), ["pad"] = new("3b3836"), ["cloth"] = new("27272b"), ["lining"] = new("242427"), ["belt"] = new("d02a24"), ["gold"] = new("eebc2c"), ["switch"] = new("1a1a1d"), ["fan"] = new("2b2c30"), ["alu"] = new("b9b9b6"), ["metal"] = new("8d8d92"), ["tape"] = new("3aa79c") },
         },
     ];
     /// <summary>The car with this id. Unknown ones give the first car.</summary>

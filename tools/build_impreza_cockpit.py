@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from meshkit import Mesh, V, ROOT, export
 import build_cockpit as kit
 import build_impreza
+import impreza_shape as K
 from carkit import find_flicker, find_gaps, report_flicker, report_gaps
 from build_cockpit import inner
 
@@ -70,9 +71,9 @@ BARS = [
 
 def cabin():
     m = Mesh(); w = .712
-    glass = [(0, .8685, .322), (.36, .862, .372), (.60, .852, .450), (.725, .838, .545)]                 # the lower edge of the screen
+    glass = [K.SCREEN_BASE[i] for i in (0, 2, 4, 5)]                 # the lower edge of the screen
     # --- Dash top, running to the screen ---
-    base = [(0, .853, .358), (.36, .847, .408), (.60, .838, .486), (.710, .824, .575)]; edge = [(x, .893, DZ) for x in (0, .36, .60, .710)]
+    base = [(0, .857, .336), (.36, .854, .366), (.60, .850, .420), (.706, .842, .462)]; edge = [(x, .893, DZ) for x in (0, .36, .60, .710)]
     for i in range(3):
         m.sym("pad", [base[i], base[i + 1], edge[i + 1], edge[i]], (0, 0, .6)); under = lambda p: (p[0], p[1] - .030, p[2] - .130); m.sym("switch", [base[i], base[i + 1], under(base[i + 1]), under(base[i])], (0, 0, .6))
         over = lambda p: (p[0], p[1] + .0015, p[2] - .002); m.sym("pad", [base[i], base[i + 1], over(glass[i + 1]), over(glass[i])], (base[i][0], 0, .3))
@@ -136,10 +137,10 @@ def cabin():
     # round, so there is no crack to look through.
     hull = build_impreza.body()
     for k in hull.shell: m.face("tube", [tuple(hull.verts[i]) for i in reversed(hull.faces[k])], tuple(sum((hull.verts[i] for i in hull.faces[k]), V((0, 0, 0))) / len(hull.faces[k]) + normal(hull, k)))
-    gt = [(0, 1.264, 1.045), (.22, 1.260, 1.052), (.40, 1.245, 1.072), (.500, 1.214, 1.100)]              # the sun strip seen through the glass, lettering reversed
+    gt = [K.SCREEN_TOP[i] for i in (0, 2, 4, 5)]              # the sun strip seen through the glass, lettering reversed
     q = lambda i, t: tuple(u + (v - u) * t for u, v in zip(glass[abs(i)], gt[abs(i)])); sx_ = lambda i, t: ((-1 if i < 0 else 1) * q(i, t)[0], q(i, t)[1] - .006, q(i, t)[2] + .006); span = q(3, .95)[0]
     for i in range(-3, 3): u = lambda p: min(max(.5 + p[0] / span / 2, 0), 1); m.face("weave", [sx_(i, .905), sx_(i + 1, .905), sx_(i + 1, .985), sx_(i, .985)], (0, 1.6, .2), uv=[uv("strip", u(p), v) for p, v in ((sx_(i, .945), 0), (sx_(i + 1, .945), 0), (sx_(i + 1, .945), 1), (sx_(i, .945), 1))])
-    inner(m, "tube", [(.704, .840, .552), (.482, 1.206, 1.108), (.494, 1.208, 1.145), (.720, .842, .605)])   # windscreen pillars
+    inner(m, "tube", [(.686, .858, .428), (.502, 1.238, 1.122), (.512, 1.240, 1.158), (.706, .846, .500)])   # windscreen pillars
     # Doors: grey rail and card, carbon below, with a net; behind them bare blue metal
     for s in (-1, 1):
         k = lambda x, y, z: (s * x, y, z); away = (s * 3, .6, 1.2)
@@ -149,7 +150,7 @@ def cabin():
         m.face("tube", [k(.726, .868, 1.780), k(.748, .800, 1.780), k(.762, .620, 1.780), k(.745, .200, 1.780), k(.80, .200, 1.785), k(.80, .860, 1.785)], (s * .76, .5, 3))
     m.sym("tube", [(0, .932, 2.855), (.30, .930, 2.845), (.60, .925, 2.800), (.700, .885, 2.790), (.800, .55, 2.780), (.745, .190, 2.780), (0, .190, 2.780)], (0, .6, 9)); m.sym("tube", [(0, .932, 2.855), (.30, .930, 2.845), (.60, .925, 2.800), (.60, .937, 2.826), (.52, .9392, 2.846), (.30, .9452, 2.869), (0, .9492, 2.881)], (0, 0, 2.7))
     m.sym("floor", [(0, .190, .48), (.76, .190, .48), (.76, .190, 2.78), (0, .190, 2.78)], (0, 0, 1)); [m.sym("tube", [(.745, .190, a), (x, .279, a), (y, .279, b), (.745, .190, b)], (.90, 0, a)) for (a, x), (b, y) in (lambda k: zip(k, k[1:]))([(.48, .811), (1.05, .813), (1.65, .816), (2.00, .821), (2.14, .821), (2.78, .800)])]
-    m.face("tube", [(-.80, .19, .505), (.80, .19, .505), (.80, .84, .555), (-.80, .84, .555)], (0, .5, -1)); m.sym("tube", [(.80, .19, .505), (.80, .84, .555), (.712, .82, .60), (.715, .19, .60)], (.9, .5, .3), both=True)
+    m.face("tube", [(-.80, .19, .505), (.80, .19, .505), (.80, .84, .555), (-.80, .84, .555)], (0, .5, -1)); m.sym("tube", [(.80, .19, .400), (.80, .84, .400), (.712, .82, .60), (.715, .19, .60)], (.9, .5, .3), both=True)
     m.box("tube", (-.112, .190, .50), (.112, .372, 2.50)); m.box("lining", (.50, .19, .50), (.74, .52, .70), True); m.box("tube", (.45, .19, 2.06), (.84, .765, 2.79), True)          # tunnel, wheel arches
     carbon(m, [(.13, .194, .98), (.70, .194, .98), (.70, .200, .74), (.13, .200, .74)], (.4, 0, .9)); carbon(m, [(.13, .200, .74), (.70, .200, .74), (.70, .52, .575), (.13, .52, .575)], (.4, .2, 0))                                                  # co-driver's foot board
     for x in (.24, .33): m.tube("switch", (x, .31, .690), (x, .322, .706), .014, .013, 8, cap="switch")

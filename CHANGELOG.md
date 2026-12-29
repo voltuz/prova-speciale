@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.1 (2026-12-30)
+- **The Impreza looks like the real car.** The whole body is new, measured from photos: seen from the same place as in the pictures of McRae in Australia and of the restored R19 WRC, its outlines now lie on theirs, give or take a centimetre or two in most places.
+- **Headlights:** the right shape, with reflectors, ribbed glass, the clear corner lamp and "Hella" on it. They light up as a whole lamp at night. The tail lamps have their red, amber and clear parts too.
+- **Front:** grille, bumper, air intakes, indicators, round lamp covers with the STi badge, bonnet scoop and vents as on the photo.
+- **Rear:** taller tail, rounder corners, the real rear wing with its leaning end plates, bumper with the number plate, twin roof scoops.
+- **Livery:** redrawn at twice the resolution, every sticker where the photos show it.
+- **Wheels:** six tapering spokes around a domed hub. The cabin follows the new windscreen and roof.
+- The car drives and sounds as before.
+
 ## 0.13.0 (2026-12-29)
 - **New car: Subaru Impreza WRC98**, the two-door World Rally Car of 1998, as number 3 of McRae and Grist that won Rally Portugal. Body, carbon cabin and blue and yellow livery follow photos of the restored car; gears, H-pattern, wing and bumper follow its FIA form.
 - **Active differentials:** a computer closes the centre, front and rear differential under power, loosens them when you turn in and opens the centre for the handbrake. The Impreza pulls out of bends cleanly on any surface.

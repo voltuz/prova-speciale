@@ -13,12 +13,15 @@ public partial class CarModel : Node3D
         ["lining"] = new("5a5856"), ["dash"] = new("77746f"), ["pad"] = new("413f3e"), ["cloth"] = new("4d4b52"), ["belt"] = new("ff3226"),
         ["alu"] = new("e4e2dc"), ["white"] = new("fff9e8"), ["tape"] = new("8f979c"), ["tube"] = new("66645f"), ["floor"] = new("3b3937"), ["switch"] = new("26252a"),
         ["rim"] = new("f2c21e"), ["flap"] = new("b5b5aa"), ["seam"] = new("4a4a4a"), ["tyre"] = new("1d1d20"), ["fan"] = new("131316"), ["gold"] = new("d8ac3a"),
+        ["lens"] = new("d6dee2"), ["taillens"] = new("a01c14"),
     };
     readonly ShaderMaterial _tail = Textures.Material(Palette["red"]), _lamp = Textures.Material(Palette["lamp"]);
+    readonly ShaderMaterial _lens, _tailLens; // lamps with a picture of their glass, from the livery
 
     public CarModel(CarInfo car, CarSpec spec)
     {
-        var body = Load(car, car.Body, new() { ["red"] = _tail, ["lamp"] = _lamp, ["paint"] = Textures.Material(Palette["paint"], GD.Load<Texture2D>($"res://models/{car.Livery}.png")) });
+        var livery = GD.Load<Texture2D>($"res://models/{car.Livery}.png"); _lens = Textures.Material(Colors.White, livery); _tailLens = Textures.Material(Colors.White, livery);
+        var body = Load(car, car.Body, new() { ["red"] = _tail, ["lamp"] = _lamp, ["lens"] = _lens, ["taillens"] = _tailLens, ["paint"] = Textures.Material(Palette["paint"], livery) });
         body.Position = Origin(spec);
         AddChild(body);
         _lamp.SetShaderParameter("shine_until", 0.5f); // the glass of the reversing lamps is the same material
@@ -31,6 +34,8 @@ public partial class CarModel : Node3D
     {
         _tail.SetShaderParameter("tint", brake ? new Color(2.6f, 0.35f, 0.2f) : on ? new Color(1.3f, 0.16f, 0.1f) : Palette["red"]); _tail.SetShaderParameter("shine", !on ? 0 : brake ? 0.8f : 0.35f);
         _lamp.SetShaderParameter("shine", on ? 2.5f : 0);
+        _lens.SetShaderParameter("shine", on ? 2.6f : 0); _lens.SetShaderParameter("tint", on ? new Color(1.25f, 1.15f, 0.9f) : Colors.White);
+        _tailLens.SetShaderParameter("shine", brake ? 1.1f : on ? 0.4f : 0); _tailLens.SetShaderParameter("tint", brake ? new Color(1.7f, 0.75f, 0.5f) : on ? new Color(1.2f, 0.65f, 0.5f) : Colors.White);
     }
 
     public static Node3D Load(CarInfo car, string model, Dictionary<string, ShaderMaterial> own)
