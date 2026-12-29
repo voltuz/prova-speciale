@@ -6,6 +6,8 @@ namespace RallyGame;
 public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Settings settings, ForceFeedback ffb, TestArea area) : Node
 {
     int _failed;
+    Action? _eachFrame; // after the camera has moved
+    public override void _Process(double delta) => _eachFrame?.Invoke();
 
     static void Key(Key k, bool down) => Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = k, Keycode = k, Pressed = down });
 
@@ -32,7 +34,7 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
 
     public override async void _Ready()
     {
-        ProcessMode = ProcessModeEnum.Always;
+        ProcessMode = ProcessModeEnum.Always; ProcessPriority = 100;
         ffb.Use("check");
         for (int i = 0; i < 100 && ffb.Status == "Off"; i++) await Task.Delay(50); // real time, it runs on its own thread
         Expect(ffb.Status.StartsWith("No force") || ffb.Status.StartsWith("Active"), $"force feedback library loads: {ffb.Status}");
@@ -74,8 +76,18 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         await Wait(1.2);
         float off = Mathf.Abs(car.Cockpit.ShownRpm - car.Sim.Rpm);
         Expect(camera.View == 2 && car.Cockpit.Visible && off < 900 && car.Cockpit.WheelTurn > 5 && (car.Cockpit.ShownSpeed < 0 || Mathf.Abs(car.Cockpit.ShownSpeed - car.LinearVelocity.Length() * 3.6f) < 6), $"the cabin works:{(car.Cockpit.ShownSpeed < 0 ? "" : $" display {car.Cockpit.ShownSpeed} for {car.LinearVelocity.Length() * 3.6f:F0} km/h,")} rev counter {car.Cockpit.ShownRpm:F0} for {car.Sim.Rpm:F0} rpm, wheel turned {car.Cockpit.WheelTurn:F0} deg");
-        Key(Godot.Key.Up, false);
         Key(Godot.Key.Right, false);
+        car.Teleport(area.StartPose, 20); await Wait(0.5); // straight ahead, at speed
+        float moved = 0, nod = 0, wide = 0, narrow = 180, pull = 0, brake = 0;
+        _eachFrame = () =>
+        {
+            var seen = car.GetGlobalTransformInterpolated().AffineInverse() * camera.GlobalTransform;
+            moved = Mathf.Max(moved, Mathf.Abs(seen.Origin.Z - car.Cockpit.Eye.Z)); nod = Mathf.Max(nod, Mathf.Abs(Mathf.RadToDeg(Mathf.Asin(-seen.Basis.Z.Y)) + 6.6f));
+            wide = Mathf.Max(wide, camera.Fov); narrow = Mathf.Min(narrow, camera.Fov); pull = Mathf.Max(pull, car.Push.Y); brake = Mathf.Min(brake, car.Push.Y);
+        };
+        await Wait(1); Key(Godot.Key.Up, false); Key(Godot.Key.Down, true); await Wait(1);
+        Key(Godot.Key.Down, false); _eachFrame = null;
+        Expect(moved is > 0.003f and < 0.008f && nod is > 0.1f and < 1 && wide - narrow < 0.5f && pull > 0.2f && brake < -0.5f, $"the driver's view moves just a touch: {moved * 100:F1} cm, nods {nod:F1} deg, zooms {wide - narrow:F1} deg, with the car between {brake:F1} and {pull:F1}");
         await Tap(Godot.Key.C);
         string tyres = car.Setup;
         await Tap(Godot.Key.F);

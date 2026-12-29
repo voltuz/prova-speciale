@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.2 (2026-12-29)
+- **Steadier camera:** from the driver's seat, your head only moves a touch when you accelerate or brake: it slides about half a centimetre instead of five, nods a quarter as much, and the view no longer zooms. The cameras behind the car also move much less, and zoom only half as much with speed.
+
 ## 0.8.1 (2026-12-29)
 - **Grass on tarmac tyres:** no longer like ice. About a third more grip, nearly half more once the tyres slide, and they answer the steering sooner. Both cars can pull away on grass again instead of only spinning their wheels, and the tail stays calmer when you lift off. Grass is still far slower than the road, and gravel tyres still hold a little better on it.
 - **Stratos handbrake:** a cable now, no longer like a modern hydraulic one. The first part of the pull only takes up slack, then the force builds, with a short delay as the cable stretches. Halfway does little on tarmac, a good pull swings the tail, and only a hard one locks the rear wheels. The Delta keeps its hydraulic handbrake.

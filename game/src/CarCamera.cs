@@ -44,7 +44,8 @@ public partial class CarCamera : Camera3D
         var t = Car.GetGlobalTransformInterpolated();
         float speed = Car.Motion.Length();
         if (_onAir && View != 3) { _onAir = false; Fov = 60; }
-        Fov = Mathf.Lerp(Fov, View == 2 ? 58 + Mathf.Min(speed * 0.12f, 6) : 62 + Mathf.Min(speed * 0.22f, 12), 1 - Mathf.Exp(-4 * dt));
+        // From the driver's seat the picture never zooms: under braking that felt like being pushed into the dashboard.
+        Fov = Mathf.Lerp(Fov, View == 2 ? 61 : 64 + Mathf.Min(speed * 0.11f, 6), 1 - Mathf.Exp(-4 * dt));
 
         // Follow a mix of where the car points and where it is going, so slides stay in view.
         // Keep following in every view, so switching back never starts from an old position.
@@ -67,20 +68,19 @@ public partial class CarCamera : Camera3D
         if (!Input.IsMouseButtonPressed(MouseButton.Right)) _mouse = Vector2.Zero;
         if (View == 2)
         {
-            // The driver's head is thrown forward under braking and outward in bends.
-            var head = new Vector3(-_push.X * 0.045f, Mathf.Min(_push.Y, 0) * 0.02f, _push.Y * 0.07f);
-            var eye = t * (Car.Cockpit.Eye + head);
+            // The driver's head leans outward in bends and gives just a touch when the car accelerates or brakes: the player
+            // found 7 cm and 3 degrees far too much, and none at all too stiff.
+            var eye = t * (Car.Cockpit.Eye + new Vector3(-_push.X * 0.045f, 0, _push.Y * 0.007f));
             // Look around with the right stick, or the mouse while its right button is held. The view swings back by itself.
             var stick = new Vector2(Controls.Value("Look right") - Controls.Value("Look left"), Controls.Value("Look down") - Controls.Value("Look up"));
             Vector2 wantLook = back ? new(Mathf.Pi, 0) : _mouse != Vector2.Zero ? _mouse : new(stick.X * 1.9f, stick.Y * 0.6f);
             _look = _look.Lerp(wantLook, 1 - Mathf.Exp(-14 * dt));
-            var b = t.Basis * Basis.FromEuler(new Vector3(-0.115f + _push.Y * 0.05f - _look.Y, -_look.X, 0));
+            var b = t.Basis * Basis.FromEuler(new Vector3(-0.115f + _push.Y * 0.012f - _look.Y, -_look.X, 0));
             GlobalTransform = new Transform3D(b.Orthonormalized(), eye);
             return;
         }
 
-        // The camera has weight too: it closes in when the car brakes and drops back when it pulls away.
-        float dist = (View == 0 ? 4.6f : 7.2f) + Mathf.Clamp(_push.Y, -1.2f, 0.8f) * 0.7f, up = View == 0 ? 1.35f : 2.3f;
+        float dist = (View == 0 ? 4.6f : 7.2f) + Mathf.Clamp(_push.Y, -1.2f, 0.8f) * 0.15f, up = View == 0 ? 1.35f : 2.3f;
         Vector3 d = back ? -_dir : _dir;
         var target = new Vector3(t.Origin.X, _height + 0.45f, t.Origin.Z);
         LookAtFromPosition(target - d * dist + Vector3.Up * up, target + d * 2, Vector3.Up);

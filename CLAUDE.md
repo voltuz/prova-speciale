@@ -91,6 +91,8 @@ A new stage also needs a line in `Stages.All` (`Session.cs`; the order is the ra
 
 **Rendering.** The picture is 480 lines, scaled up. All materials go through `Textures`, whose shader wobbles vertices and warps textures. Vertex colours are the actual paint on `Textures.Plain` meshes (`MeshBuffer` converts them to linear) but only shading on textured ones. Faces are single-sided.
 
+**Driving cameras** (`CarCamera`): the player wants them steady, with just a touch of movement from accelerating and braking (the head slides half a centimetre, as the player asked, and nods half a degree) and no zoom in the cabin; `--check-input` measures it.
+
 **Menu and hints.** Every menu line is a `MenuRow` that takes the focus as a whole; `MenuBase` handles keyboard and gamepad itself for every screen (`FrontEnd`, `Menu`, `FinishPanel`). The settings tabs of `Menu` serve both the pause menu and the main menu, and `--check-pad` fails if a row ignores the accept button. On-screen hints must not name keys: write `{Handbrake}` or another action in a `Prompts.Text` / `PromptLabel` string and it draws the bound key or button for the device in use.
 
 **Force feedback** goes through SDL3 on its own thread (`ForceFeedback`), because Godot only offers rumble. One instance and one thread serve the whole program: SDL cannot open a wheel again once the thread that first opened it has ended. A positive SDL level turns the wheel left. Wheels stop even an endless effect after 65 seconds without reporting it, so it is started again every 20. Tested on a Thrustmaster T300RS. `Vehicle.WheelForce` turns tyre forces into hand force; `powerSteering` in the car file keeps a heavy car from sitting at the wheel's maximum. The player likes the Stratos as it is: match other cars to it.
