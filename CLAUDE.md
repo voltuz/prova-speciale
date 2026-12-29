@@ -116,4 +116,4 @@ A new stage also needs a line in `Stages.All` (`Session.cs`; the order is the ra
 - Current focus is tarmac stages and physics. Snow was removed on purpose.
 - Braking must visibly load the front and be usable to swing the tail into a bend; tests guard this.
 - `reference/` (photos, FIA form) is local only: never commit or ship it.
-- Versions: bump `config/version` in `game/project.godot`, add a `CHANGELOG.md` entry, tag `vX.Y.Z` and push to the private GitHub repo.
+- Versions: bump `config/version` in `game/project.godot`, add a `CHANGELOG.md` entry, tag `vX.Y.Z` and push to the private GitHub repo. Then `sh tools/release.sh publish`: the player wants every new version as a GitHub release with the finished game. It builds exactly the tagged version, tests it and uploads a zip with `THIRD-PARTY.txt`; add the licence there when a library or font is added. It refuses if the repository is public.

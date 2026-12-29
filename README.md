@@ -25,7 +25,7 @@ A PS1-inspired simcade rally game with two cars, the Lancia Stratos HF Group 4 a
 - `reference/`: photos and the FIA form. Local only, never committed or shipped.
 
 ## Versions
-The number lives in `game/project.godot` (`config/version`) and shows in the menu. Each version has an entry in `CHANGELOG.md` and a git tag such as `v0.0.1`.
+The number lives in `game/project.godot` (`config/version`) and shows in the menu. Each version has an entry in `CHANGELOG.md` and a git tag such as `v0.0.1`. From 0.11.0 on, the finished game of each version is a release on GitHub, made with `sh tools/release.sh publish`.
 
 ## Before any public release
-The Lancia, Stratos, Delta, Martini and other sponsor names and logos would need replacing or licensing. The licence notices of the engine (Godot, MIT) and libraries must be included with the game; the game itself shows no engine branding.
+The Lancia, Stratos, Delta, Martini and other sponsor names and logos would need replacing or licensing. The licence notices of the engine (Godot, MIT) and libraries are in `THIRD-PARTY.txt` and must be included with the game; the game itself shows no engine branding.
