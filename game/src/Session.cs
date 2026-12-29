@@ -22,7 +22,11 @@ public sealed class StageInfo(string id, string about)
     /// <summary>Sun and moon over this place on its date.</summary>
     public Daylight Sky => _sky ??= Daylight.Of(Route?.File ?? new StageFile());
     public string Tyres => Route?.File.Surface ?? "gravel";
-    public Texture2D? Photo => ResourceLoader.Exists($"res://textures/stage_{Id}.png") ? GD.Load<Texture2D>($"res://textures/stage_{Id}.png") : null;
+    /// <summary>Its number as on the sign at the start: PS1, PS2. The test area has none.</summary>
+    public string Number => Array.IndexOf(Stages.All, this) is var i and >= 0 ? $"PS{i + 1}" : "TEST";
+    Texture2D[]? _photos;
+    /// <summary>Wide pictures by day and by night, the most typical one first.</summary>
+    public Texture2D[] Photos => _photos ??= [.. Enumerable.Range(1, 9).Select(i => $"res://textures/stage_{Id}_{i}.png").TakeWhile(p => ResourceLoader.Exists(p)).Select(p => GD.Load<Texture2D>(p))];
 }
 
 /// <summary>The one list of stages, in rally order. Every menu, leaderboard and rally follows it.</summary>

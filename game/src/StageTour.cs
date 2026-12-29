@@ -16,7 +16,7 @@ public partial class StageTour(StageWorld world, CarCamera camera, PlayerCar car
         {
             for (int k = 0; k < 3; k++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            GetViewport().GetTexture().GetImage().SavePng($"{folder}/{name}.png");
+            Picture.Take(GetViewport()).SavePng($"{folder}/{name}.png");
         }
         var args = OS.GetCmdlineUserArgs(); int at = Array.IndexOf(args, "--at");
         if (Array.IndexOf(args, "--crowd") is var c and >= 0) world.BuildCrowd(int.Parse(args[c + 1]));
@@ -36,7 +36,7 @@ public partial class StageTour(StageWorld world, CarCamera camera, PlayerCar car
                         if (view == 2)
                         {
                             // How bright the road is ahead, out of 255, wherever it can be seen
-                            var picture = GetViewport().GetTexture().GetImage(); var from = r.IndexAt(m); var road = new List<string>();
+                            var picture = Picture.Take(GetViewport()); var from = r.IndexAt(m); var road = new List<string>();
                             foreach (int far in new[] { 20, 40, 60, 90 })
                             {
                                 float sum = 0; int count = 0;

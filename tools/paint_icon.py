@@ -46,5 +46,5 @@ W, H, s = 1708, 960, 2; im = Image.new("RGB", (W * s, H * s), INK); d = ImageDra
 for i, c in enumerate((GREEN, WHITE, RED)): y = (566 + (0, 20, 26)[i]) * s; d.rectangle([0, y, W * s, y + (16, 3, 16)[i] * s], fill=c)
 car(d, 632 * s, 562 * s, 235 * s); t = name(104 * s); im.paste(t, ((W * s - t.width) // 2, 660 * s), t)
 im.resize((W, H), Image.LANCZOS).save(os.path.join(OUT, "splash.png")); 
-# The name for the main menu, in the menu's own coarse pixels.
-t = name(46 * 4); t.resize((round(t.width / 4), round(t.height / 4)), Image.LANCZOS).save(os.path.join(OUT, "logo.png")); print("PAINTED icon, start screen and logo", Image.open(os.path.join(OUT, "logo.png")).size)
+# The name for the main menu, large enough for every monitor.
+name(230).save(os.path.join(OUT, "logo.png")); print("PAINTED icon, start screen and logo", Image.open(os.path.join(OUT, "logo.png")).size)

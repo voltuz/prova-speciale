@@ -2,29 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://duwaxqnrrb8kk"
-path="res://.godot/imported/stage_colle_della_ronda.png-a072142d3a4258a00b78377df6547296.ctex"
+uid="uid://42qgwtn5omyl"
+path="res://.godot/imported/stage_costa_dei_corvi_4.png-893f04eb69c65b44d33b9992a88d7971.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://textures/stage_colle_della_ronda.png"
-dest_files=["res://.godot/imported/stage_colle_della_ronda.png-a072142d3a4258a00b78377df6547296.ctex"]
+source_file="res://textures/stage_costa_dei_corvi_4.png"
+dest_files=["res://.godot/imported/stage_costa_dei_corvi_4.png-893f04eb69c65b44d33b9992a88d7971.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

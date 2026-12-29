@@ -79,6 +79,9 @@ public abstract partial class MenuBase : PanelContainer
         if (_held != Vector2I.Zero && (_repeat -= delta) <= 0) { _repeat = 0.085; Step(_held); }
     }
 
+    static bool IsDpad(InputEventJoypadButton b) => b.ButtonIndex is JoyButton.DpadUp or JoyButton.DpadDown or JoyButton.DpadLeft or JoyButton.DpadRight;
+    static bool OnWheel(string action, InputEventJoypadButton b) => Prompts.Settings.Bindings[action].Any(k => k.Kind == BindKind.Button && k.Code == (int)b.ButtonIndex && k.Device == Binding.GuidOf(b.Device));
+
     public override void _Input(InputEvent e)
     {
         if (!Visible || Deaf <= 0 && Takes(e)) return;
@@ -106,7 +109,7 @@ public abstract partial class MenuBase : PanelContainer
                     default: used = false; break;
                 }
                 break;
-            case InputEventJoypadButton b when Prompts.IsGamepad(b.Device):
+            case InputEventJoypadButton b when Prompts.IsGamepad(b.Device) || IsDpad(b):
                 if (b.ButtonIndex is JoyButton.DpadUp or JoyButton.DpadDown or JoyButton.DpadLeft or JoyButton.DpadRight) { if (b.Pressed) _dpad.Add(b.ButtonIndex); else _dpad.Remove(b.ButtonIndex); Steer(); }
                 else if (b.Pressed)
                     switch (b.ButtonIndex)
@@ -119,6 +122,8 @@ public abstract partial class MenuBase : PanelContainer
                         case JoyButton.RightShoulder: Turn(1); break;
                     }
                 break;
+            case InputEventJoypadButton { Pressed: true } b when OnWheel(Controls.MenuAccept, b): Accept(); break;
+            case InputEventJoypadButton { Pressed: true } b when OnWheel(Controls.MenuBack, b): GoBack(); break;
             case InputEventJoypadMotion m when Prompts.IsGamepad(m.Device):
                 if (m.Axis == JoyAxis.LeftX) _stick.X = m.AxisValue; else if (m.Axis == JoyAxis.LeftY) _stick.Y = m.AxisValue;
                 Steer();

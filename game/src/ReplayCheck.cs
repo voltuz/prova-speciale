@@ -16,7 +16,7 @@ public sealed class ReplayCheck(Main main, string? shots, bool trace)
     async Task Photo(string name)
     {
         await main.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        main.GetViewport().GetTexture().GetImage().SaveJpg($"{shots}/{name}.jpg", 0.85f);
+        Picture.Take(main.GetViewport()).SaveJpg($"{shots}/{name}.jpg", 0.85f);
     }
     static Vector3 V(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
 

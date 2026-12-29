@@ -2,29 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b7swa6pn6mwk6"
-path="res://.godot/imported/stage_test.png-ec6773391c35192a0a69e325aaca9a9e.ctex"
+uid="uid://c3sv4ya6jb2ts"
+path="res://.godot/imported/stage_test_1.png-0b7f1ea4f03c5ea655801edb7635007a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://textures/stage_test.png"
-dest_files=["res://.godot/imported/stage_test.png-ec6773391c35192a0a69e325aaca9a9e.ctex"]
+source_file="res://textures/stage_test_1.png"
+dest_files=["res://.godot/imported/stage_test_1.png-0b7f1ea4f03c5ea655801edb7635007a.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

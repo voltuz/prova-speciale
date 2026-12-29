@@ -39,7 +39,7 @@ public partial class PadCheck(Menu menu, Settings settings, Hud hud) : Node
                     case BindingRow b:
                         await Tap(JoyButton.A);
                         if (!menu.Capturing) { dead.Add($"{name} {b.Action}"); break; }
-                        if (b.Action == Controls.Wheel) { await Tap(JoyButton.Start); if (menu.Capturing || !menu.Visible) dead.Add($"{name} cancel"); break; }
+                        if (b.Action is Controls.Wheel or Controls.MenuAccept or Controls.MenuBack) { await Tap(JoyButton.Start); if (menu.Capturing || !menu.Visible) dead.Add($"{name} cancel"); break; }
                         await Tap(JoyButton.Paddle1);
                         if (row.State == before || menu.Capturing) dead.Add($"{name} {b.Action}");
                         string set = row.State; await Tap(JoyButton.Y); if (row.State == set) dead.Add($"{name} {b.Action} clear");

@@ -174,7 +174,7 @@ public partial class StageRun : Node
     {
         State = Phase.Finished; FinishedAt = Tape.Length;
         NewBest = !_records.TryGetValue(Car.Info, out var own) || Clock < own.Time;
-        PreviousBest = Best?.Time;
+        PreviousBest = Best?.Time; PreviousSplits = Best?.Splits ?? [];
         Last = new Result { Time = Clock, Splits = [.. Splits], Date = DateTime.Now, Car = Car.Sim.Spec.Name, Tyres = Car.Setup, Abs = _abs, Traction = _traction, Stability = _stability, AutoGears = _auto, Hour = Hour };
         Place = Board.Add(Last);
         if (Board.Trouble is { } t) GD.PushWarning($"Leaderboard {t}");
@@ -199,6 +199,7 @@ public partial class StageRun : Node
         return new CarInput { Brake = Mathf.Clamp(speed * speed / (2 * left) / 9, 0.12f, 1), Steer = Mathf.Clamp(angle * 1.2f, -v.Spec.MaxSteer, v.Spec.MaxSteer) };
     }
     public float? PreviousBest { get; private set; }
+    public float[] PreviousSplits { get; private set; } = [];
 
     public override void _Process(double delta)
     {

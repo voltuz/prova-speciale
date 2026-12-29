@@ -92,10 +92,12 @@ public sealed class Travel(float first)
 public sealed class Controls(Settings settings)
 {
     public const string Wheel = "Wheel steering";
+    /// <summary>Buttons of a steering wheel for the menus. Keyboard and gamepad have theirs built in, and no two wheels number their buttons alike.</summary>
+    public const string MenuAccept = "Menu accept", MenuBack = "Menu back";
     public static readonly string[] Actions =
     [
         "Throttle", "Brake", "Steer left", "Steer right", Wheel, "Handbrake", "Clutch", "Shift up", "Shift down",
-        "Gear 1", "Gear 2", "Gear 3", "Gear 4", "Gear 5", "Gear 6", "Gear R", "Camera", "Look back", "Look left", "Look right", "Look up", "Look down", "Headlights", "Reset car", "Change tyres", "Next surface", "Telemetry",
+        "Gear 1", "Gear 2", "Gear 3", "Gear 4", "Gear 5", "Gear 6", "Gear R", "Camera", "Look back", "Look left", "Look right", "Look up", "Look down", "Headlights", "Reset car", "Change tyres", "Next surface", "Telemetry", MenuAccept, MenuBack,
     ];
 
     public static Dictionary<string, List<Binding>> Defaults()

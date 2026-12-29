@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0 (2026-12-29)
+- **New menus:** they fill the whole monitor, also an ultrawide one, with large cards, icons, rally signs and time cards instead of a short list on the left. Text, icons and the display while driving are drawn at the monitor's full resolution; cars and stages keep their coarse PlayStation picture.
+- **Stages:** the chosen stage fills the screen with changing photos by day and night, with its map, height profile, bends, climb, width and your best time.
+- **Cars:** both stand in the garage and the camera glides from one to the other, with bars that compare them and drawings of drive and gear lever.
+- **Ready:** a new last step before the start, as a time card. The start time is set on a strip that shows the sky of the whole day; for a rally it shows all stages.
+- **Continue:** one press on the first screen starts the last drive again.
+- **Leaderboards, results, pause and settings:** full width, with pictures of the cars, medals, gains and losses at each split, the way of the rally, a map of where you are, and an explanation for every setting.
+- **Loading:** shows the stage, its map, the car and a hint.
+- **Steering wheel in the menus:** its D-pad now also moves left and right, and you can choose buttons for "Menu accept" and "Menu back" in the Controls tab.
+
 ## 0.9.1 (2026-12-29)
 - **Menus:** pedals, steering wheel and handbrake no longer move the selection. The D-pad on the wheel still does.
 

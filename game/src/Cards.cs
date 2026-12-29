@@ -3,128 +3,131 @@ using RallySim;
 
 namespace RallyGame;
 
-/// <summary>Base for the drawn panels beside the menus.</summary>
-public abstract partial class Card : Control
+/// <summary>The road of a stage as the menus draw it: from above and from the side. Worked out once per stage.</summary>
+public sealed class StageArt
 {
-    protected static readonly Color Gold = new("ffd54a"), Soft = new(1, 1, 1, 0.7f), Panel = new(0.05f, 0.06f, 0.09f, 0.90f);
-    protected static Font Face => ThemeDB.FallbackFont;
-    protected void Text(float x, float y, string s, int size, Color c, HorizontalAlignment align = HorizontalAlignment.Left, float width = -1) => DrawString(Face, new(x, y), s, align, width, size, c);
-    /// <summary>Text over several lines. Returns the height used.</summary>
-    protected float Lines(float x, float y, string s, int size, Color c, float width)
-    {
-        DrawMultilineString(Face, new(x, y), s, HorizontalAlignment.Left, width, size, -1, c);
-        return Face.GetMultilineStringSize(s, HorizontalAlignment.Left, width, size).Y;
-    }
-    public override void _Ready() => MouseFilter = MouseFilterEnum.Ignore;
-}
+    static readonly Dictionary<string, StageArt> _all = [];
+    public static StageArt Of(StageInfo s) { if (!_all.TryGetValue(s.Id, out var a)) _all[s.Id] = a = new(s); return a; }
 
-/// <summary>A stage at a glance: photo, map seen from above, height profile, figures and best time.</summary>
-public partial class StageCard : Card
-{
-    StageInfo? _stage;
-    Result? _best;
-    Texture2D? _photo;
-    Vector2[] _map = [];
-    float[] _height = [];
+    readonly Vector2[] _map; readonly float[] _height, _marks;
+    /// <summary>Kilometres, bends, metres climbed, lowest and highest point, mean width.</summary>
+    public readonly float Length, Low, High, Climb, Width; public readonly int Bends; public readonly string Surface;
+    public readonly bool Loop;
 
-    public StageInfo? Stage
+    StageArt(StageInfo s)
     {
-        get => _stage;
-        set
+        if (s.Route is { } r)
         {
-            if (value == null || _stage == value) return;
-            _stage = value; _photo = value.Photo;
-            if (value.Route is { } r)
-            {
-                var part = Enumerable.Range(r.StartIndex, r.FinishIndex - r.StartIndex + 1).Where(i => (i - r.StartIndex) % 4 == 0 || i == r.FinishIndex).ToArray();
-                _map = [.. part.Select(i => new Vector2(r.Pos[i].X, r.Pos[i].Z))]; _height = [.. part.Select(i => r.Pos[i].Y + r.File.StartAltitude)];
-                _best = Boards.Stage(value.Id).List.FirstOrDefault();
-            }
-            else { var loop = TestArea.NewRoad().Points; _map = [.. loop, loop[0]]; _height = []; _best = null; }
-            QueueRedraw();
+            var part = Enumerable.Range(r.StartIndex, r.FinishIndex - r.StartIndex + 1).Where(i => (i - r.StartIndex) % 4 == 0 || i == r.FinishIndex).ToArray();
+            _map = [.. part.Select(i => new Vector2(r.Pos[i].X, r.Pos[i].Z))]; _height = [.. part.Select(i => r.Pos[i].Y + r.File.StartAltitude)]; _marks = [.. r.File.Splits.Select(d => d / r.Length)];
+            Length = r.Length / 1000; Bends = r.Notes.Count(n => n.At > 0 && n.At < r.Length); Surface = r.File.Surface; Low = _height.Min(); High = _height.Max(); Width = part.Average(i => r.Width[i]);
+            for (int i = 1; i < _height.Length; i++) Climb += Mathf.Max(0, _height[i] - _height[i - 1]);
         }
+        else { var road = TestArea.NewRoad(); _map = [.. road.Points, road.Points[0]]; _height = _marks = []; Length = road.Length / 1000; Surface = "tarmac and gravel"; Loop = true; }
     }
 
-    public override void _Draw()
+    /// <summary>The road from above, as large as it fits, north up. Done shows how far along someone is, 0 to 1.</summary>
+    public void Map(CanvasItem c, Rect2 box, float thick = 2.4f, float? done = null)
     {
-        if (_stage is not { } s) return;
-        const float Pw = 320, Ph = 180, Pad = 8; float w = Size.X;
-        DrawRect(new Rect2(Vector2.Zero, Size), Panel); DrawRect(new Rect2(0, 0, w, 3), Gold);
-        if (_photo != null) DrawTextureRect(_photo, new Rect2(Pad, Pad + 3, Pw, Ph), false);
-
-        // The map, as large as it fits, with north up.
-        var box = new Rect2(Pw + 2 * Pad, Pad + 3, w - Pw - 3 * Pad, Ph); DrawRect(box, new Color(1, 1, 1, 0.05f)); box = box.Grow(-12);
-        Vector2 lo = _map.Aggregate((a, b) => a.Min(b)), hi = _map.Aggregate((a, b) => a.Max(b)), span = hi - lo;
-        float k = Mathf.Min(box.Size.X / span.X, box.Size.Y / span.Y); var off = box.Position + (box.Size - span * k) / 2;
+        Vector2 lo = _map.Aggregate((a, b) => a.Min(b)), hi = _map.Aggregate((a, b) => a.Max(b)), span = hi - lo; float k = Mathf.Min(box.Size.X / span.X, box.Size.Y / span.Y); var off = box.Position + (box.Size - span * k) / 2;
         var line = _map.Select(p => off + (p - lo) * k).ToArray();
-        DrawPolyline(line, Colors.White, 2);
-        DrawCircle(line[0], 3.5f, new Color("5fe07a")); if (_height.Length > 0) DrawCircle(line[^1], 3.5f, new Color("ff5a3c"));
+        c.DrawPolyline([.. line.Select(p => p + new Vector2(1, 1.5f))], new Color(0, 0, 0, 0.6f), thick + 2.5f, true); c.DrawPolyline(line, Look.White, thick, true);
+        if (done is { } d) { int n = Math.Clamp((int)(d * (line.Length - 1)), 0, line.Length - 1); if (n > 1) c.DrawPolyline(line[..(n + 1)], Look.Gold, thick, true); c.DrawCircle(line[n], thick * 2.4f, Look.Ink, true, -1, true); c.DrawCircle(line[n], thick * 1.7f, Look.Gold, true, -1, true); }
+        foreach (float m in _marks) Dot(line[(int)(m * (line.Length - 1))], Look.Gold, 0.8f);
+        Dot(line[0], Look.Good, 1.2f); if (!Loop) Dot(line[^1], Look.Bad, 1.2f);
+        void Dot(Vector2 at, Color col, float r) { c.DrawCircle(at, thick * r + 1.2f, Look.Ink, true, -1, true); c.DrawCircle(at, thick * r, col, true, -1, true); }
+    }
 
-        float y = Ph + 2 * Pad + 3;
-        if (_height.Length > 0)
-        {
-            // Height along the stage. The scale never exaggerates a nearly level road into a mountain.
-            float low = _height.Min(), high = _height.Max(), range = Mathf.Max(high - low, 60), h = 44, x0 = Pad, wide = w - 2 * Pad;
-            var top = _height.Select((v, i) => new Vector2(x0 + wide * i / (_height.Length - 1), y + h - (v - low) / range * (h - 6))).ToArray();
-            for (int i = 0; i + 1 < top.Length; i++) DrawColoredPolygon([top[i], top[i + 1], new(top[i + 1].X, y + h + 1), new(top[i].X, y + h + 1)], new Color(1, 0.835f, 0.29f, 0.22f));
-            DrawPolyline(top, Gold, 1.5f);
-            y += h + 17;
-            Text(Pad, y, $"{s.Route!.Length / 1000:F1} km   {s.Route.File.Surface}   {low:F0} to {high:F0} m above the sea", 13, Colors.White);
-            Text(0, y, _best is { } b ? $"best {StageRun.Format(b.Time)}" : "no time yet", 13, Gold, HorizontalAlignment.Right, w - Pad);
-        }
-        else { y += 12; Text(Pad, y, $"{TestArea.NewRoad().Length / 1000:F1} km loop   tarmac and gravel   no clock", 13, Colors.White); }
-        Lines(Pad, y + 19, s.About, 13, Soft, w - 2 * Pad);
+    /// <summary>Height along the stage. The scale never exaggerates a nearly level road into a mountain.</summary>
+    public void Profile(CanvasItem c, Rect2 box, float? done = null)
+    {
+        if (_height.Length == 0) return;
+        float range = Mathf.Max(High - Low, 60); Vector2 P(int i) => new(box.Position.X + box.Size.X * i / (_height.Length - 1), box.End.Y - 1 - (_height[i] - Low) / range * (box.Size.Y - 5));
+        var top = Enumerable.Range(0, _height.Length).Where(i => i % 3 == 0 || i == _height.Length - 1).Select(P).ToArray(); 
+        for (int i = 0; i + 1 < top.Length; i++) c.DrawPolygon([top[i], top[i + 1], new(top[i + 1].X, box.End.Y), new(top[i].X, box.End.Y)], [Look.Gold with { A = 0.42f }, Look.Gold with { A = 0.42f }, Look.Gold with { A = 0.06f }, Look.Gold with { A = 0.06f }]);
+        c.DrawPolyline(top, Look.Gold, 1.4f, true);
+        foreach (float m in _marks) { float x = box.Position.X + box.Size.X * m; c.DrawLine(new(x, box.Position.Y), new(x, box.End.Y), new Color(1, 1, 1, 0.25f), 1); }
+        if (done is { } d) { float x = box.Position.X + box.Size.X * d; c.DrawRect(new Rect2(x - 1, box.Position.Y - 2, 2, box.Size.Y + 2), Look.White); }
     }
 }
 
 /// <summary>The ten best runs, with what each was driven with. One line can be marked as the run just finished.</summary>
-public partial class BoardCard : Card
+public partial class BoardCard : Control
 {
     string _title = "", _note = "";
     IReadOnlyList<Result> _list = [];
     int _mark;
     public int Shown => _list.Count;
 
+    public override void _Ready() { MouseFilter = MouseFilterEnum.Ignore; Resized += QueueRedraw; }
     public void Show(string title, string note, IReadOnlyList<Result> list, int mark = 0) { _title = title; _note = note; _list = list; _mark = mark; QueueRedraw(); }
 
-    static string Level(float? v) => v is { } x ? new[] { "-", "Low", "Med", "Full" }[Math.Clamp(Mathf.RoundToInt(x * 3), 0, 3)] : "?";
+    static readonly Color[] Medals = [new("f4c542"), new("c9ced6"), new("cd8a4b")];
 
     public override void _Draw()
     {
-        float w = Size.X; DrawRect(new Rect2(Vector2.Zero, Size), Panel); DrawRect(new Rect2(0, 0, w, 3), Gold);
-        Text(10, 24, _title, 16, Colors.White); Text(0, 24, _note, 12, Soft, HorizontalAlignment.Right, w - 10);
-        (string head, float at, float wide, bool right)[] cols = [("", 0, 16, true), ("Time", 18, 50, true), ("Gap", 69, 50, true), ("Car", 126, 47, false), ("Date", 174, 62, false), ("Start", 237, 36, false), ("Tyres", 274, 48, false), ("Gears", 323, 38, false), ("ABS", 360, 29, false), ("TC", 389, 28, false), ("Stab", 417, 31, false)];
-        float k = (w - 12) / 446, y = 46;
-        void Row(string[] cells, Color c) { for (int i = 0; i < cells.Length; i++) Text(cols[i].at * k, y, cells[i], 12, c, cols[i].right ? HorizontalAlignment.Right : HorizontalAlignment.Left, cols[i].wide * k); }
-        Row([.. cols.Select(c => c.head)], Gold);
+        float w = Size.X; Look.Board(this, new Rect2(Vector2.Zero, Size)); const float Pad = 12;
+        Look.Title(this, Pad, 25, _title, 18, Look.White); Look.Text(this, 0, 24, _note, 12, Look.Soft, HorizontalAlignment.Right, w - Pad);
+        bool helps = _list.Any(r => r.Abs == null); float top = 50, row = Mathf.Min(27, (Size.Y - top - (helps ? 18 : 6)) / Leaderboard.Size), wide = w - 2 * Pad;
+        // Columns as shares of the width.
+        float X(float share) => Pad + wide * share; int size = row >= 24 && wide > 500 ? 14 : 13; bool roomy = wide > 620, tight = wide < 500;
+        // Time, gap, car, date, start, tyres, gears, helps
+        float[] at = roomy ? [0.065f, 0.19f, 0.28f, 0.455f, 0.585f, 0.68f, 0.79f, 0.865f] : tight ? [0.065f, 0.185f, 0.305f, 0.412f, 0.545f, 0.672f, 0.738f, 0.818f] : [0.065f, 0.18f, 0.285f, 0.39f, 0.525f, 0.635f, 0.765f, 0.845f];
+        string[] heads = ["Time", "Gap", "Car", "Date", "Start", "Tyres", "Gears", "ABS  TC  STAB"]; for (int k = 0; k < heads.Length; k++) Look.Text(this, X(at[k]), top - 6, heads[k], tight ? 10 : 11, Look.Gold);
         for (int i = 0; i < Leaderboard.Size; i++)
         {
-            y += 20;
-            if (i % 2 == 0) DrawRect(new Rect2(4, y - 14, w - 8, 20), new Color(1, 1, 1, 0.03f));
-            if (i >= _list.Count) { Row([$"{i + 1}"], new Color(1, 1, 1, 0.25f)); continue; }
-            var r = _list[i]; bool lit = i + 1 == _mark;
-            if (lit) DrawRect(new Rect2(4, y - 14, w - 8, 20), new Color(1, 0.835f, 0.29f, 0.22f));
-            Row([$"{i + 1}", StageRun.Format(r.Time), i == 0 ? "" : $"+{r.Time - _list[0].Time:F2}", Cars.Of(r).Name, r.Date.Year < 2000 ? "?" : r.Date.ToString("d MMM yy"), r.Hour is { } h ? Daylight.Clock(h) : "day",
-                 r.Tyres == "" ? "?" : r.Tyres.Capitalize(), r.AutoGears switch { true => "Auto", false => "Man.", _ => "?" }, Level(r.Abs), Level(r.Traction), Level(r.Stability)], lit || i == 0 ? Colors.White : new Color(1, 1, 1, 0.82f));
+            float y = top + row * i, mid = y + row / 2, line = mid + size * 0.36f; bool lit = i + 1 == _mark, there = i < _list.Count;
+            DrawRect(new Rect2(4, y + 1, w - 8, row - 2), lit ? Look.Gold with { A = 0.24f } : new Color(1, 1, 1, i % 2 == 0 ? 0.045f : 0.015f)); if (lit) DrawRect(new Rect2(4, y + 1, 3, row - 2), Look.Gold);
+            if (i < 3 && there) { DrawCircle(new(X(0.026f), mid), row * 0.38f, Medals[i], true, -1, true); Look.Title(this, X(0.026f) - 12, mid + 4.5f, $"{i + 1}", 12, Look.Ink, HorizontalAlignment.Center, 24); }
+            else Look.Title(this, X(0.026f) - 12, mid + 4.5f, $"{i + 1}", 12, there ? Look.Soft : Look.White with { A = 0.22f }, HorizontalAlignment.Center, 24);
+            if (!there) continue;
+            var r = _list[i]; var car = Cars.Of(r); Color c = lit || i == 0 ? Look.White : Look.White with { A = 0.86f };
+            Look.Title(this, X(at[0]), line, StageRun.Format(r.Time), size + 1, c); if (i > 0) Look.Text(this, X(at[1]), line, $"+{r.Time - _list[0].Time:F2}", size - 1, Look.Soft);
+            float name = X(at[2]); if (roomy) { float h = row - 4, k = h * car.Picture.GetWidth() / car.Picture.GetHeight(); DrawTextureRect(car.Picture, new Rect2(name - 4, y + 2, k, h), false); name += k + 2; }
+            Look.Text(this, name, line, car.Name, size - 1, c); Look.Text(this, X(at[3]), line, r.Date.Year < 2000 ? "?" : r.Date.ToString(roomy ? "d MMM yyyy" : "d MMM yy"), size - 1, Look.Soft);
+            Icons.Draw(this, r.Hour is not { } h0 || h0 is > 6.5f and < 20 ? "sun" : "moon", new(X(at[4]) + 6, mid), 12, Look.Soft); Look.Text(this, X(at[4]) + 16, line, r.Hour is { } hour ? Daylight.Clock(hour) : "day", size - 1, Look.Soft);
+            if (r.Tyres is "tarmac" or "gravel") { Icons.Draw(this, r.Tyres, new(X(at[5]) + 7, mid), 16, c); if (!tight) Look.Text(this, X(at[5]) + 17, line, r.Tyres.Capitalize(), size - 2, Look.Soft); } else Look.Text(this, X(at[5]), line, r.Tyres == "" ? "?" : r.Tyres.Capitalize(), size - 2, Look.Soft);
+            if (r.AutoGears is { } auto) Icons.Draw(this, auto ? "auto" : "manual", new(X(at[6]) + 10, mid), 17, c); else Look.Text(this, X(at[6]) + 6, line, "?", size - 1, Look.Soft);
+            for (int k = 0; k < 3; k++)
+            {
+                // Each driving help as three small steps: none lit is off, all lit is full.
+                float x = X(at[7]) + k * (tight ? 24 : 27); if ((k == 0 ? r.Abs : k == 1 ? r.Traction : r.Stability) is not { } v) { Look.Text(this, x + 6, line, "?", size - 1, Look.Soft); continue; }
+                for (int q = 0; q < 3; q++) DrawRect(new Rect2(x + q * 6.5f, mid + 5 - (q + 1) * 3.4f, 5, (q + 1) * 3.4f), Mathf.RoundToInt(v * 3) > q ? Look.Gold : new Color(1, 1, 1, 0.14f));
+            }
         }
-        if (_list.Count == 0) Text(0, 46 + 20 * 5, "No times yet. Finish a run to open the list.", 13, Soft, HorizontalAlignment.Center, w);
-        else if (_list.Any(r => r.Abs == null)) Text(10, Size.Y - 8, "? = not recorded before version 0.2.0", 11, new Color(1, 1, 1, 0.5f));
+        if (_list.Count == 0) Look.Text(this, 0, top + row * 4.6f, "No times yet. Finish a run to open the list.", 14, Look.Soft, HorizontalAlignment.Center, w);
+        else if (helps) Look.Text(this, Pad, Size.Y - 6, "? = not recorded before version 0.2.0", 10, Look.Faint);
     }
 }
 
-/// <summary>A heading with a few lines below it, for a mode or the car.</summary>
-public partial class TextCard : Card
+/// <summary>What stands on the screen while a place loads. It doesn't move, since the game builds the place in one go.</summary>
+public partial class LoadingCard(Session next, Rally? rally) : Control
 {
-    string _title = "", _body = "";
-    (string name, string value)[] _facts = [];
-    /// <summary>Height of a line of facts.</summary>
-    public float Line = 19;
-    public void Show(string title, string body, params (string, string)[] facts) { _title = title; _body = body; _facts = facts; QueueRedraw(); }
+    static readonly string[] Hints =
+    [
+        "\"Taglia\" means you can cut the bend. \"Non tagliare\" means something is waiting there.", "1 is the tightest bend, 6 the fastest. \"Tornante\" is a hairpin.",
+        "Brake in a straight line, then ease off as you turn in: the tail helps you round.", "The blue ghost is your best run. Its splits tell you where you lose time.",
+        "Damp woods and dusty bends have less grip than they show.", "Headlights come on by themselves at dusk. A button switches them by hand.",
+        "\"Chiude\" means the bend tightens. Keep something in hand.", "Lift gently on loose ground. A sudden lift swings the tail round.",
+    ];
+    static int _hint = System.Random.Shared.Next(8);
+
+    public override void _Ready() { SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); TextureFilter = TextureFilterEnum.LinearWithMipmaps; _hint++; }
+
     public override void _Draw()
     {
-        DrawRect(new Rect2(Vector2.Zero, Size), Panel with { A = 0.72f }); DrawRect(new Rect2(0, 0, Size.X, 3), Gold);
-        float y = Line + 26; Text(12, Line + 6, _title, 16, Colors.White);
-        if (_body != "") y += Lines(12, y, _body, 13, new Color(1, 1, 1, 0.85f), Size.X - 24) + Line - 14;
-        foreach (var (name, value) in _facts) { Text(12, y, name, 13, Soft); Text(0, y, value, 13, Colors.White, HorizontalAlignment.Right, Size.X - 12); y += Line; }
+        var s = Stages.Find(next.Track); var art = StageArt.Of(s); float w = Size.X, h = Size.Y, x = Mathf.Max(34, (w - 1200) / 2); var all = new Rect2(Vector2.Zero, Size);
+        DrawRect(all, Look.Ink); bool night = s.Sky.At(next.Hour).Dark > 0.5f; if (s.Photos.Length > 0) Look.Cover(this, s.Photos[night ? s.Photos.Length - 1 : 0], all, Look.White);
+        Look.Blend(this, new Rect2(0, 0, w * 0.75f, h), new Color(0, 0, 0, 0.72f), new Color(0, 0, 0, 0), false); Look.Blend(this, new Rect2(0, h * 0.45f, w, h * 0.55f), new Color(0, 0, 0, 0), new Color(0, 0, 0, 0.85f)); Look.Stripes(this, 0, 0, w);
+
+        Look.Sign(this, new Rect2(x, 52, 112, 66), s.Number); Look.Title(this, x + 128, 98, s.Name, Look.Fit(Look.Head, s.Name, 44, w - x * 2 - 340), Look.White);
+        Look.Text(this, x + 130, 118, rally != null ? $"Rally, stage {rally.Done.Count + 1} of {rally.Route.Length}" : next.Mode == Mode.Free ? "Free drive" : "Time trial", 14, Look.Gold);
+        float y = 158; void Fact(string icon, string value, string name) { Look.Fact(this, x + 2, y, icon, value, name, 24); y += 35; }
+        Fact("length", $"{art.Length:F1} km", art.Surface); if (!art.Loop) { Fact("bends", $"{art.Bends}", "bends"); Fact("climb", $"{art.Low:F0} to {art.High:F0} m", "above the sea"); }
+        Fact(SkyRow.Light(s.Sky, next.Hour).icon, Daylight.Clock(next.Hour), SkyRow.Light(s.Sky, next.Hour).word);
+        var car = Cars.Find(next.Car); Fact("car", car.Name, next.Tyres != null ? $"{next.Tyres} tyres" : car.Group);
+
+        var map = new Rect2(w - x - 210, 44, 210, 210); Look.Board(this, map, 0.6f); art.Map(this, map.Grow(-20), 3); if (!art.Loop) art.Profile(this, new Rect2(x, h - 128, w - 2 * x, 58));
+        Look.Slant(this, new Rect2(x, h - 52, 128, 24), Look.Gold); Look.Title(this, x, h - 34, "LOADING", 16, Look.Ink, HorizontalAlignment.Center, 128); Look.Text(this, x + 142, h - 35, Hints[_hint % Hints.Length], 13, Look.White);
     }
 }

@@ -183,7 +183,7 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
     {
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        GetViewport().GetTexture().GetImage().SavePng($"{_shots}/{name}.png");
+        Picture.Take(GetViewport()).SavePng($"{_shots}/{name}.png");
     }
 
     async void Finish(bool lap)
@@ -213,7 +213,7 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
                 camera.LookAtFromPosition(c + from, c + Vector3.Up * 0.08f, Vector3.Up);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                GetViewport().GetTexture().GetImage().SavePng($"{_shots}/{name}.png");
+                Picture.Take(GetViewport()).SavePng($"{_shots}/{name}.png");
             }
             car.Cockpit.Visible = true;
             for (int k = 0; k < 4; k++)
@@ -224,7 +224,7 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
                 camera.GlobalTransform = new Transform3D(car.GlobalBasis * Basis.FromEuler(new Vector3(turn.Y, turn.X, 0)), eye);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                GetViewport().GetTexture().GetImage().SavePng($"{_shots}/cabin{k}.png");
+                Picture.Take(GetViewport()).SavePng($"{_shots}/cabin{k}.png");
             }
             hud.Visible = true;
             var tabs = menu.FindChildren("*", "TabContainer", true, false)[0] as TabContainer;
@@ -234,7 +234,7 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
                 tabs.CurrentTab = t;
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                GetViewport().GetTexture().GetImage().SavePng($"{_shots}/menu{t}.png");
+                Picture.Take(GetViewport()).SavePng($"{_shots}/menu{t}.png");
             }
         }
         if (area is StageWorld { Daring: { } daring })

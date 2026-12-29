@@ -53,7 +53,7 @@ public partial class Main : Node3D
         bool switching = args.Contains("--check-switch");
         bool pad = args.Contains("--check-pad");
         bool ghost = args.Contains("--check-ghost"); lap |= ghost;
-        _checking = lap || keys || switching || pad || args.Contains("--tour") || args.Contains("--photo"); // checks never read or change the player's settings
+        _checking = lap || keys || switching || pad || args.Contains("--tour") || args.Contains("--photo") || args.Contains("--photo-cars"); // checks never read or change the player's settings
         if (Array.IndexOf(args, "--check-remember") is var file and >= 0) { Settings.FileOverride = args[file + 1]; AddChild(new RememberCheck(this)); }
         int folder = Array.IndexOf(args, "--check-menu"); bool menus = folder >= 0;
         if (menus) Settings.FolderOverride = args[folder + 1]; // plays like a person, but with its own saved files
@@ -62,7 +62,7 @@ public partial class Main : Node3D
         if (!_started)
         {
             // The game starts in the main menu; the checks and "--track" go straight to a place.
-            string? track = Array.IndexOf(args, "--track") is var t and >= 0 ? args[t + 1] : _checking ? Stages.Test : Settings.FileOverride != null ? _settings.Track : null;
+            string? track = Array.IndexOf(args, "--track") is var t and >= 0 ? args[t + 1] : _checking && !args.Contains("--photo-cars") ? Stages.Test : Settings.FileOverride != null ? _settings.Track : null;
             if (track != null) _next = new(track == Stages.Test ? Mode.Free : Mode.Trial, track, null, Array.IndexOf(args, "--car") is var c and >= 0 ? args[c + 1] : _checking ? Cars.All[0].Id : _settings.Car, Array.IndexOf(args, "--hour") is var o and >= 0 ? float.Parse(args[o + 1]) : _settings.StartHour);
             _started = true;
         }
@@ -80,6 +80,7 @@ public partial class Main : Node3D
         var rect = new ColorRect { Material = _post, MouseFilter = Control.MouseFilterEnum.Ignore };
         ui.AddChild(rect);
         rect.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        AddChild(new Picture(_post));
         if (_session == null) { BuildMenu(ui); return; }
 
         var world = new Node3D { ProcessMode = ProcessModeEnum.Pausable };
@@ -114,18 +115,19 @@ public partial class Main : Node3D
         bool rally = _rally != null;
         _menu = new Menu { Settings = _settings, Ffb = _ffb, Changed = Apply, Resume = () => Pause(false), Fit = Fit, Setups = rally ? [] : _car.Setups, Visible = false };
         _menu.Stage = rally
-            ? [new ButtonRow("Continue", () => Pause(false)), new ButtonRow("Abandon the rally and go to the main menu", Home, confirm: "Really abandon the rally? Press again")]
-            : [new ButtonRow("Continue", () => Pause(false)), new ButtonRow(_run != null ? "Restart the stage" : "Back to the start", () => { Pause(false); Restart(); }), new ButtonRow("Main menu", Home)];
+            ? [new ButtonRow("Continue", () => Pause(false), mark: "drive"), new ButtonRow("Abandon the rally", Home, confirm: "Really abandon the rally? Press again", mark: "home")]
+            : [new ButtonRow("Continue", () => Pause(false), mark: "drive"), new ButtonRow(_run != null ? "Restart the stage" : "Back to the start", () => { Pause(false); Restart(); }, mark: "restart"), new ButtonRow("Main menu", Home, mark: "home")];
         _menu.StageNote = rally ? "{Reset car} puts you back on the road; the clock keeps running. Stages can't be restarted during a rally."
             : _run != null ? "The clock starts after a five second countdown. {Reset car} puts you back on the road; the clock keeps running. Your best run is saved and drives along as a blue ghost."
             : "No clock here. {Reset car} puts you back on the road.";
+        _menu.Place = Whereabouts;
         ui.AddChild(_menu);
 
         Apply();
         if (_run == null && _world is StageWorld) _hud.Say("{Throttle} {Brake} {Steer} drive   {Handbrake} handbrake   {Camera} camera\n{Change tyres} change tyres   {Reset car} back to the road   {Menu} menu", 9);
         else if (_run == null) _hud.Say("{Throttle} {Brake} {Steer} drive   {Handbrake} handbrake   {Camera} camera\n{Change tyres} change tyres   {Next surface} next surface   {Reset car} reset   {Menu} menu", 9);
         if (Array.IndexOf(args, "--tour") is var q and >= 0 && _world is StageWorld sw) AddChild(new StageTour(sw, _camera, _car, _hud, _sky, args[q + 1]));
-        if (Array.IndexOf(args, "--photo") is var ph and >= 0) AddChild(new StagePhoto(_world, _camera, _car, _hud, args[ph + 1]));
+        if (Array.IndexOf(args, "--photo") is var ph and >= 0) AddChild(new StagePhoto(_world, _camera, _car, _hud, _sky, args[ph + 1]));
         if (switching)
         {
             if (SwitchCheck.Current == null) GetTree().Root.CallDeferred(Node.MethodName.AddChild, new SwitchCheck());
@@ -155,7 +157,19 @@ public partial class Main : Node3D
         };
         _menu.Resume = () => { _menu.Visible = false; _front.Visible = true; _settings.Save(); };
         ui.AddChild(_front); ui.AddChild(_menu);
+        var args = OS.GetCmdlineUserArgs(); if (Array.IndexOf(args, "--photo-cars") is var p and >= 0) AddChild(new CarPhoto(args[p + 1]));
         Apply();
+    }
+
+    /// <summary>For the pause menu: the place, how far along, the clock and what is being driven.</summary>
+    void Whereabouts(CanvasItem c, Rect2 r)
+    {
+        var s = Stages.Find(_session!.Track); var art = StageArt.Of(s); float x = r.Position.X + 14, w = r.Size.X - 28, y = r.Position.Y + 14; var p = _car.GlobalPosition;
+        float? done = _world is StageWorld stage ? Mathf.Clamp(stage.Route.At(stage.Route.Nearest(p.X, p.Z)) / stage.Route.Length, 0, 1) : null;
+        Look.Sign(c, new Rect2(x, y, 54, 34), s.Number); Look.Title(c, x + 64, y + 17, s.Name, Look.Fit(Look.Head, s.Name, 17, w - 66), Look.White); Look.Text(c, x + 64, y + 32, _rally != null ? $"Rally, stage {Array.IndexOf(_rally.Route, s) + 1} of {_rally.Route.Length}" : _session.Mode == Mode.Free ? "Free drive" : "Time trial", 11, Look.Gold);
+        art.Map(c, new Rect2(x + 4, y + 50, w - 8, 150), 2.6f, done); if (!art.Loop) art.Profile(c, new Rect2(x, y + 212, w, 34), done);
+        float f = y + 272, half = w / 2; Look.Fact(c, x, f, "length", done is { } d ? $"{d * art.Length:F1} of {art.Length:F1} km" : $"{art.Length:F1} km", done != null ? "driven" : "loop", 20); if (_run != null) Look.Fact(c, x, f + 32, "trial", StageRun.Format(_run.Clock), "on the clock", 20); Look.Fact(c, x + half + 8, f + 32, SkyRow.Light(s.Sky, (float)_sky.Hour % 24).icon, Daylight.Clock((float)_sky.Hour), "local time", 20);
+        Look.Fact(c, x, f + 64, "car", _car.Info.Name, "car", 20); Look.Fact(c, x + half + 8, f + 64, _car.Setup, _car.Setup.Capitalize(), "tyres", 20);
     }
 
     static Settings DefaultSettings() => new() { Bindings = Controls.Defaults() };
@@ -241,10 +255,8 @@ public partial class Main : Node3D
         GetTree().Paused = true;
         _menu.Visible = false; if (_front != null) _front.Visible = false; if (_finish != null) _finish.Visible = false;
         var cover = new CanvasLayer { Layer = 2 }; AddChild(cover);
-        var dark = new ColorRect { Color = new Color("14151a") }; cover.AddChild(dark); dark.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        string where = next == null ? "" : Stages.Find(next.Track).Title + (_rally != null ? $"\nstage {_rally.Done.Count + 1} of {_rally.Route.Length}, {Daylight.Clock(next.Hour)}" : $"\n{Daylight.Clock(next.Hour)}");
-        var text = new Label { Text = where + "\n\nLoading...", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; text.AddThemeFontSizeOverride("font_size", 22);
-        cover.AddChild(text); text.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        if (next != null) cover.AddChild(new LoadingCard(next, _rally));
+        else { var dark = new ColorRect { Color = Look.Ink }; cover.AddChild(dark); dark.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); }
         for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         GetTree().Paused = false;
         GetTree().ReloadCurrentScene();
