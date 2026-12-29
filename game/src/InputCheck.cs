@@ -159,6 +159,16 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         // Pedals of a real wheel: silent until touched, then they jump from 0 to where they rest, at either end or at 0.
         const int wheel = 7; Binding.PretendWheel = wheel;
         async Task Axis(int axis, params float[] values) { foreach (float v in values) { Input.ParseInputEvent(new InputEventJoypadMotion { Device = wheel, Axis = (JoyAxis)axis, AxisValue = v }); await Wait(0.05); } }
+        // Pressing them must leave the menu alone, whatever Godot thinks of their axes.
+        menu.Rows[menu.Rows.Count / 2].GrabFocus(); await Wait(0.05);
+        var here = menu.Focused; string stays = here!.State, strayed = "";
+        for (int axis = 0; axis < 6; axis++)
+            foreach (float v in new[] { 1f, 0, -1, 1, 0 }) { await Axis(axis, v); if (menu.Focused != here || here.State != stays) { strayed += $" axis {axis + 1} at {v};"; here.GrabFocus(); } }
+        Expect(strayed == "", $"pedals and steering wheel don't move the menu{strayed}");
+        foreach (bool d in new[] { true, false }) { Input.ParseInputEvent(new InputEventJoypadButton { Device = wheel, ButtonIndex = JoyButton.DpadDown, Pressed = d }); await Wait(0.05); }
+        Expect(menu.Focused != null && menu.Focused != here, "the D-pad of a steering wheel does");
+        Binding.Forget(wheel);
+
         var pedals = new Controls(settings); int pedal = 1; string wrong = "";
         // The last one wakes up halfway through a short pull, as the player's handbrake did.
         foreach (var (rest, end, wakes) in new[] { (1f, -1f, 0.02f), (-1f, 1f, 0.02f), (0f, 1f, 0.02f), (0f, -1f, 0.02f), (-1f, 1f, 0.45f) })

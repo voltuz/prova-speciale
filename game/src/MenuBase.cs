@@ -81,7 +81,10 @@ public abstract partial class MenuBase : PanelContainer
 
     public override void _Input(InputEvent e)
     {
-        if (!Visible || Deaf > 0 || Takes(e)) return;
+        if (!Visible || Deaf <= 0 && Takes(e)) return;
+        // Wheels, pedals and levers never move a menu. Left alone, Godot would take a brake pedal for a stick and scroll with it.
+        if (e is InputEventJoypadMotion a && (Deaf > 0 || !Prompts.IsGamepad(a.Device))) { GetViewport().SetInputAsHandled(); return; }
+        if (Deaf > 0) return;
         bool used = true;
         switch (e)
         {

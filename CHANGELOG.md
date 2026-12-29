@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.1 (2026-12-29)
+- **Menus:** pedals, steering wheel and handbrake no longer move the selection. The D-pad on the wheel still does.
+
 ## 0.9.0 (2026-12-29)
 - **Day and night:** every place now has a real sky. Sun, moon and stars stand where they would for its place and date, with dawn, dusk, moonlight and dark nights. The clock runs in real time while you drive.
 - **Start time:** choose the hour next to car and tyres, in half hours, or "Now" for the time on your PC. A rally starts each stage two and a half hours after the one before, so it can run from the afternoon into the night.
