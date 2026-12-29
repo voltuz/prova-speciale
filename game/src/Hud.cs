@@ -72,33 +72,50 @@ public partial class Hud : Control
         if (run.State != StageRun.Phase.Finished) DrawNotes(run, size); // then the finish panel takes over
     }
 
-    /// <summary>The next bends as a co-driver would call them: arrow, number (1 tight to 6 fast), distance.</summary>
+    static readonly Dictionary<string, string> Words = new() { ["double"] = "double", ["long"] = "long", ["sharp"] = "sharp", ["tightens"] = "tightens", ["opens"] = "opens", ["flat"] = "flat out", ["overcrest"] = "over crest", ["onbridge"] = "on bridge", ["narrows"] = "narrows", ["keepin"] = "keep in", ["late"] = "late", ["crest"] = "CREST", ["jump"] = "JUMP", ["bridge"] = "BRIDGE", ["bumpy"] = "BUMPY" };
+
+    /// <summary>The next pace notes, the same the co-driver reads: arrow, number (1 tight to 6 fast), what to know about it, distance.</summary>
     void DrawNotes(StageRun run, Vector2 size)
     {
-        var next = run.World.Route.Notes.Where(n => n.At + n.Length * 0.55f > run.Distance && n.At < run.Distance + 330).Take(3).ToArray();
+        var next = run.World.Route.Calls.Where(n => n.At + n.Length * 0.55f > run.Distance && n.At < run.Distance + 330).Take(3).ToArray();
         float x = size.X / 2 - 34;
         for (int k = 0; k < next.Length; k++)
         {
             var n = next[k]; float s = k == 0 ? 1 : 0.68f, w = 68 * s, h = 66 * s;
-            Color c = n.Severity switch { 0 or 1 => new("ff4a34"), 2 => new("ff8a2a"), 3 => new("ffc83a"), 4 => new("d8e04a"), _ => new("7fe07a") };
+            Color c = !n.Bend ? new("9fd0ff") : n.Grade switch { 0 or 1 => new("ff4a34"), 2 => new("ff8a2a"), 3 => new("ffc83a"), 4 => new("d8e04a"), _ => new("7fe07a") };
             DrawRect(new Rect2(x, 10, w, h), new Color(0, 0, 0, k == 0 ? 0.62f : 0.42f)); DrawRect(new Rect2(x, 10, w, 3 * s), c);
+            if (!n.Bend)
+            {
+                // Something on the straight: a word instead of an arrow.
+                Text(new(x, 10 + h * 0.58f), Words[n.Words[0]], (int)(15 * s), c, HorizontalAlignment.Center, w); Under(n, k, w, h, x); x += w + 6; continue;
+            }
             // Arrow: straight up, then bent by how sharp the corner is.
-            float turn = n.Severity switch { 0 => 3.0f, 1 => 1.9f, 2 => 1.5f, 3 => 1.15f, 4 => 0.85f, 5 => 0.55f, _ => 0.32f } * (n.Right ? 1 : -1);
+            float turn = n.Grade switch { 0 => 3.0f, 1 => 1.9f, 2 => 1.5f, 3 => 1.15f, 4 => 0.85f, 5 => 0.55f, _ => 0.32f } * (n.Right ? 1 : -1);
             var at = new Vector2(x + w / 2 - (n.Right ? 7 : -7) * s, 10 + h * 0.72f); float a = -Mathf.Pi / 2; var pts = new List<Vector2> { at };
             for (int q = 0; q < 10; q++) { at += new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 4.1f * s; if (q > 1) a += turn / 8; pts.Add(at); }
             DrawPolyline([.. pts], c, 4.5f * s);
             var tip = new Vector2(Mathf.Cos(a), Mathf.Sin(a)); var side = new Vector2(-tip.Y, tip.X); DrawColoredPolygon([at + tip * 9 * s, at + side * 6 * s, at - side * 6 * s], c);
-            Text(new(x, 10 + h - 5 * s), n.Severity == 0 ? "H" : n.Severity.ToString(), (int)(17 * s), Colors.White, HorizontalAlignment.Center, w);
-            float to = n.At - run.Distance; string below = k == 0 && to > 5 ? $"{Mathf.Round(to / 10) * 10:F0} m" : "";
-            if (n.Extra != "") below += (below == "" ? "" : "  ") + n.Extra;
-            if (n.Into && k + 1 < next.Length)
+            Text(new(x, 10 + h - 5 * s), (n.Grade == 0 ? "H" : n.Grade.ToString()) + (n.Shade > 0 ? "+" : n.Shade < 0 ? "-" : ""), (int)(17 * s), Colors.White, HorizontalAlignment.Center, w);
+            // Cutting: green on the inside of the arrow where it's fine, a red bar where it isn't.
+            if (n.Words.Contains("cut") || n.Words.Contains("dontcut"))
             {
-                // Linked bends: a bar joins the two boxes, and the call says so.
-                below += (below == "" ? "" : "  ") + "into";
-                DrawRect(new Rect2(x + w - 1, 10 + h * 0.36f, 8, 5 * s), new Color("ffd54a"));
+                bool no = n.Words.Contains("dontcut"); var spot = new Vector2(n.Right ? x + w - 13 * s : x + 13 * s, 10 + h * 0.62f); var paint = no ? new Color("ff4a34") : new Color("5fe07a");
+                DrawCircle(spot, 7.5f * s, new Color(0, 0, 0, 0.6f)); DrawArc(spot, 6 * s, 0, Mathf.Tau, 16, paint, 2.2f * s);
+                if (no) DrawLine(spot + new Vector2(-4, 4) * s, spot + new Vector2(4, -4) * s, paint, 2.2f * s); else DrawCircle(spot, 2.5f * s, paint);
             }
-            if (k == 0) Text(new(x - 60, 10 + h + 15), below, 12, Colors.White, HorizontalAlignment.Center, w + 120);
+            // Linked bends: a bar joins the two boxes.
+            if (k + 1 < next.Length && next[k + 1].Link != "") DrawRect(new Rect2(x + w - 1, 10 + h * 0.36f, 8, 5 * s), new Color("ffd54a"));
+            Under(n, k, w, h, x);
             x += w + 6;
+        }
+
+        void Under(PaceCall n, int k, float w, float h, float x)
+        {
+            if (k > 0) return;
+            float to = n.At - run.Distance; var say = new List<string>(); if (to > 5) say.Add($"{Mathf.Round(to / 10) * 10:F0} m");
+            if (n.Bend) foreach (string word in n.Words) if (word is not ("cut" or "dontcut")) say.Add(word.Length > 8 && word.StartsWith("tightens") ? "tightens to " + word[8..] : Words[word]);
+            if (n.Words.Contains("dontcut")) say.Add("don't cut"); else if (n.Words.Contains("cut")) say.Add("cut");
+            Text(new(x - 110, 10 + h + 15), string.Join("  ", say), 12, Colors.White, HorizontalAlignment.Center, w + 220);
         }
     }
 

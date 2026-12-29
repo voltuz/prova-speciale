@@ -104,12 +104,20 @@ if (args is ["--wav", var folder])
     return (all.All(a => a.r.ok), string.Join("; ", all.Select(a => $"{(a.r.ok ? "" : "FAILS ")}{a.n}: {a.r.info}")));
 }
 StageRoute Stage(string name) => StageRoute.Parse(File.ReadAllText(Path.Combine(data, "stages", name + ".json")));
+// Everything the co-driver could say on a stage: its notes in full, the same cut short, the distances and the words around the run.
+IEnumerable<string> Recordings(StageRoute r) => r.Calls.SelectMany(c => c.Gap > 0 ? new[] { c.Clip, c.Brief, "d" + c.Gap } : [c.Clip, c.Brief]).Concat(["caution", "go", "finish", "finish_best", "n1", "n2", "n3", "n4", "n5"]).Distinct();
+if (args is ["--calls"]) // for tools/speak_notes.py: all stages together
+{
+    foreach (string c in Directory.GetFiles(Path.Combine(data, "stages"), "*.json").SelectMany(f => Recordings(Stage(Path.GetFileNameWithoutExtension(f)!))).Distinct().Order(StringComparer.Ordinal)) Console.WriteLine(c);
+    return 0;
+}
 if (args is ["--map", var stageName, var csv])
 {
     var r = Stage(stageName);
     File.WriteAllLines(csv, Enumerable.Range(0, r.Count).Select(i => FormattableString.Invariant($"{r.Pos[i].X},{r.Pos[i].Z},{r.Pos[i].Y},{r.Width[i]},{r.Curve[i]},{r.Bridge[i]},{r.Piece[i].Look},{r.At(i)}")));
     Console.WriteLine(FormattableString.Invariant($"{r.File.Name}: {r.Length:F0} m, climbs {r.Pos[r.FinishIndex].Y - r.Pos[r.StartIndex].Y:F0} m, tightest radius {1 / r.Curve.Max(MathF.Abs):F1} m, width {r.Width.Min():F1} to {r.Width.Max():F1} m"));
     foreach (var n in r.Notes) Console.WriteLine(FormattableString.Invariant($"  {n.At,5:F0} m  {(n.Right ? "right" : "left"),-5} {n.Text,-8} {n.Extra} ({n.Length:F0} m)"));
+    Console.WriteLine("Pace notes:"); foreach (var c in r.Calls) Console.WriteLine(FormattableString.Invariant($"  {c.At,5:F0} m {c.Speed * 3.6f,4:F0} km/h {(c.Careful ? "! " : "  ")}{c.Clip} {(c.Gap > 0 ? c.Gap.ToString() : "")} ({c.Length:F0} m)"));
     return 0;
 }
 if (args is ["--land", var landStage, var lx, var lz])
@@ -460,21 +468,42 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
     {
         var words = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(data, "voice.json"))).RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetProperty("length").GetSingle());
         var r = Stage(name); var text = new List<string>(); bool ok = true;
-        // Every call that any bend could ever need exists as a recording.
-        foreach (string link in new[] { "", "in_" }) foreach (char side in "lr") for (int s = 0; s <= 6; s++) foreach (string e in CoDriver.Extras) ok &= File.Exists(Path.Combine(data, "..", "voice", $"{link}{side}{s}{(e == "" ? "" : "_" + e)}.ogg")) && words.ContainsKey($"{link}{side}{s}{(e == "" ? "" : "_" + e)}");
-        foreach (string w in CoDriver.Distances.Select(d => "d" + d).Concat(["caution", "go", "finish", "finish_best", "n1", "n2", "n3", "n4", "n5"])) ok &= words.ContainsKey(w) && File.Exists(Path.Combine(data, "..", "voice", w + ".ogg"));
+        foreach (string w in Recordings(r)) if (!words.ContainsKey(w) || !File.Exists(Path.Combine(data, "..", "voice", w + ".ogg"))) { ok = false; text.Add("no recording " + w); }
         foreach (string w in words.Keys) ok &= File.Exists(Path.Combine(data, "..", "voice", w + "_b.ogg")); // the second recording of each
-        if (!ok) text.Add("recordings are missing");
         // From careful to very fast: the same road, driven at a share of what the grip allows.
         foreach (float push in new[] { 0.55f, 0.8f, 1.05f })
         {
             var c = new CoDriver(r, words); float at = 0, v = 0, t = 0; const float Dt = 1 / 60f; var over = new Dictionary<int, float>(); var bend = new Dictionary<int, float>(); int seen = 0;
             float Want(float s) { float w = 45; for (int k = 0; k < 60; k += 2) { int i = r.IndexAt(s + k * 2); float corner = push * MathF.Sqrt(9 / MathF.Max(MathF.Abs(r.Curve[i]), 1e-4f)); w = MathF.Min(w, MathF.Sqrt(corner * corner + 2 * 6 * k * 2)); } return w; }
-            while (at < r.Length) { c.Step(Dt, at, v); for (; seen < c.Log.Count; seen++) if (!c.Log[seen].Missed) over[c.Log[seen].Note] = t + c.Log[seen].Length; for (int k = bend.Count; k < r.Notes.Count && r.Notes[k].At <= at; k++) bend[k] = t; t += Dt; v = MathF.Max(1, v + Math.Clamp(Want(at) - v, -8 * Dt, 4.5f * Dt)); at += v * Dt; }
+            while (at < r.Length) { c.Step(Dt, at, v); for (; seen < c.Log.Count; seen++) if (!c.Log[seen].Missed) over[c.Log[seen].Note] = t + c.Log[seen].Length; for (int k = bend.Count; k < r.Calls.Count && r.Calls[k].At <= at; k++) bend[k] = t; t += Dt; v = MathF.Max(1, v + Math.Clamp(Want(at) - v, -8 * Dt, 4.5f * Dt)); at += v * Dt; }
             var said = c.Log.Where(q => !q.Missed).ToArray(); int missed = c.Log.Count - said.Length; var spare = over.Where(o => bend.ContainsKey(o.Key)).Select(o => bend[o.Key] - o.Value).Order().ToArray(); // measured, not what it expected
-            ok &= missed == 0 && c.Log.Count == r.Notes.Count && spare[0] > 0.3f && said.All(q => q.Ahead <= 2) && said.Count(q => q.Short) < said.Length / 4;
+            ok &= missed == 0 && c.Log.Count == r.Calls.Count && spare[0] > 0.3f && said.All(q => q.Ahead <= 2) && said.Count(q => q.Short) < said.Length / 4;
             text.Add($"{push * 100:F0}% pace: {missed} missed, over {spare[0]:F1} s before the bend at worst, {spare[spare.Length / 2]:F1} s typically, {spare[^1]:F1} s at most, {said.Count(q => q.Short)} of {said.Length} shortened");
         }
+        return (ok, string.Join(", ", text));
+    })),
+    ("pace notes name every bend that needs braking, leave out the rest, and only allow cutting where the inside is free", () => EachStage(name =>
+    {
+        var r = Stage(name); var (limit, speed) = PaceNotes.Pace(r, PaceNotes.Line(r)); var bends = r.Calls.Where(c => c.Bend).ToArray(); var text = new List<string>(); bool ok = true; int brakes = 0;
+        for (int i = r.StartIndex + 20; i < r.FinishIndex - 5; i++)
+        {
+            // The slowest point of a braking zone: the car had to lose 10 km/h or more for it.
+            if (speed[i] < limit[i] * 0.97f || speed[i] > speed[i - 1] || speed[i] > speed[i + 1]) continue;
+            float before = Enumerable.Range(Math.Max(r.StartIndex, i - 60), Math.Min(60, i - r.StartIndex)).Max(j => speed[j]); if (before - speed[i] < 10 / 3.6f) continue;
+            brakes++; float at = r.At(i); if (!bends.Any(c => at > c.At - 15 && at < c.At + c.Length + 15)) { ok = false; text.Add($"nothing said about braking to {speed[i] * 3.6f:F0} km/h at {at:F0} m"); }
+        }
+        string Edge(float at, bool right) { int i = r.IndexAt(at); return r.Bridge[i] > 0 ? "bridge" : right ? r.Piece[i].Right : r.Piece[i].Left; }
+        foreach (var c in bends)
+        {
+            var inside = Enumerable.Range(3, 5).Select(k => Edge(c.At + c.Length * k / 10, c.Right)).ToArray();
+            if (c.Words.Contains("cut") && inside.Any(e => e != "none")) { ok = false; text.Add($"told to cut into a {inside.First(e => e != "none")} at {c.At:F0} m"); }
+            if (c.Words.Contains("cut") && c.Words.Contains("dontcut") || c.Words.Length > 3) { ok = false; text.Add($"muddled at {c.At:F0} m: {c.Clip}"); }
+        }
+        // A tighter number may never be the faster bend.
+        float Mean(int g) => bends.Where(c => c.Grade == g && !c.Words.Any(w => w.StartsWith("tightens"))).Select(c => c.Speed).DefaultIfEmpty(-1).Average(); var means = Enumerable.Range(0, 7).Select(Mean).Where(v => v > 0).ToArray();
+        ok &= means.Zip(means.Skip(1)).All(p => p.First < p.Second) && bends.Length <= r.Notes.Count && brakes > 5;
+        int With(string w) => r.Calls.Count(c => c.Words.Contains(w)); ok &= With("cut") + With("dontcut") < bends.Length / 2;
+        text.Add($"{r.Notes.Count} bends on the map, {bends.Length} called, {r.Calls.Count - bends.Length} other notes, {brakes} braking points all covered, {With("cut")} cut, {With("dontcut")} don't cut, {With("keepin")} keep in, {r.Calls.Count(c => c.Careful)} warnings");
         return (ok, string.Join(", ", text));
     })),
     ("the co-driver's microphone is silent when closed, follows the engine and speed, and never drowns the voice", () =>

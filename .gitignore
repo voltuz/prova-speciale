@@ -6,3 +6,5 @@ obj/
 *.user
 /build/
 __pycache__/
+# Speech models and recordings that made the co-driver's voice: 20 GB, local only
+/voice-software/

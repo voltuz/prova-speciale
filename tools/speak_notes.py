@@ -7,7 +7,7 @@
 Needs: pip install torch qwen-tts soundfile scipy   (about 11 GB with the models). Much faster with a graphics card; for AMD on
 Windows take torch from https://repo.amd.com/rocm/whl/gfx110X-all/ or the page for your card.
 The voice comes from Qwen3-TTS (Apache 2.0). It is described in words and belongs to nobody. Whoever wants other words
-changes lines(); the names on the left are what sim/CoDriver.cs asks for.
+changes WORDS. After changing a stage or sim/PaceNotes.cs: build the tests, then takes and choose; only new calls are recorded.
 """
 import json, os, re, sys
 import numpy as np
@@ -20,21 +20,29 @@ VOICE = ("Italian man, about forty, native speaker, low rough voice. He sits str
 SAMPLE = "Destra quattro lunga, cento! Sinistra due chiude, in destra uno stringe! Attenzione, tornante sinistro! Duecento, destra cinque apre, in sinistra tre!"
 
 NUMBER = ["", "uno", "due", "tre", "quattro", "cinque", "sei"]        # 1 is the tightest, as on the screen
-EXTRA = {"": "", "tightens": "chiude", "opens": "apre", "narrows": "stringe", "long": "lunga", "bridge": "sul ponte"}
-METRES = {50: "cinquanta", 60: "sessanta", 70: "settanta", 80: "ottanta", 100: "cento", 120: "centoventi", 150: "centocinquanta", 200: "duecento", 250: "duecentocinquanta", 300: "trecento", 400: "quattrocento"}
+METRES = {30: "trenta", 40: "quaranta", 50: "cinquanta", 60: "sessanta", 70: "settanta", 80: "ottanta", 100: "cento", 120: "centoventi", 150: "centocinquanta", 200: "duecento", 250: "duecentocinquanta", 300: "trecento", 400: "quattrocento"}
+# What sim/PaceNotes.cs can say about a bend, or about a straight. The comma is the breath before an instruction.
+WORDS = {"double": "doppia", "long": "lunga", "sharp": "secca", "tightens": "chiude", "opens": "apre", "flat": "in pieno", "overcrest": "su dosso", "onbridge": "sul ponte", "narrows": "stringe",
+         "keepin": ", tieni", "late": ", ritarda", "cut": ", taglia", "dontcut": ", non tagliare", "crest": "dosso", "jump": "salto", "bridge": "ponte", "bumpy": "sconnesso"}
+WORDS |= {f"tightens{n}": f"chiude {NUMBER[n]}" for n in range(1, 7)}
+OTHER = {"caution": "attenzione", "n5": "cinque", "n4": "quattro", "n3": "tre", "n2": "due", "n1": "uno", "go": "via", "finish": "fine prova", "finish_best": "fine prova, miglior tempo, grande"}
+
+def say(name):
+    """From the name of a recording to its words: in_r4m_tightens2_dontcut is "in destra quattro meno chiude due, non tagliare"."""
+    if name in OTHER: return OTHER[name]
+    if re.fullmatch(r"d\d+", name): return METRES[int(name[1:])]
+    out = ""
+    for part in name.split("_"):
+        if part in ("in", "per"): out += " " + part
+        elif m := re.fullmatch(r"([rl])([0-6])([pm]?)", part):
+            right, n = m[1] == "r", int(m[2]); out += (" tornante " + ("destro" if right else "sinistro")) if n == 0 else (" destra " if right else " sinistra ") + NUMBER[n] + {"p": " più", "m": " meno", "": ""}[m[3]]
+        else: word = WORDS[part]; out += word if word[0] == "," else " " + word
+    return out.strip().replace("tornante destro lunga", "tornante destro lungo").replace("tornante sinistro lunga", "tornante sinistro lungo")
 
 def lines():
-    L = {}
-    for link, word in (("", ""), ("in_", "in ")):
-        for side, his, hers in (("r", "destro", "destra"), ("l", "sinistro", "sinistra")):
-            for n in range(7):
-                for e, says in EXTRA.items():
-                    bend = f"tornante {his}" if n == 0 else f"{hers} {NUMBER[n]}"
-                    if n == 0 and e == "long": says = "lungo"
-                    L[f"{link}{side}{n}{'_' + e if e else ''}"] = f"{word}{bend} {says}".strip()
-    for d, says in METRES.items(): L[f"d{d}"] = says
-    L |= {"caution": "attenzione", "n5": "cinque", "n4": "quattro", "n3": "tre", "n2": "due", "n1": "uno", "go": "via", "finish": "fine prova", "finish_best": "fine prova, miglior tempo, grande"}
-    return L
+    """Every recording the stages ask for. Build the tests first; they know the notes."""
+    import subprocess
+    return {n: say(n) for n in subprocess.run([f"{ROOT}/tests/bin/Release/net10.0/RallyTests.exe", "--calls"], capture_output=True, text=True, check=True).stdout.split()}
 
 LOUD = {"caution", "go", "finish_best"}   # an exclamation mark on every call drives the voice up
 def written(name, text): return text[0].upper() + text[1:] + ("!" if name in LOUD else ".")
@@ -121,7 +129,7 @@ def intercom(w, sr):
     out = np.stack(out, 1); return np.tanh(out / np.sqrt(np.mean(out ** 2)) * .33) / 1.55      # as loud as the engine at full throttle; the ogg file's peaks end up a third higher than these
 
 def plain(s):
-    for d, word in (("250", "duecentocinquanta"), ("150", "centocinquanta"), ("120", "centoventi"), ("400", "quattrocento"), ("300", "trecento"), ("200", "duecento"), ("100", "cento"), ("80", "ottanta"), ("70", "settanta"), ("60", "sessanta"), ("50", "cinquanta"), ("6", "sei"), ("5", "cinque"), ("4", "quattro"), ("3", "tre"), ("2", "due"), ("1", "uno")): s = s.replace(d, word)
+    for d, word in (("250", "duecentocinquanta"), ("150", "centocinquanta"), ("120", "centoventi"), ("400", "quattrocento"), ("300", "trecento"), ("200", "duecento"), ("100", "cento"), ("80", "ottanta"), ("70", "settanta"), ("60", "sessanta"), ("50", "cinquanta"), ("40", "quaranta"), ("30", "trenta"), ("6", "sei"), ("5", "cinque"), ("4", "quattro"), ("3", "tre"), ("2", "due"), ("1", "uno")): s = s.replace(d, word)
     return re.sub(r"[^a-zàèéìòù ]", " ", s.lower()).split()
 
 def finish(w, sr, text):
@@ -137,7 +145,7 @@ def listen(folder, engine=None):
     ear = WhisperForConditionalGeneration.from_pretrained(name, dtype=kind).to(at).eval(); hands = WhisperProcessor.from_pretrained(name); note = f"{folder}/{'heard_loud' if engine else 'heard'}.json"; L = lines()
     if engine: e, rate = sf.read(engine); car = resample_poly(e.mean(1), 80, 147)[RATE // 2:]
     heard = json.load(open(note, encoding="utf-8")) if os.path.exists(note) else {}
-    hint = hands.get_prompt_ids("Note del navigatore di rally: destra tre chiude, in sinistra due stringe, tornante destro apre, sinistra sei lunga, sul ponte, cento, attenzione, via!", return_tensors="pt").to(at)
+    hint = hands.get_prompt_ids("Note del navigatore di rally: destra tre chiude, in sinistra due stringe, tornante destro apre, sinistra sei lunga, per destra quattro più, non tagliare, sinistra tre meno, taglia, tieni, ritarda, su dosso, ponte, sconnesso, cento, attenzione, via!", return_tensors="pt").to(at)
     todo = [f for f in sorted(glob.glob(f"{folder}/takes/*.wav"), key=os.path.getmtime) if os.path.basename(f) not in heard and time.time() - os.path.getmtime(f) > 2]
     for i in range(0, len(todo), 16):
         some = todo[i:i + 16]; sound = []
@@ -157,6 +165,8 @@ def choose(folder, engine=None):
     listen(folder); heard = json.load(open(f"{folder}/heard.json", encoding="utf-8")); loud = {}
     if engine: listen(folder, engine); loud = json.load(open(f"{folder}/heard_loud.json", encoding="utf-8"))
     out = f"{ROOT}/game/voice"; os.makedirs(out, exist_ok=True); table, doubt, high = {}, [], []
+    for f in glob.glob(f"{out}/*.ogg*"):
+        if re.sub(r"(_b)?\.ogg(\.import)?$", "", os.path.basename(f)) not in lines(): os.remove(f)      # no stage asks for it any more
     for name, text in lines().items():
         found = []; want = plain(text)
         for f in sorted(glob.glob(f"{folder}/takes/{name}.*.wav")):
@@ -174,7 +184,7 @@ def choose(folder, engine=None):
             w = finish(w, sr, text); length = max(length, len(w) / sr); high.append(hz * DEEPER)
             sf.write(f"{out}/{name}{end}.ogg", w.astype(np.float32), sr, format="OGG", subtype="VORBIS", compression_level=.2)
         table[name] = {"text": text, "length": round(length, 3)}
-    json.dump(table, open(f"{ROOT}/game/data/voice.json", "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    json.dump(table, open(f"{ROOT}/game/data/voice.json", "w", encoding="utf-8", newline="\n"), indent=1, ensure_ascii=False)
     print(f"CHOSEN {len(table)} of {len(lines())}, {sum(t['length'] for t in table.values()):.0f} s, pitch {np.median(high):.0f} Hz ({np.percentile(high, 5):.0f} to {np.percentile(high, 95):.0f}), {len(doubt)} in doubt"); [print("  ", *d, sep=" | ") for d in doubt]
 
 if __name__ == "__main__":

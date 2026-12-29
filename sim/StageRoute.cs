@@ -73,7 +73,11 @@ public sealed class StageRoute
     public readonly float[] Curve;       // 1/m, + = right
     public readonly float[] Width, Bank, Rough, Bridge; // Bridge: 0 none, 1 fully on a bridge
     public readonly StagePiece[] Piece;
+    /// <summary>Every bend of the road by its shape. Scenery and spectators go by these; what the driver is told is in Calls.</summary>
     public readonly List<PaceNote> Notes = [];
+    List<PaceCall>? _calls;
+    /// <summary>The pace notes as the co-driver reads them.</summary>
+    public List<PaceCall> Calls => _calls ??= PaceNotes.Write(this);
     public float Length => (Count - 1) * Step - RunIn - RunOut;
     public int StartIndex => (int)(RunIn / Step);
     public int FinishIndex => Count - 1 - (int)(RunOut / Step);

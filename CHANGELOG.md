@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 (2026-12-29)
+- **Pace notes like a real crew's:** they are no longer read off the map bend by bend. The game works out the line and the speed a car would really take and writes the notes from that. A quick flick that you drive straight through is not called any more, or no longer as a slow bend; bends that are driven as one are called as one. Costa dei Corvi went from 77 calls to 51.
+- **Cutting:** "taglia" where the inside is free and it pays, "non tagliare" where a ditch, stones or a drop wait there. Only at bends where you would be tempted.
+- **More to know:** "chiude tre" says what a bend turns into, "più" and "meno" the fast and slow end of a number, "tieni" to stay on the inside for the next bend, "ritarda" to turn in late, "secca" for a short sharp one, "su dosso" and "dosso" for crests, "ponte" and "sconnesso" for bridges and broken road. "in" now means straight into the next bend, "per" a short breath between them, and distances start at "trenta".
+- **On screen:** the same notes the co-driver reads, with a green ring for cut and a red one for don't cut.
+
 ## 0.6.0 (2026-12-29)
 - **Co-driver:** in time trials and rallies a co-driver counts you down and reads the pace notes in Italian: side and number (1 is the tightest, 6 the fastest), "tornante" for hairpins, "chiude", "apre", "stringe", "lunga", "sul ponte", linked bends with "in", and the metres to the next bend. A slow bend after a fast stretch gets an "attenzione!".
 - **Timing:** he goes by how fast you drive. A call is over before you have to brake, and never more than three bends ahead. Where bends come thick and fast he keeps it short.

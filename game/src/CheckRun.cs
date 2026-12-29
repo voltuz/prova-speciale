@@ -60,6 +60,21 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
         }
         _plants = $", {n} plants: {floating} floating, {buried} buried, worst {worst:F2} m at {stage.Route.At(stage.Land.Nearest(where.X, where.Z).index):F0} m";
         _plantsBad = floating + buried > n / 200;
+        // Where the co-driver says "cut", two wheels must fit beside the asphalt without hitting anything or falling into a hole.
+        int cuts = 0; var ball = new SphereShape3D { Radius = 0.35f };
+        foreach (var c in stage.Route.Calls) if (c.Words.Contains("cut"))
+        {
+            cuts++; int side = c.Right ? 1 : -1;
+            for (float at = c.At + c.Length * 0.25f; at < c.At + c.Length * 0.8f; at += 2)
+            {
+                int i = stage.Route.IndexAt(at); var p = stage.Route.Pos[i]; var d = stage.Route.Dir[i]; float half = stage.Route.Width[i] / 2, off = side * (half + 0.7f);
+                var spot = new Vector3(p.X - d.Y * off, 0, p.Z + d.X * off); float ground = stage.GroundHeight(spot.X, spot.Z), edge = p.Y + stage.Route.Shape(i * StageRoute.Step, side * half, half, stage.Route.Bank[i], stage.Route.Rough[i]);
+                var hits = space.IntersectShape(new PhysicsShapeQueryParameters3D { Shape = ball, Transform = new(Basis.Identity, spot with { Y = ground + 0.75f }), Exclude = [car.GetRid()] });
+                if (hits.Count == 0 && Mathf.Abs(ground - edge) < 0.35f) continue;
+                _plants += $"; can't cut at {at:F0} m ({(hits.Count > 0 ? "something in the way" : $"ground {ground - edge:F2} m off")})"; _plantsBad = true; break;
+            }
+        }
+        _plants += $"; {cuts} cuts free";
 
         // Spectators: feet on the ground, nobody on the road, at every crowd size.
         int before = stage.Crowd; string crowd = "";
@@ -178,9 +193,9 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
         if (!OS.GetCmdlineUserArgs().Contains("--portraits")) GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: {car.Info.Name}, {car.Setup} tyres, lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / Goal}%")}, length {Goal * area.Spacing:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps{_plants}");
         if (main.Voice is { } voice && !OS.GetCmdlineUserArgs().Contains("--portraits") && lap)
         {
-            var calls = voice.Calls; int notes = ((StageWorld)area).Route.Notes.Count, late = calls.Count(q => q.Missed); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            var calls = voice.Calls; int notes = ((StageWorld)area).Route.Calls.Count, late = calls.Count(q => q.Missed); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             bool heard = calls.Count == notes && late == 0 && voice.Missing.Count == 0 && string.Join(" ", voice.Said).StartsWith("n5 n4 n3 n2 n1 go") && voice.Said[^1].StartsWith("finish") && voice.Shaken is > 0.004f and < 0.05f && voice.Breaths > notes / 6;
-            ok &= heard; GD.Print($"CHECK {(heard ? "PASS" : "FAIL")}: co-driver, {calls.Count} of {notes} bends called, {late} too late, {calls.Count(q => q.Short)} shortened, {voice.Said.Count} recordings played, {voice.Breaths} breaths, bumps move the voice by up to {voice.Shaken * 100:F1}%, {voice.Missing.Count} missing{(voice.Missing.Count > 0 ? ": " + string.Join(" ", voice.Missing.Distinct().Take(6)) : "")}");
+            ok &= heard; GD.Print($"CHECK {(heard ? "PASS" : "FAIL")}: co-driver, {calls.Count} of {notes} notes called, {late} too late, {calls.Count(q => q.Short)} shortened, {voice.Said.Count} recordings played, {voice.Breaths} breaths, bumps move the voice by up to {voice.Shaken * 100:F1}%, {voice.Missing.Count} missing{(voice.Missing.Count > 0 ? ": " + string.Join(" ", voice.Missing.Distinct().Take(6)) : "")}");
         }
         if (_shots != null && !OS.GetCmdlineUserArgs().Contains("--replay"))
         {

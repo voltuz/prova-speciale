@@ -1,675 +1,39 @@
 {
- "r0": {
-  "text": "tornante destro",
-  "length": 1.03
+ "bridge": {
+  "text": "ponte",
+  "length": 0.516
  },
- "r0_tightens": {
-  "text": "tornante destro chiude",
-  "length": 1.373
- },
- "r0_opens": {
-  "text": "tornante destro apre",
-  "length": 1.263
- },
- "r0_narrows": {
-  "text": "tornante destro stringe",
-  "length": 1.484
- },
- "r0_long": {
-  "text": "tornante destro lungo",
-  "length": 1.316
- },
- "r0_bridge": {
-  "text": "tornante destro sul ponte",
-  "length": 1.487
- },
- "r1": {
-  "text": "destra uno",
-  "length": 0.779
- },
- "r1_tightens": {
-  "text": "destra uno chiude",
-  "length": 1.087
- },
- "r1_opens": {
-  "text": "destra uno apre",
-  "length": 1.009
- },
- "r1_narrows": {
-  "text": "destra uno stringe",
-  "length": 1.144
- },
- "r1_long": {
-  "text": "destra uno lunga",
-  "length": 1.03
- },
- "r1_bridge": {
-  "text": "destra uno sul ponte",
-  "length": 1.201
- },
- "r2": {
-  "text": "destra due",
+ "bumpy": {
+  "text": "sconnesso",
   "length": 0.744
  },
- "r2_tightens": {
-  "text": "destra due chiude",
-  "length": 1.087
+ "caution": {
+  "text": "attenzione",
+  "length": 0.812
  },
- "r2_opens": {
-  "text": "destra due apre",
-  "length": 0.973
+ "crest": {
+  "text": "dosso",
+  "length": 0.516
  },
- "r2_narrows": {
-  "text": "destra due stringe",
-  "length": 1.209
+ "d100": {
+  "text": "cento",
+  "length": 0.516
  },
- "r2_long": {
-  "text": "destra due lunga",
-  "length": 1.058
+ "d120": {
+  "text": "centoventi",
+  "length": 0.801
  },
- "r2_bridge": {
-  "text": "destra due sul ponte",
-  "length": 1.201
- },
- "r3": {
-  "text": "destra tre",
-  "length": 0.746
- },
- "r3_tightens": {
-  "text": "destra tre chiude",
-  "length": 1.087
- },
- "r3_opens": {
-  "text": "destra tre apre",
-  "length": 0.973
- },
- "r3_narrows": {
-  "text": "destra tre stringe",
-  "length": 1.193
- },
- "r3_long": {
-  "text": "destra tre lunga",
+ "d150": {
+  "text": "centocinquanta",
   "length": 1.03
  },
- "r3_bridge": {
-  "text": "destra tre sul ponte",
-  "length": 1.234
- },
- "r4": {
-  "text": "destra quattro",
-  "length": 0.94
- },
- "r4_tightens": {
-  "text": "destra quattro chiude",
-  "length": 1.316
- },
- "r4_opens": {
-  "text": "destra quattro apre",
-  "length": 1.201
- },
- "r4_narrows": {
-  "text": "destra quattro stringe",
-  "length": 1.305
- },
- "r4_long": {
-  "text": "destra quattro lunga",
-  "length": 1.259
- },
- "r4_bridge": {
-  "text": "destra quattro sul ponte",
-  "length": 1.43
- },
- "r5": {
-  "text": "destra cinque",
-  "length": 1.004
- },
- "r5_tightens": {
-  "text": "destra cinque chiude",
-  "length": 1.259
- },
- "r5_opens": {
-  "text": "destra cinque apre",
-  "length": 1.156
- },
- "r5_narrows": {
-  "text": "destra cinque stringe",
-  "length": 1.316
- },
- "r5_long": {
-  "text": "destra cinque lunga",
-  "length": 1.201
- },
- "r5_bridge": {
-  "text": "destra cinque sul ponte",
-  "length": 1.373
- },
- "r6": {
-  "text": "destra sei",
-  "length": 0.744
- },
- "r6_tightens": {
-  "text": "destra sei chiude",
-  "length": 1.087
- },
- "r6_opens": {
-  "text": "destra sei apre",
-  "length": 1.058
- },
- "r6_narrows": {
-  "text": "destra sei stringe",
-  "length": 1.205
- },
- "r6_long": {
-  "text": "destra sei lunga",
-  "length": 1.041
- },
- "r6_bridge": {
-  "text": "destra sei sul ponte",
-  "length": 1.222
- },
- "l0": {
-  "text": "tornante sinistro",
-  "length": 1.144
- },
- "l0_tightens": {
-  "text": "tornante sinistro chiude",
-  "length": 1.48
- },
- "l0_opens": {
-  "text": "tornante sinistro apre",
-  "length": 1.377
- },
- "l0_narrows": {
-  "text": "tornante sinistro stringe",
-  "length": 1.53
- },
- "l0_long": {
-  "text": "tornante sinistro lungo",
-  "length": 1.43
- },
- "l0_bridge": {
-  "text": "tornante sinistro sul ponte",
-  "length": 1.601
- },
- "l1": {
-  "text": "sinistra uno",
-  "length": 0.859
- },
- "l1_tightens": {
-  "text": "sinistra uno chiude",
-  "length": 1.201
- },
- "l1_opens": {
-  "text": "sinistra uno apre",
-  "length": 1.193
- },
- "l1_narrows": {
-  "text": "sinistra uno stringe",
-  "length": 1.259
- },
- "l1_long": {
-  "text": "sinistra uno lunga",
-  "length": 1.181
- },
- "l1_bridge": {
-  "text": "sinistra uno sul ponte",
-  "length": 1.316
- },
- "l2": {
-  "text": "sinistra due",
-  "length": 0.859
- },
- "l2_tightens": {
-  "text": "sinistra due chiude",
-  "length": 1.201
- },
- "l2_opens": {
-  "text": "sinistra due apre",
-  "length": 1.119
- },
- "l2_narrows": {
-  "text": "sinistra due stringe",
-  "length": 1.259
- },
- "l2_long": {
-  "text": "sinistra due lunga",
-  "length": 1.144
- },
- "l2_bridge": {
-  "text": "sinistra due sul ponte",
-  "length": 1.316
- },
- "l3": {
-  "text": "sinistra tre",
-  "length": 0.902
- },
- "l3_tightens": {
-  "text": "sinistra tre chiude",
-  "length": 1.155
- },
- "l3_opens": {
-  "text": "sinistra tre apre",
-  "length": 1.209
- },
- "l3_narrows": {
-  "text": "sinistra tre stringe",
-  "length": 1.259
- },
- "l3_long": {
-  "text": "sinistra tre lunga",
-  "length": 1.16
- },
- "l3_bridge": {
-  "text": "sinistra tre sul ponte",
-  "length": 1.328
- },
- "l4": {
-  "text": "sinistra quattro",
-  "length": 1.087
- },
- "l4_tightens": {
-  "text": "sinistra quattro chiude",
-  "length": 1.4
- },
- "l4_opens": {
-  "text": "sinistra quattro apre",
-  "length": 1.316
- },
- "l4_narrows": {
-  "text": "sinistra quattro stringe",
-  "length": 1.485
- },
- "l4_long": {
-  "text": "sinistra quattro lunga",
-  "length": 1.373
- },
- "l4_bridge": {
-  "text": "sinistra quattro sul ponte",
-  "length": 1.544
- },
- "l5": {
-  "text": "sinistra cinque",
-  "length": 1.03
- },
- "l5_tightens": {
-  "text": "sinistra cinque chiude",
-  "length": 1.373
- },
- "l5_opens": {
-  "text": "sinistra cinque apre",
-  "length": 1.259
- },
- "l5_narrows": {
-  "text": "sinistra cinque stringe",
-  "length": 1.43
- },
- "l5_long": {
-  "text": "sinistra cinque lunga",
-  "length": 1.328
- },
- "l5_bridge": {
-  "text": "sinistra cinque sul ponte",
-  "length": 1.5
- },
- "l6": {
-  "text": "sinistra sei",
-  "length": 0.859
- },
- "l6_tightens": {
-  "text": "sinistra sei chiude",
-  "length": 1.201
- },
- "l6_opens": {
-  "text": "sinistra sei apre",
-  "length": 1.119
- },
- "l6_narrows": {
-  "text": "sinistra sei stringe",
-  "length": 1.259
- },
- "l6_long": {
-  "text": "sinistra sei lunga",
-  "length": 1.144
- },
- "l6_bridge": {
-  "text": "sinistra sei sul ponte",
-  "length": 1.316
- },
- "in_r0": {
-  "text": "in tornante destro",
-  "length": 1.144
- },
- "in_r0_tightens": {
-  "text": "in tornante destro chiude",
-  "length": 1.487
- },
- "in_r0_opens": {
-  "text": "in tornante destro apre",
-  "length": 1.373
- },
- "in_r0_narrows": {
-  "text": "in tornante destro stringe",
-  "length": 1.544
- },
- "in_r0_long": {
-  "text": "in tornante destro lungo",
-  "length": 1.43
- },
- "in_r0_bridge": {
-  "text": "in tornante destro sul ponte",
-  "length": 1.601
- },
- "in_r1": {
-  "text": "in destra uno",
-  "length": 0.988
- },
- "in_r1_tightens": {
-  "text": "in destra uno chiude",
-  "length": 1.201
- },
- "in_r1_opens": {
-  "text": "in destra uno apre",
-  "length": 1.222
- },
- "in_r1_narrows": {
-  "text": "in destra uno stringe",
-  "length": 1.259
- },
- "in_r1_long": {
-  "text": "in destra uno lunga",
-  "length": 1.238
- },
- "in_r1_bridge": {
-  "text": "in destra uno sul ponte",
-  "length": 1.361
- },
- "in_r2": {
-  "text": "in destra due",
-  "length": 0.927
- },
- "in_r2_tightens": {
-  "text": "in destra due chiude",
-  "length": 1.254
- },
- "in_r2_opens": {
-  "text": "in destra due apre",
-  "length": 1.177
- },
- "in_r2_narrows": {
-  "text": "in destra due stringe",
-  "length": 1.259
- },
- "in_r2_long": {
-  "text": "in destra due lunga",
-  "length": 1.152
- },
- "in_r2_bridge": {
-  "text": "in destra due sul ponte",
-  "length": 1.361
- },
- "in_r3": {
-  "text": "in destra tre",
-  "length": 0.918
- },
- "in_r3_tightens": {
-  "text": "in destra tre chiude",
-  "length": 1.234
- },
- "in_r3_opens": {
-  "text": "in destra tre apre",
-  "length": 1.177
- },
- "in_r3_narrows": {
-  "text": "in destra tre stringe",
-  "length": 1.275
- },
- "in_r3_long": {
-  "text": "in destra tre lunga",
-  "length": 1.168
- },
- "in_r3_bridge": {
-  "text": "in destra tre sul ponte",
-  "length": 1.336
- },
- "in_r4": {
-  "text": "in destra quattro",
-  "length": 1.087
- },
- "in_r4_tightens": {
-  "text": "in destra quattro chiude",
-  "length": 1.43
- },
- "in_r4_opens": {
-  "text": "in destra quattro apre",
-  "length": 1.316
- },
- "in_r4_narrows": {
-  "text": "in destra quattro stringe",
-  "length": 1.487
- },
- "in_r4_long": {
-  "text": "in destra quattro lunga",
-  "length": 1.373
- },
- "in_r4_bridge": {
-  "text": "in destra quattro sul ponte",
-  "length": 1.677
- },
- "in_r5": {
-  "text": "in destra cinque",
-  "length": 1.066
- },
- "in_r5_tightens": {
-  "text": "in destra cinque chiude",
-  "length": 1.373
- },
- "in_r5_opens": {
-  "text": "in destra cinque apre",
-  "length": 1.304
- },
- "in_r5_narrows": {
-  "text": "in destra cinque stringe",
-  "length": 1.43
- },
- "in_r5_long": {
-  "text": "in destra cinque lunga",
-  "length": 1.324
- },
- "in_r5_bridge": {
-  "text": "in destra cinque sul ponte",
-  "length": 1.487
- },
- "in_r6": {
-  "text": "in destra sei",
-  "length": 0.951
- },
- "in_r6_tightens": {
-  "text": "in destra sei chiude",
-  "length": 1.201
- },
- "in_r6_opens": {
-  "text": "in destra sei apre",
-  "length": 1.087
- },
- "in_r6_narrows": {
-  "text": "in destra sei stringe",
-  "length": 1.259
- },
- "in_r6_long": {
-  "text": "in destra sei lunga",
-  "length": 1.185
- },
- "in_r6_bridge": {
-  "text": "in destra sei sul ponte",
-  "length": 1.324
- },
- "in_l0": {
-  "text": "in tornante sinistro",
-  "length": 1.259
- },
- "in_l0_tightens": {
-  "text": "in tornante sinistro chiude",
-  "length": 1.601
- },
- "in_l0_opens": {
-  "text": "in tornante sinistro apre",
-  "length": 1.487
- },
- "in_l0_narrows": {
-  "text": "in tornante sinistro stringe",
-  "length": 1.659
- },
- "in_l0_long": {
-  "text": "in tornante sinistro lungo",
-  "length": 1.544
- },
- "in_l0_bridge": {
-  "text": "in tornante sinistro sul ponte",
-  "length": 1.716
- },
- "in_l1": {
-  "text": "in sinistra uno",
-  "length": 1.0
- },
- "in_l1_tightens": {
-  "text": "in sinistra uno chiude",
-  "length": 1.316
- },
- "in_l1_opens": {
-  "text": "in sinistra uno apre",
-  "length": 1.373
- },
- "in_l1_narrows": {
-  "text": "in sinistra uno stringe",
-  "length": 1.373
- },
- "in_l1_long": {
-  "text": "in sinistra uno lunga",
-  "length": 1.259
- },
- "in_l1_bridge": {
-  "text": "in sinistra uno sul ponte",
-  "length": 1.435
- },
- "in_l2": {
-  "text": "in sinistra due",
-  "length": 0.973
- },
- "in_l2_tightens": {
-  "text": "in sinistra due chiude",
-  "length": 1.316
- },
- "in_l2_opens": {
-  "text": "in sinistra due apre",
-  "length": 1.238
- },
- "in_l2_narrows": {
-  "text": "in sinistra due stringe",
-  "length": 1.427
- },
- "in_l2_long": {
-  "text": "in sinistra due lunga",
-  "length": 1.361
- },
- "in_l2_bridge": {
-  "text": "in sinistra due sul ponte",
-  "length": 1.578
- },
- "in_l3": {
-  "text": "in sinistra tre",
-  "length": 1.078
- },
- "in_l3_tightens": {
-  "text": "in sinistra tre chiude",
-  "length": 1.316
- },
- "in_l3_opens": {
-  "text": "in sinistra tre apre",
-  "length": 1.267
- },
- "in_l3_narrows": {
-  "text": "in sinistra tre stringe",
-  "length": 1.381
- },
- "in_l3_long": {
-  "text": "in sinistra tre lunga",
-  "length": 1.259
- },
- "in_l3_bridge": {
-  "text": "in sinistra tre sul ponte",
-  "length": 1.43
- },
- "in_l4": {
-  "text": "in sinistra quattro",
-  "length": 1.201
- },
- "in_l4_tightens": {
-  "text": "in sinistra quattro chiude",
-  "length": 1.544
- },
- "in_l4_opens": {
-  "text": "in sinistra quattro apre",
-  "length": 1.43
- },
- "in_l4_narrows": {
-  "text": "in sinistra quattro stringe",
-  "length": 1.601
- },
- "in_l4_long": {
-  "text": "in sinistra quattro lunga",
-  "length": 1.487
- },
- "in_l4_bridge": {
-  "text": "in sinistra quattro sul ponte",
-  "length": 1.722
- },
- "in_l5": {
-  "text": "in sinistra cinque",
-  "length": 1.144
- },
- "in_l5_tightens": {
-  "text": "in sinistra cinque chiude",
-  "length": 1.487
- },
- "in_l5_opens": {
-  "text": "in sinistra cinque apre",
-  "length": 1.418
- },
- "in_l5_narrows": {
-  "text": "in sinistra cinque stringe",
-  "length": 1.544
- },
- "in_l5_long": {
-  "text": "in sinistra cinque lunga",
-  "length": 1.43
- },
- "in_l5_bridge": {
-  "text": "in sinistra cinque sul ponte",
-  "length": 1.607
- },
- "in_l6": {
-  "text": "in sinistra sei",
-  "length": 0.973
- },
- "in_l6_tightens": {
-  "text": "in sinistra sei chiude",
-  "length": 1.316
- },
- "in_l6_opens": {
-  "text": "in sinistra sei apre",
-  "length": 1.275
- },
- "in_l6_narrows": {
-  "text": "in sinistra sei stringe",
-  "length": 1.373
- },
- "in_l6_long": {
-  "text": "in sinistra sei lunga",
-  "length": 1.259
- },
- "in_l6_bridge": {
-  "text": "in sinistra sei sul ponte",
-  "length": 1.43
+ "d30": {
+  "text": "trenta",
+  "length": 0.627
+ },
+ "d40": {
+  "text": "quaranta",
+  "length": 0.65
  },
  "d50": {
   "text": "cinquanta",
@@ -687,62 +51,6 @@
   "text": "ottanta",
   "length": 0.63
  },
- "d100": {
-  "text": "cento",
-  "length": 0.516
- },
- "d120": {
-  "text": "centoventi",
-  "length": 0.801
- },
- "d150": {
-  "text": "centocinquanta",
-  "length": 1.03
- },
- "d200": {
-  "text": "duecento",
-  "length": 0.687
- },
- "d250": {
-  "text": "duecentocinquanta",
-  "length": 1.201
- },
- "d300": {
-  "text": "trecento",
-  "length": 0.655
- },
- "d400": {
-  "text": "quattrocento",
-  "length": 0.875
- },
- "caution": {
-  "text": "attenzione",
-  "length": 0.812
- },
- "n5": {
-  "text": "cinque",
-  "length": 0.623
- },
- "n4": {
-  "text": "quattro",
-  "length": 0.625
- },
- "n3": {
-  "text": "tre",
-  "length": 0.455
- },
- "n2": {
-  "text": "due",
-  "length": 0.447
- },
- "n1": {
-  "text": "uno",
-  "length": 0.401
- },
- "go": {
-  "text": "via",
-  "length": 0.545
- },
  "finish": {
   "text": "fine prova",
   "length": 0.758
@@ -750,5 +58,317 @@
  "finish_best": {
   "text": "fine prova, miglior tempo, grande",
   "length": 2.193
+ },
+ "go": {
+  "text": "via",
+  "length": 0.545
+ },
+ "in_l0": {
+  "text": "in tornante sinistro",
+  "length": 1.259
+ },
+ "in_l2": {
+  "text": "in sinistra due",
+  "length": 0.973
+ },
+ "in_l2p_opens_narrows": {
+  "text": "in sinistra due più apre stringe",
+  "length": 1.791
+ },
+ "in_l3": {
+  "text": "in sinistra tre",
+  "length": 1.078
+ },
+ "in_l3_cut": {
+  "text": "in sinistra tre, taglia",
+  "length": 1.373
+ },
+ "in_l3_long_tightens2_keepin": {
+  "text": "in sinistra tre lunga chiude due, tieni",
+  "length": 2.488
+ },
+ "in_l3_narrows": {
+  "text": "in sinistra tre stringe",
+  "length": 1.381
+ },
+ "in_l3_tightens2_cut": {
+  "text": "in sinistra tre chiude due, taglia",
+  "length": 2.111
+ },
+ "in_l4": {
+  "text": "in sinistra quattro",
+  "length": 1.201
+ },
+ "in_l4_long_tightens2_late": {
+  "text": "in sinistra quattro lunga chiude due, ritarda",
+  "length": 2.636
+ },
+ "in_l4_narrows": {
+  "text": "in sinistra quattro stringe",
+  "length": 1.601
+ },
+ "in_l4p": {
+  "text": "in sinistra quattro più",
+  "length": 1.373
+ },
+ "in_l5": {
+  "text": "in sinistra cinque",
+  "length": 1.144
+ },
+ "in_l6": {
+  "text": "in sinistra sei",
+  "length": 0.973
+ },
+ "in_l6_tightens4_dontcut": {
+  "text": "in sinistra sei chiude quattro, non tagliare",
+  "length": 2.496
+ },
+ "in_l6_tightens5": {
+  "text": "in sinistra sei chiude cinque",
+  "length": 1.659
+ },
+ "in_r0": {
+  "text": "in tornante destro",
+  "length": 1.144
+ },
+ "in_r0_tightens": {
+  "text": "in tornante destro chiude",
+  "length": 1.487
+ },
+ "in_r2": {
+  "text": "in destra due",
+  "length": 0.927
+ },
+ "in_r2p_dontcut": {
+  "text": "in destra due più, non tagliare",
+  "length": 1.787
+ },
+ "in_r3": {
+  "text": "in destra tre",
+  "length": 0.918
+ },
+ "in_r3_dontcut": {
+  "text": "in destra tre, non tagliare",
+  "length": 1.574
+ },
+ "in_r3p_long_opens_dontcut": {
+  "text": "in destra tre più lunga apre, non tagliare",
+  "length": 2.316
+ },
+ "in_r4": {
+  "text": "in destra quattro",
+  "length": 1.087
+ },
+ "in_r4_dontcut": {
+  "text": "in destra quattro, non tagliare",
+  "length": 1.853
+ },
+ "in_r4_tightens3_dontcut": {
+  "text": "in destra quattro chiude tre, non tagliare",
+  "length": 2.39
+ },
+ "in_r4p_keepin": {
+  "text": "in destra quattro più, tieni",
+  "length": 1.771
+ },
+ "in_r5": {
+  "text": "in destra cinque",
+  "length": 1.066
+ },
+ "in_r5_narrows": {
+  "text": "in destra cinque stringe",
+  "length": 1.43
+ },
+ "in_r5m": {
+  "text": "in destra cinque meno",
+  "length": 1.291
+ },
+ "in_r5p_long_keepin": {
+  "text": "in destra cinque più lunga, tieni",
+  "length": 1.976
+ },
+ "in_r6": {
+  "text": "in destra sei",
+  "length": 0.951
+ },
+ "in_r6_tightens4_dontcut": {
+  "text": "in destra sei chiude quattro, non tagliare",
+  "length": 2.287
+ },
+ "in_r6_tightens4_keepin": {
+  "text": "in destra sei chiude quattro, tieni",
+  "length": 2.185
+ },
+ "l0": {
+  "text": "tornante sinistro",
+  "length": 1.144
+ },
+ "l2": {
+  "text": "sinistra due",
+  "length": 0.859
+ },
+ "l2p_sharp": {
+  "text": "sinistra due più secca",
+  "length": 1.394
+ },
+ "l3": {
+  "text": "sinistra tre",
+  "length": 0.902
+ },
+ "l3_cut": {
+  "text": "sinistra tre, taglia",
+  "length": 1.259
+ },
+ "l3m": {
+  "text": "sinistra tre meno",
+  "length": 1.087
+ },
+ "l3m_cut": {
+  "text": "sinistra tre meno, taglia",
+  "length": 1.487
+ },
+ "l4": {
+  "text": "sinistra quattro",
+  "length": 1.087
+ },
+ "l4_long_dontcut": {
+  "text": "sinistra quattro lunga, non tagliare",
+  "length": 2.059
+ },
+ "l4_tightens3_cut": {
+  "text": "sinistra quattro chiude tre, taglia",
+  "length": 2.001
+ },
+ "l5": {
+  "text": "sinistra cinque",
+  "length": 1.03
+ },
+ "l5_tightens3_keepin": {
+  "text": "sinistra cinque chiude tre, tieni",
+  "length": 1.887
+ },
+ "l5_tightens4_dontcut": {
+  "text": "sinistra cinque chiude quattro, non tagliare",
+  "length": 2.459
+ },
+ "l5p": {
+  "text": "sinistra cinque più",
+  "length": 1.201
+ },
+ "l6": {
+  "text": "sinistra sei",
+  "length": 0.859
+ },
+ "l6_long": {
+  "text": "sinistra sei lunga",
+  "length": 1.144
+ },
+ "l6_tightens5_overcrest": {
+  "text": "sinistra sei chiude cinque su dosso",
+  "length": 1.944
+ },
+ "n1": {
+  "text": "uno",
+  "length": 0.401
+ },
+ "n2": {
+  "text": "due",
+  "length": 0.447
+ },
+ "n3": {
+  "text": "tre",
+  "length": 0.455
+ },
+ "n4": {
+  "text": "quattro",
+  "length": 0.625
+ },
+ "n5": {
+  "text": "cinque",
+  "length": 0.623
+ },
+ "per_l4": {
+  "text": "per sinistra quattro",
+  "length": 1.259
+ },
+ "per_l6": {
+  "text": "per sinistra sei",
+  "length": 1.03
+ },
+ "per_r3": {
+  "text": "per destra tre",
+  "length": 0.916
+ },
+ "per_r3_dontcut": {
+  "text": "per destra tre, non tagliare",
+  "length": 1.601
+ },
+ "per_r4": {
+  "text": "per destra quattro",
+  "length": 1.144
+ },
+ "per_r4_tightens3": {
+  "text": "per destra quattro chiude tre",
+  "length": 1.659
+ },
+ "r0": {
+  "text": "tornante destro",
+  "length": 1.03
+ },
+ "r3": {
+  "text": "destra tre",
+  "length": 0.746
+ },
+ "r3_narrows_dontcut": {
+  "text": "destra tre stringe, non tagliare",
+  "length": 1.898
+ },
+ "r3m": {
+  "text": "destra tre meno",
+  "length": 1.066
+ },
+ "r3m_dontcut": {
+  "text": "destra tre meno, non tagliare",
+  "length": 1.659
+ },
+ "r4": {
+  "text": "destra quattro",
+  "length": 0.94
+ },
+ "r4_dontcut": {
+  "text": "destra quattro, non tagliare",
+  "length": 1.659
+ },
+ "r4_tightens3_narrows_dontcut": {
+  "text": "destra quattro chiude tre stringe, non tagliare",
+  "length": 2.573
+ },
+ "r5": {
+  "text": "destra cinque",
+  "length": 1.004
+ },
+ "r5m": {
+  "text": "destra cinque meno",
+  "length": 1.218
+ },
+ "r5p_overcrest": {
+  "text": "destra cinque più su dosso",
+  "length": 1.599
+ },
+ "r6": {
+  "text": "destra sei",
+  "length": 0.744
+ },
+ "r6_long": {
+  "text": "destra sei lunga",
+  "length": 1.041
+ },
+ "r6_narrows": {
+  "text": "destra sei stringe",
+  "length": 1.205
+ },
+ "r6_overcrest": {
+  "text": "destra sei su dosso",
+  "length": 1.238
  }
 }
