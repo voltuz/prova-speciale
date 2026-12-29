@@ -95,7 +95,7 @@ public partial class Showroom : Node3D
 
     void Aim(float k)
     {
-        int at = Math.Max(0, Array.IndexOf(Cars.All, Car)); var (back, aim) = View switch { Shot.Car => (8.8f, 0.36f), Shot.Home => (9.6f, 0.34f), _ => (11.5f, 0.9f) };
+        int at = Math.Max(0, Array.IndexOf(Cars.All, Car)); var (back, aim) = View switch { Shot.Car => (8.8f, 0.36f), Shot.Home => (10.2f, -0.12f), _ => (11.5f, 0.9f) };
         _x = Mathf.Lerp(_x, at * Bay, k); _back = Mathf.Lerp(_back, back, k); _aim = Mathf.Lerp(_aim, aim, k);
         _camera.LookAtFromPosition(new(_x, 1.6f, _back), new(_x, _aim, 0), Vector3.Up);
         for (int i = 0; i < _lamps.Length; i++) _lamps[i].LightEnergy = Mathf.Lerp(_lamps[i].LightEnergy, i == at ? 2.7f : 0.12f, k);

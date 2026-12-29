@@ -28,14 +28,14 @@ WORDS |= {f"tightens{n}": f"chiude {NUMBER[n]}" for n in range(1, 7)}
 OTHER = {"caution": "attenzione", "n5": "cinque", "n4": "quattro", "n3": "tre", "n2": "due", "n1": "uno", "go": "via", "finish": "fine prova", "finish_best": "fine prova, miglior tempo, grande"}
 
 def say(name):
-    """From the name of a recording to its words: in_r4m_tightens2_dontcut is "in destra quattro meno chiude due, non tagliare"."""
+    """From the name of a recording to its words: in_r4_tightens2_dontcut is "in destra quattro chiude due, non tagliare"."""
     if name in OTHER: return OTHER[name]
     if re.fullmatch(r"d\d+", name): return METRES[int(name[1:])]
     out = ""
     for part in name.split("_"):
         if part in ("in", "per"): out += " " + part
-        elif m := re.fullmatch(r"([rl])([0-6])([pm]?)", part):
-            right, n = m[1] == "r", int(m[2]); out += (" tornante " + ("destro" if right else "sinistro")) if n == 0 else (" destra " if right else " sinistra ") + NUMBER[n] + {"p": " più", "m": " meno", "": ""}[m[3]]
+        elif m := re.fullmatch(r"([rl])([0-6])", part):
+            right, n = m[1] == "r", int(m[2]); out += (" tornante " + ("destro" if right else "sinistro")) if n == 0 else (" destra " if right else " sinistra ") + NUMBER[n]
         else: word = WORDS[part]; out += word if word[0] == "," else " " + word
     return out.strip().replace("tornante destro lunga", "tornante destro lungo").replace("tornante sinistro lunga", "tornante sinistro lungo")
 
@@ -145,7 +145,7 @@ def listen(folder, engine=None):
     ear = WhisperForConditionalGeneration.from_pretrained(name, dtype=kind).to(at).eval(); hands = WhisperProcessor.from_pretrained(name); note = f"{folder}/{'heard_loud' if engine else 'heard'}.json"; L = lines()
     if engine: e, rate = sf.read(engine); car = resample_poly(e.mean(1), 80, 147)[RATE // 2:]
     heard = json.load(open(note, encoding="utf-8")) if os.path.exists(note) else {}
-    hint = hands.get_prompt_ids("Note del navigatore di rally: destra tre chiude, in sinistra due stringe, tornante destro apre, sinistra sei lunga, per destra quattro più, non tagliare, sinistra tre meno, taglia, tieni, ritarda, su dosso, ponte, sconnesso, cento, attenzione, via!", return_tensors="pt").to(at)
+    hint = hands.get_prompt_ids("Note del navigatore di rally: destra tre chiude, in sinistra due stringe, tornante destro apre, sinistra sei lunga, per destra quattro, non tagliare, sinistra tre, taglia, tieni, ritarda, su dosso, ponte, sconnesso, cento, attenzione, via!", return_tensors="pt").to(at)
     todo = [f for f in sorted(glob.glob(f"{folder}/takes/*.wav"), key=os.path.getmtime) if os.path.basename(f) not in heard and time.time() - os.path.getmtime(f) > 2]
     for i in range(0, len(todo), 16):
         some = todo[i:i + 16]; sound = []

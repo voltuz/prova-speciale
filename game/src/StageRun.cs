@@ -7,7 +7,8 @@ namespace RallyGame;
 /// <summary>Runs a timed stage: countdown, splits, finish, best times and the ghost of your best run.</summary>
 public partial class StageRun : Node
 {
-    public enum Phase { Countdown, Running, Finished }
+    /// <summary>Waiting: on the start line until handbrake and clutch are held, then the countdown.</summary>
+    public enum Phase { Waiting, Countdown, Running, Finished }
     public sealed class Record { public float Time { get; set; } public float[] Splits { get; set; } = []; public float[] Ghost { get; set; } = []; }
 
     public PlayerCar Car = null!;
@@ -65,6 +66,8 @@ public partial class StageRun : Node
     public int Place { get; private set; }
     /// <summary>Called once at the finish, after everything is saved.</summary>
     public Action Done = () => { };
+    public const string HandbrakeName = "Handbrake", ClutchName = "Clutch";
+    float _ready;
     float _abs, _traction, _stability; bool _auto; // the strongest help at any moment of the run
 
     public static Record? LoadBest(string stage, CarInfo car)
@@ -92,7 +95,7 @@ public partial class StageRun : Node
     public void Restart()
     {
         PickGhost();
-        State = Phase.Countdown;
+        State = Phase.Waiting; _ready = 0;
         CountdownLeft = 5;
         Clock = 0;
         NewBest = false;
@@ -135,12 +138,16 @@ public partial class StageRun : Node
         Car.DriveOn(tape[tape.Count - 1]); Finish();
     }
 
-    /// <summary>Time gained or lost against the best run at the last split, if there is one.</summary>
-    public float? LastSplitGap => Splits.Count > 0 && Best is { } b && b.Splits.Length >= Splits.Count ? Splits[^1] - b.Splits[Splits.Count - 1] : null;
-
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
+        if (State == Phase.Waiting)
+        {
+            // Held for a moment, so that the button that chose "Drive it again" doesn't count. Letting go later stops nothing.
+            _ready = Controls.AtTheStart(HandbrakeName) && Controls.AtTheStart(ClutchName) ? _ready + dt : 0;
+            if (_ready < 0.5f && Controls.AutoDriver == null) return;
+            State = Phase.Countdown; _filmedAt = Sky.Hour;
+        }
         Film(dt);
         if (State == Phase.Countdown)
         {
@@ -162,11 +169,7 @@ public partial class StageRun : Node
         }
         var marks = World.Route.File.Splits;
         if (Splits.Count < marks.Length && Distance >= marks[Splits.Count])
-        {
-            Splits.Add(Clock);
-            string gap = LastSplitGap is { } g ? $"   {g:+0.00;-0.00}" : "";
-            Hud.Say($"Split {Splits.Count}   {Format(Clock)}{gap}", 4);
-        }
+            Splits.Add(Clock); // shown in the results only: the player finds times on screen distracting while driving
         if (Splits.Count == marks.Length && _index >= World.Route.FinishIndex) Finish();
     }
 

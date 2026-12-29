@@ -106,7 +106,7 @@ public partial class LoadingCard(Session next, Rally? rally) : Control
     static readonly string[] Hints =
     [
         "\"Taglia\" means you can cut the bend. \"Non tagliare\" means something is waiting there.", "1 is the tightest bend, 6 the fastest. \"Tornante\" is a hairpin.",
-        "Brake in a straight line, then ease off as you turn in: the tail helps you round.", "The blue ghost is your best run. Its splits tell you where you lose time.",
+        "Brake in a straight line, then ease off as you turn in: the tail helps you round.", "The blue ghost is your best run. The results show at which split you lost time.",
         "Damp woods and dusty bends have less grip than they show.", "Headlights come on by themselves at dusk. A button switches them by hand.",
         "\"Chiude\" means the bend tightens. Keep something in hand.", "Lift gently on loose ground. A sudden lift swings the tail round.",
     ];

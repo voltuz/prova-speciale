@@ -96,7 +96,7 @@ public sealed class ReplayCheck(Main main, string? shots, bool trace)
         await Tap(Key.C); await Tap(Key.Escape); await Frames(60);
         Expect(main.Replaying == null && main.Finish.Visible && main.Camera.View == 0 && car.GlobalPosition.DistanceTo(tape.Count > 0 ? V(tape[tape.Count - 1].Position) : stood) < 0.5f && car.LinearVelocity.Length() < 0.5f && main.Run.Clock == clock && !main.GetTree().Paused, "Esc leads back to the results, with the car where it stopped and the old camera");
         main.Finish.Pick("Drive"); await Tap(Key.Enter); await Frames(30);
-        Expect(main.Run.State == StageRun.Phase.Countdown && !car.Replaying && car.GlobalPosition.DistanceTo(world.StartPose.Origin) < 1.5f, "and the stage can be driven again");
+        Expect(main.Run.State is StageRun.Phase.Waiting or StageRun.Phase.Countdown && !car.Replaying && car.GlobalPosition.DistanceTo(world.StartPose.Origin) < 1.5f, "and the stage can be driven again");
         return _failed == 0;
     }
 }

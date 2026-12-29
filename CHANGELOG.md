@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0 (2026-12-29)
+- **Main menu:** first the mode, then everything for it on one screen. Stage, car, and tyres with the start time are on cards; each opens its own menu and leads straight back, and START drives exactly what they show. The car stays when you change stage or mode, and going back from a menu leaves everything as it was.
+- **Pace notes:** no more "più" and "meno", neither spoken nor on screen, and no text below them. The pictures say it all: the road is drawn as it comes, so a bend that tightens curls up and takes the colour of the number it ends with. A red or green sign on the inside means don't cut or cut, and the bar on top runs out as the bend comes closer.
+- **Split times** no longer pop up while driving. They are in the results.
+- **On the start line:** the countdown now waits for you. It begins once you hold the handbrake and the clutch for half a second, and rings show how far you press each. With the automatic clutch the handbrake is enough.
+- **A calmer start:** while you wait there is only one slim bar with the stage and what to do. Pace notes, clock and gauges come with the countdown. The list of keys is gone.
+- **Display while driving:** clock, pace notes, speed and gear now have the lettering and panels of the menus.
+- **Steering wheel not straight:** the bar shows how far your wheel is turned and which way to turn it back. If it still isn't straight during the countdown, a red warning stays on screen until just after the start.
+
 ## 0.10.1 (2026-12-29)
 - **Start time:** the line on the strip of the sky can be dragged with the mouse.
 - **Tyres:** choosing them no longer jumps to Start. With the mouse they change by a click, not just by pointing at them.

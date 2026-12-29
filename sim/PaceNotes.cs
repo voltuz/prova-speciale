@@ -2,12 +2,10 @@ namespace RallySim;
 
 /// <summary>
 /// One line of the co-driver's book: a bend, or something on a straight that the driver must know (Grade -1).
-/// Clip is the name of its recording and spells out everything it says: "in_r4m_tightens2_dontcut" is "in destra quattro meno chiude due, non tagliare".
+/// Clip is the name of its recording and spells out everything it says: "in_r4_tightens2_dontcut" is "in destra quattro chiude due, non tagliare".
 /// </summary>
 public sealed record PaceCall(float At, float Length, int Grade, bool Right, string Link, string[] Words)
 {
-    /// <summary>-1 for "meno", 1 for "più": the slow or fast end of its number.</summary>
-    public int Shade { get; init; }
     /// <summary>Metres to the next call as they are read out, 0 when the next one is linked or follows too closely.</summary>
     public int Gap { get; set; }
     /// <summary>A slow bend at the end of a fast stretch, or a nasty surprise.</summary>
@@ -18,7 +16,7 @@ public sealed record PaceCall(float At, float Length, int Grade, bool Right, str
     string Core => (Link == "" ? "" : Link + "_") + (Bend ? (Right ? "r" : "l") + Grade : "");
     /// <summary>Only side and number, for when there is no time for more.</summary>
     public string Brief => Bend ? Core : Clip;
-    public string Clip => Core + (Shade > 0 ? "p" : Shade < 0 ? "m" : "") + (Words.Length == 0 ? "" : (Bend ? "_" : "") + string.Join("_", Words));
+    public string Clip => Core + (Words.Length == 0 ? "" : (Bend ? "_" : "") + string.Join("_", Words));
 }
 
 /// <summary>
@@ -126,17 +124,15 @@ public static class PaceNotes
         {
             var b = bends[k]; var next = k + 1 < bends.Count ? bends[k + 1] : null; int n = b.To - b.From; float gap = k == 0 ? 999 : (b.From - bends[k - 1].To) * Step, after = next == null ? 999 : (next.From - b.To) * Step;
             int g = Grade(b.Speed, b.Hairpin), entry = g; string link = gap < 12 ? "in" : gap < 28 ? "per" : ""; var words = new List<string>();
-            float kmh = b.Speed * 3.6f, low = Class[Math.Clamp(g - 1, 0, 5)], high = g >= 6 ? 145 : Class[g], place = (kmh - low) / (high - low);
-            int shade = g is >= 2 and <= 5 ? place > 0.78f ? 1 : place < 0.20f ? -1 : 0 : 0;
 
             // The shape. A bend that gets tighter is named by how it begins, and by what it turns into.
             bool tightens = b.Second > 1.3f * b.First && b.Angle > 0.5f, opens = b.First > 1.45f * b.Second && b.Angle > 0.9f && !b.Hairpin;
             if (b.Double) words.Add("double");
             else if (b.Length > 85 && b.Angle > 0.7f && !b.Hairpin || b.Length / b.Speed > 3.6f && !b.Hairpin) words.Add("long");
             else if (!b.Hairpin && g <= 2 && b.Angle > 0.95f && b.Length < 46) words.Add("sharp");
-            if (tightens) { entry = b.Hairpin ? 0 : Math.Min(6, Grade(b.Speed * MathF.Sqrt(b.Second / MathF.Max(b.First, 1e-3f)), false)); if (entry > g) { words.Add("tightens" + g); shade = 0; } else words.Add("tightens"); }
+            if (tightens) { entry = b.Hairpin ? 0 : Math.Min(6, Grade(b.Speed * MathF.Sqrt(b.Second / MathF.Max(b.First, 1e-3f)), false)); if (entry > g) words.Add("tightens" + g); else words.Add("tightens"); }
             else if (opens) words.Add("opens");
-            if (b.Flat && g >= 5) { words.Add("flat"); shade = 0; }
+            if (b.Flat && g >= 5) words.Add("flat");
 
             // What is there.
             foreach (var c in crests) if (c.At > b.From - 12 && c.At < b.From + n * 0.7f && used.Add(c.At)) { words.Add("overcrest"); break; }
@@ -158,7 +154,7 @@ public static class PaceNotes
             foreach (string least in new[] { "sharp", "cut", "narrows", "keepin", "long" }) if (words.Count > 3) words.Remove(least);
 
             float before = 0; for (int j = Math.Max(first, b.From - 65); j < b.From; j++) before = MathF.Max(before, speed[j]);
-            calls.Add(new(r.At(b.From), b.Length, entry, b.Sign > 0, link, [.. words]) { Shade = shade, Speed = b.Speed, Careful = link == "" && (g <= 2 && before - b.Speed > 12 && !(b.Hairpin && k > 0 && bends[k - 1].Hairpin) || entry - g >= 2) });
+            calls.Add(new(r.At(b.From), b.Length, entry, b.Sign > 0, link, [.. words]) { Speed = b.Speed, Careful = link == "" && (g <= 2 && before - b.Speed > 12 && !(b.Hairpin && k > 0 && bends[k - 1].Hairpin) || entry - g >= 2) });
         }
 
         // Things on the straights between them.

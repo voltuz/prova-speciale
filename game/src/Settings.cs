@@ -11,11 +11,12 @@ public sealed class Settings
 
     /// <summary>What was driven last: Trial, Rally or Free.</summary>
     public Mode Mode { get; set; }
+    /// <summary>The place of the last free drive, which can be the test area.</summary>
+    public string? FreeTrack { get; set; }
     /// <summary>Tyres chosen last for each stage, and for "rally".</summary>
     public Dictionary<string, string> Tyres { get; set; } = [];
-    /// <summary>Car driven last, and the one chosen last for each stage and for "rally".</summary>
+    /// <summary>The car chosen last. It stays when stage or mode change.</summary>
     public string Car { get; set; } = "stratos";
-    public Dictionary<string, string> Cars { get; set; } = [];
     /// <summary>The ghost and split gaps: false for your fastest run with the current car, true for your fastest ever.</summary>
     public bool GhostEver { get; set; }
 

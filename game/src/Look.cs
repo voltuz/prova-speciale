@@ -19,6 +19,13 @@ public static class Look
     /// <summary>The largest size up to this one at which the text fits.</summary>
     public static int Fit(Font f, string s, int size, float width) { while (size > 5 && Wide(f, s, size) > width) size--; return size; }
 
+    /// <summary>Figures that change while you look, ending at x. Each takes the same room, or the whole number would tremble.</summary>
+    public static void Digits(CanvasItem c, float x, float y, string s, int size, Color col)
+    {
+        float wide = Wide(Head, "0", size) * 1.02f, thin = wide * 0.5f;
+        for (int i = s.Length - 1; i >= 0; i--) { float w = char.IsDigit(s[i]) ? wide : thin; x -= w; c.DrawString(Head, new(x, y), s[i].ToString(), HorizontalAlignment.Center, w, size, col); }
+    }
+
     /// <summary>Text over several lines. Returns the height used.</summary>
     public static float Lines(CanvasItem c, float x, float y, string s, int size, Color col, float width)
     {

@@ -18,7 +18,7 @@ public partial class CarScreen : MenuScreen
     protected override void Build()
     {
         _specs = [.. Cars.All.Select(c => CarSpec.Parse(c.Data, c.Setups.Contains("tarmac") ? "tarmac" : c.Setups[0]))]; _at = Array.IndexOf(Cars.All, F.Car);
-        Add(new CardRow([.. Cars.All.Select(c => c.Name)], _at, Card, i => { _at = i; F.Car = Cars.All[i]; Aim(); Renew(); }, _ => F.Open(FrontEnd.Screen.Ready)) { Least = 210, Grow = 0.1f, Dim = 0.3f }, () => { float w = Mathf.Min(Wide, 300 * Cars.All.Length); return new(X0 + (Wide - w) / 2, 356, w, 84); });
+        Add(new CardRow([.. Cars.All.Select(c => c.Name)], _at, Card, i => { _at = i; F.Car = Cars.All[i]; Aim(); Renew(); }, _ => F.Choose(), "{Change} look   {Accept} take it") { Least = 210, Grow = 0.1f, Dim = 0.3f }, () => { float w = Mathf.Min(Wide, 300 * Cars.All.Length); return new(X0 + (Wide - w) / 2, 356, w, 84); });
         Aim(); _want.CopyTo(_bar, 0);
     }
     void Aim() { for (int k = 0; k < Figures.Length; k++) _want[k] = Figures[k].value(_specs[_at]) / _specs.Max(Figures[k].value); }
@@ -79,7 +79,7 @@ public partial class CarScreen : MenuScreen
     }
 }
 
-/// <summary>The last look before the start: a time card with everything chosen, and what can still be changed.</summary>
+/// <summary>Tyres, start time and ghost, beside a time card with everything that is chosen.</summary>
 public partial class ReadyScreen : MenuScreen
 {
     Result? _best; string _suited = "";
@@ -94,7 +94,7 @@ public partial class ReadyScreen : MenuScreen
         Add(new CardRow([.. setups.Select(s => s.Capitalize())], Array.IndexOf(setups, F.Tyres), (c, i, r, on) => Tyre(c, setups[i], r, on), i => { F.Tyres = setups[i]; Renew(); }, _ => { }, "{Change} change tyres") { Setting = true, Grow = 0.12f, Dim = 0.3f }, () => new(Rx, 70, Rw, free ? 108 : 92));
         Add(new SkyRow(rally ? Stages.All[0].Sky : stage.Sky, F.Settings.Hour < 0 ? 0 : 1 + Mathf.RoundToInt(F.Settings.Hour * 2) % 48, () => F.Settings.StartHour, i => { F.Settings.Hour = i == 0 ? Settings.Clock : (i - 1) / 2f; Renew(); }, rally ? [.. Stages.All.Select((_, i) => i * Rally.Apart)] : null), () => new(Rx, free ? 192 : 172, Rw, free ? 136 : 118));
         if (!free) Add(new ChoiceRow("Ghost", ["This car", "Any car"], F.Settings.GhostEver ? 1 : 0, i => { F.Settings.GhostEver = i == 1; Renew(); }, 90), () => new(Rx, 302, Rw, 34));
-        Add(new BigRow("Start", "flag", () => F.Go(F.Choice), "{Accept} start the engine"), () => new(Rx, 352, Rw, 86)); First = Rows.Count - 1;
+        Add(new BigRow("Start", "flag", () => F.Go(F.Choice), "{Accept} start the engine"), () => new(Rx, 352, Rw, 86));
     }
 
     void Tyre(CardRow c, string setup, Rect2 r, float on)
@@ -145,8 +145,8 @@ public partial class BoardScreen : MenuScreen
     int _at; float Side => Mathf.Clamp(W * 0.25f, 210, 300);
     protected override void Build()
     {
-        _at = Math.Max(0, Array.FindIndex(Stages.All, s => s.Id == F.Track)); string[] names = [.. Stages.All.Select(s => s.Title), "Rally"];
-        Add(new CardRow(names, _at, Tab, i => { _at = i; Fill(); Renew(); }, i => { if (i < Stages.All.Length) { F.PickMode(Mode.Trial, true); F.Track = Stages.All[i].Id; F.PickCar(); } else F.PickMode(Mode.Rally, true); }, "{Change} choose   {Accept} drive it") { Least = 150, Grow = 0.1f, Dim = 0.3f }, () => new(X0, 68, Wide, 44));
+        _at = F.Mode == Mode.Rally ? Stages.All.Length : Math.Max(0, Array.FindIndex(Stages.All, s => s.Id == F.Track)); string[] names = [.. Stages.All.Select(s => s.Title), "Rally"];
+        Add(new CardRow(names, _at, Tab, i => { _at = i; Fill(); Renew(); }, i => { if (i < Stages.All.Length) { F.PickStage(Stages.All[i].Id); F.Enter(Mode.Trial); } else F.Enter(Mode.Rally); }, "{Change} choose   {Accept} drive it") { Least = 150, Grow = 0.1f, Dim = 0.3f }, () => new(X0, 68, Wide, 44));
         Put(F.BoardCard, () => new(X0, 122, Wide - Side - 14, 316)); Fill();
     }
     void Fill()

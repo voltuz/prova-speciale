@@ -73,7 +73,7 @@ public partial class CoDriverVoice : AudioStreamPlayer
         // Slow frames while a stage loads must not swallow the countdown.
         if (Run.State != _was)
         {
-            if (Run.State == StageRun.Phase.Countdown) { Stop(); _mind.Restart(); Said.Clear(); _count = 6; }
+            if (Run.State is StageRun.Phase.Countdown or StageRun.Phase.Waiting) { Stop(); _mind.Restart(); Said.Clear(); _count = 6; }
             if (Run.State == StageRun.Phase.Running) Say("go");
             if (Run.State == StageRun.Phase.Finished && _was == StageRun.Phase.Running) Say(Run.NewBest ? "finish_best" : "finish");
             _was = Run.State;

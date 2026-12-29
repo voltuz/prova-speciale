@@ -118,14 +118,12 @@ public partial class Main : Node3D
             ? [new ButtonRow("Continue", () => Pause(false), mark: "drive"), new ButtonRow("Abandon the rally", Home, confirm: "Really abandon the rally? Press again", mark: "home")]
             : [new ButtonRow("Continue", () => Pause(false), mark: "drive"), new ButtonRow(_run != null ? "Restart the stage" : "Back to the start", () => { Pause(false); Restart(); }, mark: "restart"), new ButtonRow("Main menu", Home, mark: "home")];
         _menu.StageNote = rally ? "{Reset car} puts you back on the road; the clock keeps running. Stages can't be restarted during a rally."
-            : _run != null ? "The clock starts after a five second countdown. {Reset car} puts you back on the road; the clock keeps running. Your best run is saved and drives along as a blue ghost."
+            : _run != null ? "Hold handbrake and clutch on the start line, and the five second countdown begins. {Reset car} puts you back on the road; the clock keeps running. Your best run is saved and drives along as a blue ghost."
             : "No clock here. {Reset car} puts you back on the road.";
         _menu.Place = Whereabouts;
         ui.AddChild(_menu);
 
         Apply();
-        if (_run == null && _world is StageWorld) _hud.Say("{Throttle} {Brake} {Steer} drive   {Handbrake} handbrake   {Camera} camera\n{Change tyres} change tyres   {Reset car} back to the road   {Menu} menu", 9);
-        else if (_run == null) _hud.Say("{Throttle} {Brake} {Steer} drive   {Handbrake} handbrake   {Camera} camera\n{Change tyres} change tyres   {Next surface} next surface   {Reset car} reset   {Menu} menu", 9);
         if (Array.IndexOf(args, "--tour") is var q and >= 0 && _world is StageWorld sw) AddChild(new StageTour(sw, _camera, _car, _hud, _sky, args[q + 1]));
         if (Array.IndexOf(args, "--photo") is var ph and >= 0) AddChild(new StagePhoto(_world, _camera, _car, _hud, _sky, args[ph + 1]));
         if (switching)
@@ -237,8 +235,8 @@ public partial class Main : Node3D
     void Drive(Session choice)
     {
         string key = choice.Mode == Mode.Rally ? "rally" : choice.Track;
-        _settings.Mode = choice.Mode; _settings.Car = _settings.Cars[key] = choice.Car;
-        if (choice.Mode != Mode.Rally) _settings.Track = choice.Track;
+        _settings.Mode = choice.Mode; _settings.Car = choice.Car;
+        if (choice.Mode == Mode.Trial) _settings.Track = choice.Track; else if (choice.Mode == Mode.Free) _settings.FreeTrack = choice.Track;
         if (choice.Tyres != null) _settings.Tyres[key] = choice.Tyres;
         _rally = choice.Mode == Mode.Rally ? new Rally(choice.Hour) : null;
         Load(_rally != null ? choice with { Track = _rally.Route[0].Id } : choice);

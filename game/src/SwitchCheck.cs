@@ -23,11 +23,13 @@ public partial class SwitchCheck : Node
             double load = watch.Elapsed.TotalSeconds;
             await Wait(1.5);
             var car = Current!.Car; var from = car.GlobalPosition; bool stage = track != "test";
+            static void Hold(bool on) => Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Space, Keycode = Key.Space, Pressed = on });
+            if (stage) { Hold(true); await Wait(0.8); Hold(false); from = car.GlobalPosition; } // the handbrake starts the countdown
             // On a stage the car must wait for the countdown even at full throttle.
             Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Up, Keycode = Key.Up, Pressed = true });
             await Wait(2);
             float held = car.GlobalPosition.DistanceTo(from);
-            await Wait(4);
+            await Wait(stage ? 5.2 : 4);
             float driven = car.GlobalPosition.DistanceTo(from);
             Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Up, Keycode = Key.Up, Pressed = false });
             bool good = (stage ? held < 0.1f : held > 1) && driven > 12 && !GetTree().Paused && Current.IsStage == stage && load < limit;

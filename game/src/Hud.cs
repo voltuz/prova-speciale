@@ -20,10 +20,13 @@ public partial class Hud : Control
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        MouseFilter = MouseFilterEnum.Ignore;
+        MouseFilter = MouseFilterEnum.Ignore; TextureFilter = TextureFilterEnum.LinearWithMipmaps;
     }
 
-    public override void _Process(double delta) { _messageTime -= delta; QueueRedraw(); }
+    float _bar = 1; // how far the bar of the start line is up
+    /// <summary>On the start line nothing is shown but the bar with what is still to do.</summary>
+    bool Waiting => !Replaying && Run is { State: StageRun.Phase.Waiting };
+    public override void _Process(double delta) { _messageTime -= delta; _bar = Mathf.MoveToward(_bar, Waiting ? 1 : 0, (float)delta * 4); QueueRedraw(); }
 
     void Text(Vector2 at, string s, int size, Color c, HorizontalAlignment align = HorizontalAlignment.Left, float width = -1)
     {
@@ -37,12 +40,12 @@ public partial class Hud : Control
         var car = Car.Sim; Vector2 size = Size;
         float x = size.X - 176, y = size.Y - 24;
         if (Replaying && Camera.View == Replay.TvView) return;
-        if (Camera.View != 2 || Settings.CockpitReadout) DrawReadout(car, x, y);
+        if (!Waiting && (Camera.View != 2 || Settings.CockpitReadout)) DrawReadout(car, x, y);
         if (Replaying) return;
 
         if (_messageTime > 0)
         {
-            Prompts.Text(this, new(0, size.Y * 0.14f - 14), Message, 15, Colors.White, size.X, true);
+            Prompts.Text(this, new(0, 98), Message, 15, Colors.White, size.X, true);
         }
         if (Telemetry) DrawTelemetry(car);
         if (Run != null) DrawStage(Run, size);
@@ -50,81 +53,88 @@ public partial class Hud : Control
 
     void DrawStage(StageRun run, Vector2 size)
     {
-        if (run.State == StageRun.Phase.Countdown)
+        if (_bar > 0) DrawStartLine(run, size, Look.Ease(_bar));
+        if (run.State == StageRun.Phase.Waiting) return;
+        if (run.State == StageRun.Phase.Countdown || run.State == StageRun.Phase.Running && run.Clock < 1.2f) DrawCount(run, size);
+
+        // Still turned while the clock is about to run: this can't wait.
+        if ((run.State == StageRun.Phase.Countdown || run.State == StageRun.Phase.Running && run.Clock < 2) && run.Controls.WheelAngle is { } a && Mathf.Abs(a) > Controls.Straight)
         {
-            int n = Mathf.CeilToInt(run.CountdownLeft);
-            Text(new(0, size.Y * 0.30f), Stages.Find(run.World.Id).Title, 26, Colors.White, HorizontalAlignment.Center, size.X);
-            Text(new(0, size.Y * 0.30f + 24), $"{run.World.Route.Length / 1000:F1} km   {Daylight.Clock(run.Hour)}" + (run.Best is { } b ? $"   ghost {StageRun.Format(b.Time)}{(run.BestCar != Car.Info ? $", {run.BestCar.Name}" : "")}" : ""), 15, new Color("ffd54a"), HorizontalAlignment.Center, size.X);
-            string gears = Settings.AutoGears ? "" : "   {Shift down} {Shift up} gears" + (Settings.AutoClutch ? "" : "   {Clutch} clutch");
-            Prompts.Text(this, new(185, size.Y * 0.80f), "{Throttle} throttle   {Brake} brake   {Handbrake} handbrake" + gears + "\n{Camera} camera   {Look back} look back   {Reset car} back to the road   {Menu} menu", 13, Colors.White, size.X - 370, true); // clear of the speedometer
-            if (n > 0) Text(new(0, size.Y * 0.58f), n.ToString(), 72, n <= 3 ? new Color("ff5a3c") : Colors.White, HorizontalAlignment.Center, size.X);
+            var r = new Rect2(size.X / 2 - 140, 292, 280, 46); Look.Slant(this, r, Look.Red); Rim(new(r.Position.X + 36, r.GetCenter().Y), 32, a, Colors.White);
+            Look.Title(this, r.Position.X + 62, r.Position.Y + 21, "WHEEL NOT STRAIGHT", 16, Colors.White); Look.Text(this, r.Position.X + 62, r.Position.Y + 37, Turned(a), 13, Colors.White);
         }
-        else if (run.State == StageRun.Phase.Running && run.Clock < 1.2f) Text(new(0, size.Y * 0.58f), "VIA!", 72, new Color("5fe07a"), HorizontalAlignment.Center, size.X);
 
         float right = size.X - 16;
-        DrawRect(new Rect2(right - 128, 10, 132, 44), new Color(0, 0, 0, 0.45f));
-        Text(new(right - 124, 34), StageRun.Format(run.Clock), 24, Colors.White, HorizontalAlignment.Right, 124);
+        Look.Board(this, new Rect2(right - 132, 10, 136, 46), 0.72f);
+        Look.Digits(this, right - 4, 37, StageRun.Format(run.Clock), 24, Colors.White);
         // How far along the stage, with the splits marked.
         float done = Mathf.Clamp(run.Distance / run.World.Route.Length, 0, 1);
-        DrawRect(new Rect2(right - 124, 43, 124, 5), new Color(1, 1, 1, 0.25f)); DrawRect(new Rect2(right - 124, 43, 124 * done, 5), new Color("ffd54a"));
-        foreach (float s in run.World.Route.File.Splits) DrawRect(new Rect2(right - 124 + 124 * s / run.World.Route.Length, 41, 2, 9), Colors.White);
+        DrawRect(new Rect2(right - 124, 45, 120, 4), new Color(1, 1, 1, 0.22f)); DrawRect(new Rect2(right - 124, 45, 120 * done, 4), Look.Gold);
+        foreach (float s in run.World.Route.File.Splits) DrawRect(new Rect2(right - 124 + 120 * s / run.World.Route.Length, 43, 2, 8), Colors.White);
 
         if (run.State != StageRun.Phase.Finished) DrawNotes(run, size); // then the finish panel takes over
     }
 
-    static readonly Dictionary<string, string> Words = new() { ["double"] = "double", ["long"] = "long", ["sharp"] = "sharp", ["tightens"] = "tightens", ["opens"] = "opens", ["flat"] = "flat out", ["overcrest"] = "over crest", ["onbridge"] = "on bridge", ["narrows"] = "narrows", ["keepin"] = "keep in", ["late"] = "late", ["crest"] = "CREST", ["jump"] = "JUMP", ["bridge"] = "BRIDGE", ["bumpy"] = "BUMPY" };
+    static string Turned(float a) => $"{Mathf.Abs(a):F0}\u00b0 to the {(a > 0 ? "right" : "left")}, turn it {(a > 0 ? "left" : "right")}";
+    /// <summary>A steering wheel turned as far as the real one.</summary>
+    void Rim(Vector2 at, float size, float degrees, Color c) { DrawSetTransform(at, Mathf.DegToRad(degrees)); Icons.Draw(this, "drive", Vector2.Zero, size, c); DrawSetTransform(Vector2.Zero); }
 
-    /// <summary>The next pace notes, the same the co-driver reads: arrow, number (1 tight to 6 fast), what to know about it, distance.</summary>
+    /// <summary>The seconds to the start in one box, with five lamps that light up below, and then the word to go.</summary>
+    void DrawCount(StageRun run, Vector2 size)
+    {
+        int n = Mathf.CeilToInt(run.CountdownLeft); bool go = run.State == StageRun.Phase.Running; float w = go ? 190 : 128; var r = new Rect2((size.X - w) / 2, 192, w, 84);
+        Look.Slant(this, r, go ? new Color("0a7a45") : Look.Panel with { A = 0.8f });
+        if (go) { Look.Title(this, r.Position.X, 256, "VIA!", 60, Colors.White, HorizontalAlignment.Center, w); return; }
+        if (n > 0) Look.Title(this, r.Position.X, 251, n.ToString(), 62, n <= 3 ? Look.Gold : Colors.White, HorizontalAlignment.Center, w);
+        for (int i = 0; i < 5; i++) Look.Slant(this, new Rect2(r.Position.X + 13 + i * 19.5f, 263, 18, 6), i <= 5 - n ? Look.Red.Lightened(0.12f) : new Color(1, 1, 1, 0.16f), 0.3f);
+    }
+
+    /// <summary>
+    /// The bar on the start line, like a caption on television: the stage, and what still has to be done before the countdown.
+    /// A ring fills as a control is pressed; the wheel turns with the real one, and its ring shows how far it is off.
+    /// </summary>
+    void DrawStartLine(StageRun run, Vector2 size, float up)
+    {
+        var controls = run.Controls; var stage = Stages.Find(run.World.Id); var parts = new List<(string icon, string name, string todo, float value, bool ok, bool wheel)>();
+        if (controls.NeededAtTheStart("Handbrake")) parts.Add(("handbrake", "Handbrake", "pull and hold", controls.Value("Handbrake"), controls.AtTheStart("Handbrake"), false));
+        if (controls.NeededAtTheStart("Clutch")) parts.Add(("clutch", "Clutch", "press and hold", controls.Value("Clutch"), controls.AtTheStart("Clutch"), false));
+        if (controls.WheelAngle is { } turned) parts.Add(("drive", "Wheel", controls.WheelSilent ? "turn it a little" : $"{Mathf.Abs(turned):F0}\u00b0, turn {(turned > 0 ? "left" : "right")}", turned, !controls.WheelSilent && Mathf.Abs(turned) <= Controls.Straight, true));
+        const float High = 72, Each = 154; float w = Mathf.Min(size.X - 56, 330 + Each * parts.Count), x = (size.X - w) / 2, y = size.Y - 26 - High + (1 - up) * 110, mid = y + High / 2 + 1;
+        Look.Board(this, new Rect2(x, y, w, High), 0.9f);
+        Look.Sign(this, new Rect2(x + 14, y + 15, 68, 44), stage.Number); float room = w - Each * parts.Count - 100; Look.Title(this, x + 94, mid - 2, stage.Name, Look.Fit(Look.Head, stage.Name, 23, room), Look.White);
+        string about = $"{run.World.Route.Length / 1000:F1} km, {Daylight.Clock(run.Hour)}" + (run.Best is { } b ? $", to beat {StageRun.Format(b.Time)}" : ""); Look.Text(this, x + 95, mid + 17, about, Look.Fit(Look.Body, about, 12, room), Look.Soft);
+        x += w - Each * parts.Count;
+        foreach (var (icon, name, todo, value, ok, wheel) in parts)
+        {
+            // The wheel is only a warning, so it is red when it's wrong; the others are simply still to do.
+            bool silent = wheel && controls.WheelSilent; Color c = ok ? Look.Good : silent ? Look.Soft : wheel ? Look.Bad : Look.Gold; var at = new Vector2(x + 32, mid);
+            DrawRect(new Rect2(x, y + 14, 1, High - 26), Look.Line); DrawArc(at, 22, 0, Mathf.Tau, 40, new Color(1, 1, 1, 0.13f), 3.5f, true); float ring = wheel ? silent || ok ? 0 : Mathf.Clamp(value / 360, -1, 1) : Mathf.Clamp(value / 0.5f, 0, 1);
+            if (ok) DrawArc(at, 22, 0, Mathf.Tau, 40, c, 3.5f, true); else if (Mathf.Abs(ring) > 0.02f) DrawArc(at, 22, -Mathf.Pi / 2, -Mathf.Pi / 2 + ring * Mathf.Tau, 40, c, 3.5f, true);
+            if (wheel) Rim(at, 26, value, c); else Icons.Draw(this, icon, at, 25, c);
+            Look.Title(this, x + 62, mid - 1, name, 14, Look.White); if (ok) Icons.Draw(this, "check", new(x + 68, mid + 11), 12, c); Look.Text(this, x + (ok ? 77 : 62), mid + 15, ok ? wheel ? "straight" : "held" : todo, 11, c, HorizontalAlignment.Left, Each - 62);
+            x += Each;
+        }
+    }
+
+    /// <summary>The next pace notes, the same the co-driver reads, as pictures only. The bar on the first runs out as it comes closer.</summary>
     void DrawNotes(StageRun run, Vector2 size)
     {
-        var next = run.World.Route.Calls.Where(n => n.At + n.Length * 0.55f > run.Distance && n.At < run.Distance + 330).Take(3).ToArray();
-        float x = size.X / 2 - 34;
+        var next = run.World.Route.Calls.Where(n => n.At + n.Length * 0.55f > run.Distance && n.At < run.Distance + 330).Take(3).ToArray(); float x = (size.X - NoteIcon.Size.X) / 2;
         for (int k = 0; k < next.Length; k++)
         {
-            var n = next[k]; float s = k == 0 ? 1 : 0.68f, w = 68 * s, h = 66 * s;
-            Color c = !n.Bend ? new("9fd0ff") : n.Grade switch { 0 or 1 => new("ff4a34"), 2 => new("ff8a2a"), 3 => new("ffc83a"), 4 => new("d8e04a"), _ => new("7fe07a") };
-            DrawRect(new Rect2(x, 10, w, h), new Color(0, 0, 0, k == 0 ? 0.62f : 0.42f)); DrawRect(new Rect2(x, 10, w, 3 * s), c);
-            if (!n.Bend)
-            {
-                // Something on the straight: a word instead of an arrow.
-                Text(new(x, 10 + h * 0.58f), Words[n.Words[0]], (int)(15 * s), c, HorizontalAlignment.Center, w); Under(n, k, w, h, x); x += w + 6; continue;
-            }
-            // Arrow: straight up, then bent by how sharp the corner is.
-            float turn = n.Grade switch { 0 => 3.0f, 1 => 1.9f, 2 => 1.5f, 3 => 1.15f, 4 => 0.85f, 5 => 0.55f, _ => 0.32f } * (n.Right ? 1 : -1);
-            var at = new Vector2(x + w / 2 - (n.Right ? 7 : -7) * s, 10 + h * 0.72f); float a = -Mathf.Pi / 2; var pts = new List<Vector2> { at };
-            for (int q = 0; q < 10; q++) { at += new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 4.1f * s; if (q > 1) a += turn / 8; pts.Add(at); }
-            DrawPolyline([.. pts], c, 4.5f * s);
-            var tip = new Vector2(Mathf.Cos(a), Mathf.Sin(a)); var side = new Vector2(-tip.Y, tip.X); DrawColoredPolygon([at + tip * 9 * s, at + side * 6 * s, at - side * 6 * s], c);
-            Text(new(x, 10 + h - 5 * s), (n.Grade == 0 ? "H" : n.Grade.ToString()) + (n.Shade > 0 ? "+" : n.Shade < 0 ? "-" : ""), (int)(17 * s), Colors.White, HorizontalAlignment.Center, w);
-            // Cutting: green on the inside of the arrow where it's fine, a red bar where it isn't.
-            if (n.Words.Contains("cut") || n.Words.Contains("dontcut"))
-            {
-                bool no = n.Words.Contains("dontcut"); var spot = new Vector2(n.Right ? x + w - 13 * s : x + 13 * s, 10 + h * 0.62f); var paint = no ? new Color("ff4a34") : new Color("5fe07a");
-                DrawCircle(spot, 7.5f * s, new Color(0, 0, 0, 0.6f)); DrawArc(spot, 6 * s, 0, Mathf.Tau, 16, paint, 2.2f * s);
-                if (no) DrawLine(spot + new Vector2(-4, 4) * s, spot + new Vector2(4, -4) * s, paint, 2.2f * s); else DrawCircle(spot, 2.5f * s, paint);
-            }
-            // Linked bends: a bar joins the two boxes.
-            if (k + 1 < next.Length && next[k + 1].Link != "") DrawRect(new Rect2(x + w - 1, 10 + h * 0.36f, 8, 5 * s), new Color("ffd54a"));
-            Under(n, k, w, h, x);
-            x += w + 6;
-        }
-
-        void Under(PaceCall n, int k, float w, float h, float x)
-        {
-            if (k > 0) return;
-            float to = n.At - run.Distance; var say = new List<string>(); if (to > 5) say.Add($"{Mathf.Round(to / 10) * 10:F0} m");
-            if (n.Bend) foreach (string word in n.Words) if (word is not ("cut" or "dontcut")) say.Add(word.Length > 8 && word.StartsWith("tightens") ? "tightens to " + word[8..] : Words[word]);
-            if (n.Words.Contains("dontcut")) say.Add("don't cut"); else if (n.Words.Contains("cut")) say.Add("cut");
-            Text(new(x - 110, 10 + h + 15), string.Join("  ", say), 12, Colors.White, HorizontalAlignment.Center, w + 220);
+            float s = k == 0 ? 1 : 0.66f; NoteIcon.Draw(this, new(x, 10), s, next[k], k == 0 ? (next[k].At - run.Distance) / 200 : null); x += NoteIcon.Size.X * s;
+            if (k + 1 < next.Length && next[k + 1].Link != "") DrawRect(new Rect2(x - 1, 34, 8, 4), Look.Gold); // linked bends: a bar joins the two boxes
+            x += 6;
         }
     }
 
     void DrawReadout(Vehicle car, float x, float y)
     {
         string gear = car.Gear switch { -1 => "R", 0 => "N", _ => car.Gear.ToString() };
-        Text(new(x, y - 26), gear, 44, new Color("ffd54a"));
-        Text(new(x + 40, y - 26), $"{Car.Motion.Length() * 3.6f:F0}", 44, Colors.White, HorizontalAlignment.Right, 84);
-        Text(new(x + 128, y - 26), "km/h", 14, Colors.White);
+        Look.Board(this, new Rect2(x - 12, y - 68, 184, 86), 0.72f);
+        Look.Title(this, x, y - 25, gear, 42, Look.Gold);
+        Look.Digits(this, x + 124, y - 25, $"{Car.Motion.Length() * 3.6f:F0}", 42, Colors.White);
+        Look.Text(this, x + 130, y - 25, "km/h", 13, Look.Soft);
 
         // Driving helps: hidden when off, white when on, orange while stepping in.
         float lx = x;
@@ -133,8 +143,8 @@ public partial class Hud : Control
             if (level > 0.01f)
             {
                 float w = name.Length * 9 + 8;
-                DrawRect(new Rect2(lx, y - 84, w, 15), acting ? new Color("ff8a1e") : new Color(0, 0, 0, 0.45f));
-                DrawString(ThemeDB.FallbackFont, new(lx, y - 72), name, HorizontalAlignment.Center, w, 12, acting ? new Color("1a1a1e") : Colors.White);
+                DrawRect(new Rect2(lx - 12, y - 86, w, 15), acting ? new Color("ff8a1e") : Look.Panel with { A = 0.72f });
+                DrawString(ThemeDB.FallbackFont, new(lx - 12, y - 74), name, HorizontalAlignment.Center, w, 12, acting ? new Color("1a1a1e") : Colors.White);
                 lx += w + 5;
             }
         }
@@ -148,8 +158,8 @@ public partial class Hud : Control
             // Boost: a thin line under the revs. It shows the lag, and when to be back on the throttle.
             DrawRect(new Rect2(x, y - 3, 160, 3), new Color(0, 0, 0, 0.55f)); DrawRect(new Rect2(x, y - 3, 160 * car.Boost, 3), new Color("ff9a3c"));
         }
-        Text(new(x, y + 12), $"{car.Rpm:F0} rpm", 12, Colors.White);
-        Text(new(x, y + 12), $"{car.Spec.Tyre} tyres", 12, new Color("ffd54a"), HorizontalAlignment.Right, 160);
+        Look.Text(this, x, y + 12, $"{car.Rpm:F0} rpm", 11, Look.Soft);
+        Look.Text(this, x, y + 12, $"{car.Spec.Tyre} tyres", 11, Look.Gold, HorizontalAlignment.Right, 160);
     }
 
     void DrawTelemetry(Vehicle car)

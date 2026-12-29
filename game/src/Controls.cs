@@ -152,6 +152,19 @@ public sealed class Controls(Settings settings)
         return Mathf.Clamp(best, -1, 1);
     }
 
+    /// <summary>Whether an action has anything to press that is there: a key, or a button or pedal of something plugged in.</summary>
+    public bool Usable(string action) => settings.Bindings[action].Any(b => b.IsKey || Binding.Joysticks.Any(id => b.Device == "" ? Input.IsJoyKnown(id) : Binding.GuidOf(id) == b.Device));
+    /// <summary>What has to be held on the start line. The clutch only if the player works it, and nothing that can't be pressed.</summary>
+    public bool NeededAtTheStart(string action) => Usable(action) && (action != "Clutch" || !settings.AutoClutch);
+    public bool AtTheStart(string action) => !NeededAtTheStart(action) || Value(action) > 0.5f;
+
+    /// <summary>How far the real steering wheel is turned, in degrees to the right. Null without one.</summary>
+    public float? WheelAngle => RealWheel && Usable(Wheel) ? Value(Wheel) * settings.WheelRotation / 2 : null;
+    /// <summary>A wheel says nothing until it is moved for the first time, so it could stand anywhere.</summary>
+    public bool WheelSilent => RealWheel && Usable(Wheel) && !settings.Bindings[Wheel].Any(b => Binding.Joysticks.Any(id => Binding.GuidOf(id) == b.Device && Binding.Awake(id, b.Code)));
+    /// <summary>Degrees from the middle up to which a wheel counts as straight.</summary>
+    public const float Straight = 20;
+
     /// <summary>True once per press. Call exactly once per tick for each action.</summary>
     public bool Pressed(string action)
     {

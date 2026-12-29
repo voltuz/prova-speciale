@@ -11,11 +11,16 @@ public partial class CardRow : MenuRow
 {
     readonly string[] _names; readonly Action<CardRow, int, Rect2, float> _draw; readonly Action<int>? _changed; readonly Action<int> _accept; readonly string _help;
     readonly float[] _on; float _focus, _scroll;
+    /// <summary>Widths compared with each other, if they aren't all the same.</summary>
+    public float[]? Shares;
+    float Share(int i) => Shares?[i] ?? 1;
     public float Gap = 10, Grow = 0.22f, Least = 150;
     /// <summary>How dark the cards that aren't chosen are.</summary>
     public float Dim = 0.42f;
     /// <summary>For a setting rather than a way onwards: a click or accept changes it and the selection stays. Pointing alone changes nothing.</summary>
     public bool Setting;
+    /// <summary>For doors to other screens: nothing stands out while the selection is in another row.</summary>
+    public bool Quiet;
     public int Index { get; private set; }
     public IReadOnlyList<string> Names => _names;
 
@@ -36,11 +41,11 @@ public partial class CardRow : MenuRow
         Index = i; _changed?.Invoke(i); QueueRedraw();
     }
 
-    float Unit => Mathf.Max(Least, (Size.X - Gap * (_names.Length - 1)) / (_names.Length + Grow * _on.Sum()));
+    float Unit => Mathf.Max(Least, (Size.X - Gap * (_names.Length - 1)) / _on.Select((on, i) => Share(i) * (1 + Grow * on)).Sum());
     public Rect2 Place(int i)
     {
-        float unit = Unit, x = -_scroll; for (int k = 0; k < i; k++) x += unit * (1 + Grow * _on[k]) + Gap;
-        return new Rect2(x, 0, unit * (1 + Grow * _on[i]), Size.Y);
+        float unit = Unit, x = -_scroll; for (int k = 0; k < i; k++) x += unit * Share(k) * (1 + Grow * _on[k]) + Gap;
+        return new Rect2(x, 0, unit * Share(i) * (1 + Grow * _on[i]), Size.Y);
     }
 
     public override bool Point(Vector2 at) => !Setting && Pick(at);
@@ -61,7 +66,7 @@ public partial class CardRow : MenuRow
     {
         if (!IsVisibleInTree()) return;
         float step = (float)delta * 7; bool moving = false;
-        for (int i = 0; i < _on.Length; i++) { float want = i == Index ? 1 : 0; if (_on[i] != want) { _on[i] = Mathf.MoveToward(_on[i], want, step); moving = true; } }
+        for (int i = 0; i < _on.Length; i++) { float want = i == Index && (!Quiet || HasFocus()) ? 1 : 0; if (_on[i] != want) { _on[i] = Mathf.MoveToward(_on[i], want, step); moving = true; } }
         float focus = HasFocus() ? 1 : 0; if (_focus != focus) { _focus = Mathf.MoveToward(_focus, focus, step); moving = true; }
         // More cards than fit: the chosen one stays in view.
         float unit = Unit, all = unit * (_names.Length + Grow) + Gap * (_names.Length - 1), at = Index * (unit + Gap), scroll = all <= Size.X + 1 ? 0 : Mathf.Clamp(at - (Size.X - unit) / 2, 0, all - Size.X);

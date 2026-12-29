@@ -83,21 +83,21 @@
   "text": "in sinistra due apre, non tagliare",
   "length": 2.029
  },
+ "in_l2_opens_narrows": {
+  "text": "in sinistra due apre stringe",
+  "length": 1.816
+ },
+ "in_l2_sharp_dontcut": {
+  "text": "in sinistra due secca, non tagliare",
+  "length": 1.963
+ },
+ "in_l2_sharp_narrows": {
+  "text": "in sinistra due secca stringe",
+  "length": 1.779
+ },
  "in_l2_sharp_narrows_dontcut": {
   "text": "in sinistra due secca stringe, non tagliare",
   "length": 2.431
- },
- "in_l2p_opens_narrows": {
-  "text": "in sinistra due più apre stringe",
-  "length": 1.791
- },
- "in_l2p_sharp_dontcut": {
-  "text": "in sinistra due più secca, non tagliare",
-  "length": 2.168
- },
- "in_l2p_sharp_narrows": {
-  "text": "in sinistra due più secca stringe",
-  "length": 1.869
  },
  "in_l3": {
   "text": "in sinistra tre",
@@ -123,17 +123,13 @@
   "text": "in sinistra tre stringe",
   "length": 1.381
  },
+ "in_l3_narrows_keepin": {
+  "text": "in sinistra tre stringe, tieni",
+  "length": 1.716
+ },
  "in_l3_tightens2_cut": {
   "text": "in sinistra tre chiude due, taglia",
   "length": 2.111
- },
- "in_l3m_dontcut": {
-  "text": "in sinistra tre meno, non tagliare",
-  "length": 1.98
- },
- "in_l3m_narrows_keepin": {
-  "text": "in sinistra tre meno stringe, tieni",
-  "length": 1.963
  },
  "in_l4": {
   "text": "in sinistra quattro",
@@ -155,13 +151,9 @@
   "text": "in sinistra quattro stringe",
   "length": 1.601
  },
- "in_l4m_tightens": {
-  "text": "in sinistra quattro meno chiude",
-  "length": 1.773
- },
- "in_l4p": {
-  "text": "in sinistra quattro più",
-  "length": 1.373
+ "in_l4_tightens": {
+  "text": "in sinistra quattro chiude",
+  "length": 1.544
  },
  "in_l5": {
   "text": "in sinistra cinque",
@@ -178,10 +170,6 @@
  "in_l5_tightens4_dontcut": {
   "text": "in sinistra cinque chiude quattro, non tagliare",
   "length": 2.573
- },
- "in_l5p_long": {
-  "text": "in sinistra cinque più lunga",
-  "length": 1.601
  },
  "in_l6": {
   "text": "in sinistra sei",
@@ -219,25 +207,29 @@
   "text": "in destra due",
   "length": 0.927
  },
+ "in_r2_dontcut": {
+  "text": "in destra due, non tagliare",
+  "length": 1.578
+ },
  "in_r2_sharp_dontcut": {
   "text": "in destra due secca, non tagliare",
   "length": 1.988
- },
- "in_r2p_dontcut": {
-  "text": "in destra due più, non tagliare",
-  "length": 1.787
- },
- "in_r2p_sharp_dontcut": {
-  "text": "in destra due più secca, non tagliare",
-  "length": 2.32
  },
  "in_r3": {
   "text": "in destra tre",
   "length": 0.918
  },
+ "in_r3_cut": {
+  "text": "in destra tre, taglia",
+  "length": 1.259
+ },
  "in_r3_dontcut": {
   "text": "in destra tre, non tagliare",
   "length": 1.574
+ },
+ "in_r3_long_opens_dontcut": {
+  "text": "in destra tre lunga apre, non tagliare",
+  "length": 2.418
  },
  "in_r3_narrows": {
   "text": "in destra tre stringe",
@@ -250,18 +242,6 @@
  "in_r3_sharp_tightens2": {
   "text": "in destra tre secca chiude due",
   "length": 1.659
- },
- "in_r3m_narrows": {
-  "text": "in destra tre meno stringe",
-  "length": 1.652
- },
- "in_r3p_cut": {
-  "text": "in destra tre più, taglia",
-  "length": 1.636
- },
- "in_r3p_long_opens_dontcut": {
-  "text": "in destra tre più lunga apre, non tagliare",
-  "length": 2.316
  },
  "in_r4": {
   "text": "in destra quattro",
@@ -279,22 +259,6 @@
   "text": "in destra quattro chiude tre, non tagliare",
   "length": 2.39
  },
- "in_r4m": {
-  "text": "in destra quattro meno",
-  "length": 1.316
- },
- "in_r4p": {
-  "text": "in destra quattro più",
-  "length": 1.259
- },
- "in_r4p_dontcut": {
-  "text": "in destra quattro più, non tagliare",
-  "length": 2.078
- },
- "in_r4p_keepin": {
-  "text": "in destra quattro più, tieni",
-  "length": 1.771
- },
  "in_r5": {
   "text": "in destra cinque",
   "length": 1.066
@@ -302,6 +266,18 @@
  "in_r5_flat": {
   "text": "in destra cinque in pieno",
   "length": 1.43
+ },
+ "in_r5_keepin": {
+  "text": "in destra cinque, tieni",
+  "length": 1.373
+ },
+ "in_r5_long": {
+  "text": "in destra cinque lunga",
+  "length": 1.324
+ },
+ "in_r5_long_keepin": {
+  "text": "in destra cinque lunga, tieni",
+  "length": 1.959
  },
  "in_r5_long_tightens2_late": {
   "text": "in destra cinque lunga chiude due, ritarda",
@@ -314,30 +290,6 @@
  "in_r5_tightens4": {
   "text": "in destra cinque chiude quattro",
   "length": 1.773
- },
- "in_r5m": {
-  "text": "in destra cinque meno",
-  "length": 1.291
- },
- "in_r5m_keepin": {
-  "text": "in destra cinque meno, tieni",
-  "length": 1.697
- },
- "in_r5m_long": {
-  "text": "in destra cinque meno lunga",
-  "length": 1.544
- },
- "in_r5m_narrows": {
-  "text": "in destra cinque meno stringe",
-  "length": 1.659
- },
- "in_r5p": {
-  "text": "in destra cinque più",
-  "length": 1.201
- },
- "in_r5p_long_keepin": {
-  "text": "in destra cinque più lunga, tieni",
-  "length": 1.976
  },
  "in_r6": {
   "text": "in destra sei",
@@ -371,6 +323,10 @@
   "text": "sinistra due",
   "length": 0.859
  },
+ "l2_sharp": {
+  "text": "sinistra due secca",
+  "length": 1.177
+ },
  "l2_sharp_cut": {
   "text": "sinistra due secca, taglia",
   "length": 1.544
@@ -378,14 +334,6 @@
  "l2_sharp_dontcut": {
   "text": "sinistra due secca, non tagliare",
   "length": 1.83
- },
- "l2p_sharp": {
-  "text": "sinistra due più secca",
-  "length": 1.394
- },
- "l2p_sharp_cut": {
-  "text": "sinistra due più secca, taglia",
-  "length": 1.716
  },
  "l3": {
   "text": "sinistra tre",
@@ -395,17 +343,9 @@
   "text": "sinistra tre, taglia",
   "length": 1.259
  },
- "l3m": {
-  "text": "sinistra tre meno",
-  "length": 1.087
- },
- "l3m_cut": {
-  "text": "sinistra tre meno, taglia",
-  "length": 1.487
- },
- "l3m_long": {
-  "text": "sinistra tre meno lunga",
-  "length": 1.373
+ "l3_long": {
+  "text": "sinistra tre lunga",
+  "length": 1.16
  },
  "l4": {
   "text": "sinistra quattro",
@@ -418,10 +358,6 @@
  "l4_tightens3_cut": {
   "text": "sinistra quattro chiude tre, taglia",
   "length": 2.001
- },
- "l4m": {
-  "text": "sinistra quattro meno",
-  "length": 1.316
  },
  "l5": {
   "text": "sinistra cinque",
@@ -442,14 +378,6 @@
  "l5_tightens4_dontcut": {
   "text": "sinistra cinque chiude quattro, non tagliare",
   "length": 2.459
- },
- "l5m_keepin": {
-  "text": "sinistra cinque meno, tieni",
-  "length": 1.64
- },
- "l5p": {
-  "text": "sinistra cinque più",
-  "length": 1.201
  },
  "l6": {
   "text": "sinistra sei",
@@ -523,10 +451,6 @@
   "text": "per destra tre lunga chiude due, tieni",
   "length": 2.463
  },
- "per_r3p": {
-  "text": "per destra tre più",
-  "length": 1.14
- },
  "per_r4": {
   "text": "per destra quattro",
   "length": 1.144
@@ -538,10 +462,6 @@
  "per_r4_tightens3": {
   "text": "per destra quattro chiude tre",
   "length": 1.659
- },
- "per_r4m": {
-  "text": "per destra quattro meno",
-  "length": 1.373
  },
  "per_r5": {
   "text": "per destra cinque",
@@ -567,6 +487,10 @@
   "text": "destra tre",
   "length": 0.746
  },
+ "r3_cut": {
+  "text": "destra tre, taglia",
+  "length": 1.144
+ },
  "r3_dontcut": {
   "text": "destra tre, non tagliare",
   "length": 1.5
@@ -578,22 +502,6 @@
  "r3_narrows_dontcut": {
   "text": "destra tre stringe, non tagliare",
   "length": 1.898
- },
- "r3m": {
-  "text": "destra tre meno",
-  "length": 1.066
- },
- "r3m_cut": {
-  "text": "destra tre meno, taglia",
-  "length": 1.537
- },
- "r3m_dontcut": {
-  "text": "destra tre meno, non tagliare",
-  "length": 1.659
- },
- "r3p_cut": {
-  "text": "destra tre più, taglia",
-  "length": 1.369
  },
  "r4": {
   "text": "destra quattro",
@@ -607,25 +515,13 @@
   "text": "destra quattro chiude tre stringe, non tagliare",
   "length": 2.573
  },
- "r4m_dontcut": {
-  "text": "destra quattro meno, non tagliare",
-  "length": 1.887
- },
- "r4p": {
-  "text": "destra quattro più",
-  "length": 1.275
- },
  "r5": {
   "text": "destra cinque",
   "length": 1.004
  },
- "r5m": {
-  "text": "destra cinque meno",
-  "length": 1.218
- },
- "r5p_overcrest": {
-  "text": "destra cinque più su dosso",
-  "length": 1.599
+ "r5_overcrest": {
+  "text": "destra cinque su dosso",
+  "length": 1.316
  },
  "r6": {
   "text": "destra sei",
