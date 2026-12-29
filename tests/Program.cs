@@ -31,15 +31,16 @@ float BrakeDistance(Surface s, float abs, string? setup = null, string? car = nu
 (float g, float balance) Skidpad(Surface s, string? car = null)
 {
     const float R = 40;
-    var r = new Rig(G4(s, car), Flat(s), 6); r.S.Position.X = 0; float best = 0, bal = 0;
+    var r = new Rig(G4(s, car), Flat(s), 6); r.S.Position.X = 0; float best = 0, bal = 0, on = 0; // seconds on the circle: sliding across it doesn't count
     r.Run(40, q =>
     {
         var c = new Vector3(R, 0, 0); var p = q.S.Position; p.Y = 0;
         float err = (p - c).Length() - R, v = q.Speed;
-        if (MathF.Abs(err) < 1.5f && v * v / R / 9.81f > best && q.Time > 5)
+        on = MathF.Abs(err) < 1.5f ? on + Rig.Dt : 0;
+        if (on > 1 && v * v / R / 9.81f > best && q.Time > 5)
         { best = v * v / R / 9.81f; bal = (q.Car.Wheels[0].SlipY + q.Car.Wheels[1].SlipY - q.Car.Wheels[2].SlipY - q.Car.Wheels[3].SlipY) / 2; }
         float want = 6 + q.Time * 0.4f;
-        return new CarInput { Throttle = Math.Clamp((want - v) * 0.6f + 0.1f, 0, 0.7f), Steer = Math.Clamp(q.Car.Spec.Wheelbase / R + err * 0.05f + (v * v / R / v - q.YawRate) * 0.15f, -0.5f, 0.5f) };
+        return new CarInput { Throttle = Math.Clamp((want - v) * 0.6f + 0.1f, 0, 0.7f), Steer = Math.Clamp(q.Car.Spec.Wheelbase / R + err * 0.05f + (v * v / R / v - q.YawRate) * 0.15f + q.Car.SlipAngle * 0.3f, -0.5f, 0.5f) }; // and into a slide, as any driver would
     });
     return (best, bal);
 }
@@ -69,7 +70,7 @@ float BrakeDistance(Surface s, float abs, string? setup = null, string? car = nu
 // With the balance where it belongs a light brake turns the car in without throwing it round. Moved to the rear it swings the tail.
 (bool, string) BrakeIn(Surface s, float speed, float brake = 0.6f, string? car = null)
 {
-    var lift = BendBrake(s, 0, 0, car); var light = BendBrake(s, 0.25f, 0, car); var hard = BendBrake(s, 1, 0, car); float rear = new[] { 0.35f, 0.7f }.Max(b => BendBrake(s, b, -0.15f, car).slide); var (_, caught, _) = BrakeTurn(s, brake, speed, car, -0.15f);
+    var lift = BendBrake(s, 0, 0, car); var light = BendBrake(s, 0.25f, 0, car); var hard = BendBrake(s, 1, 0, car); float back = car == null ? -0.08f : -0.15f, rear = new[] { 0.35f, 0.7f }.Max(b => BendBrake(s, b, back, car).slide); var (_, caught, _) = BrakeTurn(s, brake, speed, car, back); // both end near half and half, or 62% for the Delta
     return (light.yaw > lift.yaw * 1.12f && light.slide < 24 && hard.yaw < light.yaw && hard.slide < 20 && rear > lift.slide + 20 && rear < 60 && caught < 8,
             $"turns at {lift.yaw:F2} rad/s off the throttle, {light.yaw:F2} with a light brake, {hard.yaw:F2} with a full one; tail out {lift.slide:F0}, {light.slide:F0} and {hard.slide:F0} deg, {rear:F0} with the balance at the rear, {caught:F0} after recovery");
 }
@@ -266,11 +267,27 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
     }),
     ("braking turns the car in; with the balance at the rear it swings the tail, tarmac", () => BrakeIn(Surface.Tarmac, 24, 0.35f)),
     ("braking turns the car in; with the balance at the rear it swings the tail, gravel", () => BrakeIn(Surface.Gravel, 22)),
-    ("without ABS the front wheels lock first and the rears right behind them, both cars on both surfaces", () =>
+    ("braking into a bend and easing off the pedal brings the car round clearly more than turning in without the brake", () =>
+    {
+        bool ok = true; var text = new List<string>();
+        foreach (var (name, car, s, speed, least) in new[] { ("Stratos", g4, Surface.Tarmac, 28f, 1.25f), ("Stratos", g4, Surface.Gravel, 22f, 1.05f), ("Delta", delta, Surface.Tarmac, 28f, 1.05f), ("Delta", delta, Surface.Gravel, 22f, 1.05f) })
+        {
+            // Heading won per metre with the same steering from the same speed.
+            (float turn, float slide, float from) Go(float brake, float v)
+            {
+                var r = new Rig(G4(s, car), Flat(s), v); r.Car.Assists.Abs = 0; r.Car.Assists.AutoGears = false; r.Car.RequestGear(3); r.Run(0.5f, _ => new CarInput { Throttle = 0.2f }); r.Run(0.6f, _ => new CarInput { Brake = brake, Throttle = brake > 0 ? 0 : 0.15f });
+                float from = r.Speed, t0 = r.Time, way = 0, turn = 0, slide = 0, limit = MathF.Atan(r.Car.Spec.On(s).AnglePeak) + r.Car.Spec.Wheelbase * r.Car.Spec.On(s).Mu * 8.3f / (from * from);
+                r.Run(1.6f, q => { float t = q.Time - t0; way += q.Speed * Rig.Dt; turn += q.YawRate * Rig.Dt; slide = MathF.Max(slide, MathF.Abs(q.Car.SlipAngle) * 57.3f); return new CarInput { Brake = brake * MathF.Max(0, 1 - t / 1.2f), Steer = limit * 0.5f * MathF.Min(1, t * 4) }; }); return (turn / way, slide, from);
+            }
+            var with = Go(0.45f, speed); var without = Go(0, with.from); float more = with.turn / without.turn; ok &= more > least && with.slide < 35; text.Add($"{name} {s} {100 * (more - 1):F0}% more, tail out {with.slide:F0} deg");
+        }
+        return (ok, string.Join("; ", text));
+    }),
+    ("without ABS both axles lock close together, on the Delta the front first, and a panic stop stays straight", () =>
     {
         bool ok = true; var text = new List<string>();
         foreach (var (name, car) in new[] { ("Stratos", g4), ("Delta", delta) })
-            foreach (var s in new[] { Surface.Tarmac, Surface.Gravel }) { var (f, b) = Locks(s, car); ok &= f < 0.95f && b >= f && b < f + 0.2f; text.Add($"{name} {s} at {100 * f:F0}% and {100 * b:F0}% of the pedal"); }
+            foreach (var s in new[] { Surface.Tarmac, Surface.Gravel }) { var (f, b) = Locks(s, car); ok &= MathF.Max(f, b) < 0.95f && MathF.Abs(b - f) < 0.12f && (car == g4 || b >= f) && StraightStop(s, 0, car).Item1; text.Add($"{name} {s} at {100 * f:F0}% and {100 * b:F0}% of the pedal"); }
         return (ok, string.Join(", ", text));
     }),
     ("rods guide a wheel as the textbooks say", () =>
@@ -379,7 +396,7 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
             var t = new Rig(CarSpec.Parse(car, "tarmac"), Flat(Surface.Grass), 80 / 3.6f); t.Car.RequestGear(3); float slide = 0;
             float Heading() => MathF.Atan2(t.S.Velocity.X, -t.S.Velocity.Z); CarInput Bend(Rig q) { slide = MathF.Max(slide, MathF.Abs(q.Car.SlipAngle) * 57.3f); return new CarInput { Steer = 0.1f }; } // off the throttle, where the tail is lightest
             t.Run(1, q => Straight(q, 0.2f)); t.Run(0.5f, Bend); float from = Heading(); t.Run(1, Bend); float turn = (Heading() - from) * t.Speed / 9.81f;
-            ok &= grass > road * 1.6f && grass > block && grass < 45 && turn is > 0.42f and < 0.6f && slide < 12 && go.Time < 8.5f;
+            ok &= grass > road * 1.6f && grass > block && grass < 45 && turn is > 0.42f and < 0.6f && slide < (car == g4 ? 16 : 12) && go.Time < 8.5f;
             text.Add($"{name}: from 80 in {grass:F0} m (road {road:F0}, gravel tyres {block:F0}), turns {turn:F2} g with the tail {slide:F0} deg out, 0-50 in {go.Time:F1} s");
         }
         return (ok, string.Join("; ", text));
@@ -437,7 +454,7 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
     ("a steering wheel that nobody holds stays calm, parked on any slope and pulling away on rough, leaning roads", () =>
     {
         // A light wheel with little friction, 3.9 Nm at full force and an answer 12 ms late, like a desktop one. Degrees at the rim.
-        float Free(string car, Surface s, float lean, float climb, bool rough, float throttle, float nudge)
+        (float far, float end) Free(string car, Surface s, float lean, float climb, bool rough, float throttle, float nudge)
         {
             var r = new Rig(G4(s, car), new BumpyGround(rough ? 1 : 0, new FuncGround((x, z) => x * lean - z * climb, (_, _) => s)), 0, 0.02f); r.Car.Assists.Abs = 0; bool parked = throttle == 0;
             float ratio = r.Car.Spec.SteerTurns * 180 / r.Car.Spec.MaxSteerDeg / 1.5f, hand = 0, speed = 0, far = 0; var late = new Queue<float>(new float[3]); bool nudged = false;
@@ -448,18 +465,34 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
                 if (go) { speed += (push - speed * 0.02f) / 0.035f * Rig.Dt; speed -= MathF.Sign(speed) * MathF.Min(MathF.Abs(speed), 0.05f / 0.035f * Rig.Dt); hand = Math.Clamp(hand + speed * Rig.Dt, -5.2f, 5.2f); far = MathF.Max(far, MathF.Abs(hand) * 57.3f); }
                 return new CarInput { Throttle = go ? throttle : 0, Handbrake = go && !parked ? 0 : 1, ClutchPedal = parked ? 1 : 0, Steer = hand / ratio };
             });
-            return far;
+            return (far, MathF.Abs(hand) * 57.3f);
         }
         bool ok = true; var text = new List<string>();
         foreach (var (name, car) in new[] { ("Stratos", g4), ("Delta", delta) })
         {
-            float still = 0, going = 0;
+            float still = 0, rest = 0, going = 0;
             foreach (float n in new[] { 15f, -15f })
             {
-                foreach (var (lean, climb) in new[] { (0f, 0f), (0.04f, 0f), (0f, 0.08f), (0f, -0.08f), (0.03f, 0.05f) }) still = MathF.Max(still, Free(car, Surface.Tarmac, lean, climb, false, 0, n));
-                foreach (var s in new[] { Surface.Tarmac, Surface.Gravel }) foreach (float lean in new[] { 0f, 0.03f }) foreach (bool rough in new[] { false, true }) going = MathF.Max(going, Free(car, s, lean, 0, rough, 1, n));
+                foreach (var (lean, climb) in new[] { (0f, 0f), (0.04f, 0f), (0f, 0.08f), (0f, -0.08f), (0.03f, 0.05f) }) { var (far, end) = Free(car, Surface.Tarmac, lean, climb, false, 0, n); still = MathF.Max(still, far); rest = MathF.Max(rest, end); }
+                foreach (var s in new[] { Surface.Tarmac, Surface.Gravel }) foreach (float lean in new[] { 0f, 0.03f }) foreach (bool rough in new[] { false, true }) going = MathF.Max(going, Free(car, s, lean, 0, rough, 1, n).far);
             }
-            ok &= still < 18 && going < 60; text.Add($"{name}: nudged by 15 deg it turns to {still:F0} at most parked, {going:F0} at full throttle");
+            ok &= still < 25 && rest < 15 && going < 60; text.Add($"{name}: nudged by 15 deg it swings to {still:F0} at most parked and rests by {rest:F0}, {going:F0} at full throttle");
+        }
+        return (ok, string.Join("; ", text));
+    }),
+    ("steering is light at a standstill, a slide helps the hands to countersteer, and road ripples don't rattle the wheel", () =>
+    {
+        bool ok = true; var text = new List<string>();
+        foreach (var (name, car) in new[] { ("Stratos", g4), ("Delta", delta) })
+        {
+            var r = new Rig(G4(Surface.Tarmac, car), Flat(Surface.Tarmac)); r.Car.Assists.AutoClutch = false; r.Run(0.5f, _ => new CarInput { ClutchPedal = 1 }); float parked = 0;
+            r.Run(0.5f, q => { parked = MathF.Max(parked, MathF.Abs(q.Car.WheelForce(1.5f)) * 0.6f); return new CarInput { ClutchPedal = 1, Steer = (q.Time - 0.5f) * 0.5f }; });
+            // Tail out to the left on the handbrake at 45 km/h, then the wheels are turned from right to left, where the car is going.
+            var d = new Rig(G4(Surface.Gravel, car), Flat(Surface.Gravel), 12.5f); d.Car.Assists.AutoClutch = false; d.Run(0.4f, _ => new CarInput { ClutchPedal = 1 }); d.Run(0.7f, _ => new CarInput { ClutchPedal = 1, Steer = 0.3f, Handbrake = 1 });
+            float steer = 0.3f, most = -9; d.Run(0.45f, q => { steer -= 1.1f * Rig.Dt; if (q.Time > 1.2f) most = MathF.Max(most, q.Car.WheelForce(1.5f) * 0.6f); return new CarInput { ClutchPedal = 1, Steer = steer }; });
+            // What is quicker than 8 Hz in the force on a bad road at full throttle.
+            var b = new Rig(G4(Surface.Tarmac, car), new BumpyGround(1), 22); b.Car.RequestGear(3); float slow = 0, sum = 0; int n = 0; b.Run(5, q => { float f = q.Car.WheelForce(1.5f) * 0.6f; slow += (f - slow) * 0.19f; if (q.Time > 1) { sum += (f - slow) * (f - slow); n++; } return new CarInput { Throttle = q.Speed < 26 ? 1 : 0.5f, Steer = 0.05f * MathF.Sin(q.Time * 3.5f) }; });
+            float shake = MathF.Sqrt(sum / n); ok &= parked < 0.4f && most < 0 && shake < 0.08f; text.Add($"{name} {100 * parked:F0}% of the wheel's force parked, in a slide {-100 * most:F0}% or more towards countersteering, {100 * shake:F1}% shaking");
         }
         return (ok, string.Join("; ", text));
     }),

@@ -72,7 +72,7 @@ public partial class Menu : MenuBase
 
         var setup = Page("Setup");
         foreach (string name in Setups) Row(setup, new ButtonRow($"Fit {name} tyres", () => { Fit(name); Resume(); }) { Icon = name, About = "Tyres also change springs, ride height and brakes, and put the car back on the road." });
-        Slider(setup, "Brake balance", -0.15f, 0.15f, Settings.BrakeShift, v => Settings.BrakeShift = v, 0.01f, "balance", "In the middle the front wheels lock just before the rears, as on a well set up car. Left moves brake to the rear, which swings the tail into a bend; right is safer.");
+        Slider(setup, "Brake balance", -0.15f, 0.15f, Settings.BrakeShift, v => Settings.BrakeShift = v, 0.01f, "balance", "In the middle is the balance of the real car, where both axles work equally hard when you brake into a bend. Left moves brake to the rear, which swings the tail; right is safer.");
         if (Driven && Setups.Length == 0) Note(setup, "During a rally, tyres can only be changed between stages.");
 
         var controls = Page("Controls");

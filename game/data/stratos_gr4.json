@@ -71,16 +71,16 @@
   // One complete setup per surface: tyres, wheels, springs and brakes change together, as on a real rally car.
   // grip = for each surface: [peak friction, slip at peak, tangent of slip angle at peak, share left when sliding]
   // All grip, spring and damper values are [E].
-  // Brakes, Nm per wheel: the front wheels reach their limit just before the rears, 2 to 3 points of balance to the safe side. Total
-  // force [E]. The calipers alone give 57.6% at the front [S ext. 7/3E: pistons of 44.45 and 38.1 mm, four a wheel, on the same 267 mm
-  // discs]; two pumps side by side [S ext. 4/3V] let the crew set the rest.
+  // Brakes, Nm per wheel. 57.6% at the front, as the calipers give it [S ext. 7/3E: pistons of 44.45 and 38.1 mm, four a wheel, on the same
+  // 267 mm discs]. That suits braking at 0.8 to 1 g into a bend, where both axles then work equally hard; in a full stop on dry tarmac the
+  // rears lock a moment before the fronts. Two pumps side by side [S ext. 4/3V] let the crew move it. Total force [E].
   "setups": {
     "tarmac": {
       "tyre": "Tarmac",
       "widthFront": 0.225, "widthRear": 0.285,   // [W] Pirelli P7 225/50-15 and 285/40-15
       "wheelRadius": 0.304,                      // [W] from those sizes
       "wheelInertia": 1.2, "relaxX": 0.10, "relaxY": 0.25,
-      "gripFront": 1.0, "gripRear": 1.06, "stiffRear": 1.35,
+      "gripFront": 1.0, "gripRear": 1.0, "stiffRear": 1.20,   // [E] the same rubber; width and load are worked out
       "grip": { "tarmac": [1.25, 0.10, 0.13, 0.78], "gravel": [0.58, 0.20, 0.22, 0.86], "grass": [0.52, 0.16, 0.18, 0.90] },
       "camberThrust": 0.10, "camberBest": 3.0, "camberLoss": 0.22,   // [E] typical of a wide radial
       "camberFront": -2.0, "camberRear": -1.5, "toeFront": 0.0, "toeRear": 0.12,   // [E] degrees; [S p11] all adjustable by uniball joints
@@ -88,14 +88,14 @@
       "springFront": 26000, "springRear": 39000,
       "bumpFront": 1900, "bumpRear": 2900, "reboundFront": 3100, "reboundRear": 4700,
       "antirollFront": 12000, "antirollRear": 8000,
-      "brakeFront": 1765, "brakeRear": 1035    // 63%, both axles lock together at 60%
+      "brakeFront": 1615, "brakeRear": 1185    // both axles would lock together at 61%
     },
     "gravel": {
       "tyre": "Gravel",
       "widthFront": 0.195, "widthRear": 0.205,   // [E] tall, narrower block tread
       "wheelRadius": 0.325,                      // [E]
       "wheelInertia": 1.5, "relaxX": 0.18, "relaxY": 0.38,
-      "gripFront": 1.0, "gripRear": 1.0, "stiffRear": 1.12,
+      "gripFront": 1.0, "gripRear": 1.0, "stiffRear": 1.20,
       "grip": { "tarmac": [0.95, 0.13, 0.17, 0.84], "gravel": [0.80, 0.22, 0.24, 0.94], "grass": [0.55, 0.22, 0.25, 0.90] },
       "camberThrust": 0.08, "camberBest": 2.0, "camberLoss": 0.18,   // [E]
       "camberFront": -1.0, "camberRear": -0.7, "toeFront": 0.0, "toeRear": 0.10,   // [E]
@@ -104,7 +104,7 @@
       "springFront": 15000, "springRear": 23000,
       "bumpFront": 1250, "bumpRear": 1900, "reboundFront": 2100, "reboundRear": 3200,
       "antirollFront": 4000, "antirollRear": 3000,
-      "brakeFront": 1270, "brakeRear": 880     // 59%, both axles lock together at 57%
+      "brakeFront": 1240, "brakeRear": 910     // both axles lock together at 57%
     }
   }
 }

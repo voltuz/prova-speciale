@@ -54,12 +54,16 @@ public sealed class CarSpec
     public float CamberLoss { get; set; }
     public float GripFront { get; set; }
     public float GripRear { get; set; }
-    /// <summary>Rear cornering stiffness relative to the front. Above 1 keeps the car stable at speed.</summary>
+    /// <summary>How much stiffer sideways the rear axle is than the front one apart from the width and load of its tyres, which are worked
+    /// out and must not be counted here again: mostly the give in rack, column and joints, which only the front has.</summary>
     public float StiffRear { get; set; }
     public float MaxSteerDeg { get; set; }
     public float SteerTurns { get; set; }
     /// <summary>Share of the steering effort that a power steering pump takes off the driver's hands, 0 to 1.</summary>
     public float PowerSteering { get; set; }
+    /// <summary>Time in which a blow to the wheels reaches the driver's hands, s: rack, column and rim give and have weight, and the oil
+    /// of a power steering swallows most of it.</summary>
+    public float SteerLag { get; set; } = 0.012f;
     public float BrakeFront { get; set; }
     public float BrakeRear { get; set; }
     public float Handbrake { get; set; }

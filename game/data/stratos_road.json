@@ -33,7 +33,7 @@
     "strut": [[0.609, 0.780, 0.010], [0.650, 0.330, 0.000]]
   },
   "camberFront": -1.0, "camberRear": -1.0, "toeFront": 0.0, "toeRear": 0.12, "camberThrust": 0.10, "camberBest": 2.5, "camberLoss": 0.20,
-  "gripFront": 0.88, "gripRear": 0.92, "stiffRear": 1.2,
+  "gripFront": 0.88, "gripRear": 0.88, "stiffRear": 1.20,
   "maxSteerDeg": 33, "steerTurns": 3.3,
   "brakeFront": 1260, "brakeRear": 790, "handbrake": 1500, // 61.5% at the front [S p4: pistons of 48 and 38 mm on equal discs]
   "torque": [[0,90],[1000,140],[2000,180],[3000,212],[4000,226],[5000,222],[6000,210],[7000,190.6],[7800,160],[8300,120]],

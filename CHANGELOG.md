@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.2 (2026-12-29)
+- **Stratos on the brakes:** braking into a bend now brings the car round, and easing off the pedal tightens the line further. Its rear tyres had been given too much grip: their width counted twice, although they carry most of the car. The brake balance is now that of the real calipers, 57.6% at the front. The tail is livelier in general, also when you lift off.
+- **Both cars:** what a tyre can do follows from its width and the load on it.
+- **Steering at a standstill:** half as heavy as before.
+- **Countersteering:** a sliding tyre no longer resists being turned, so the wheel helps you catch the car instead of working against you.
+- **Shaking steering wheel:** short ripples in the road stay in the tyres, and the Delta's power steering softens every kick. The Delta's wheel shakes less than half as much.
+
 ## 0.12.1 (2026-12-29)
 - **Delta force feedback:** the steering wheel no longer spins to one side when you accelerate without holding it. The steering axis now runs closer to the middle of the front wheels, and the tyres bend sideways under load, which straightens the steering under power.
 - **Standing still:** the steering wheel no longer turns away by itself at the start of a stage, on either car. Tyres that don't roll now hold on to the road, so steering is heavier until you move.

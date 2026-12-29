@@ -70,7 +70,7 @@ public sealed class Wheel
     internal WheelPose Pose;
     internal float SpringForce, BrakeTorque, Lean; // lean of the top to the right, rad
     internal float Twist, Aim = float.NaN;         // how far the tread is twisted against the rim, and where the rim pointed, rad
-    internal float Bump, GripLoss;
+    internal float Bump, GripLoss, Hop;
     internal float Ux, Uy;         // tyre deflection states
     internal float Vx, Vy, SlipForce, AbsGain = 1;
     internal Vector3 Fwd, Right;
@@ -87,7 +87,7 @@ public sealed class Vehicle
     const float RpmPerRad = 60f / (2f * MathF.PI);
     const float Gravity = 9.81f;
     const float TyreSideStiffness = 160000; // N/m, typical of a low, wide tyre
-    const float SteerDamping = 40;          // Nm for each rad/s of the front wheels
+    const float SteerDamping = 25;          // Nm for each rad/s of the front wheels
     const float TwistLimit = 0.07f;         // rad of steering until a standing tyre slides round
 
     public readonly CarSpec Spec;
@@ -127,7 +127,7 @@ public sealed class Vehicle
 
     readonly float _a, _b, _loadF, _loadR, _travel;
     readonly Suspension _front, _rear;
-    float _steer, _steerThen = float.NaN, _steerSpeed;
+    float _steer, _steerThen = float.NaN, _steerSpeed, _kick;
     float _shiftTimer, _shiftCooldown, _reverseTimer, _overRevTimer, _roadSpeed, _limiterTimer, _tractionGain = 1, _stabilityGain = 1, _handbrake;
     int _nextGear = 1;
 
@@ -158,8 +158,8 @@ public sealed class Vehicle
         _shiftTimer = _shiftCooldown = _reverseTimer = _overRevTimer = _limiterTimer = 0;
         _tractionGain = _stabilityGain = 1;
         IgnitionCut = false;
-        Throttle = Boost = _steer = _steerSpeed = 0; _steerThen = float.NaN;
-        foreach (var w in Wheels) { w.Omega = w.Ux = w.Uy = w.ForceX = w.ForceY = w.BrakeTorque = w.Twist = 0; w.Aim = float.NaN; w.AbsGain = 1; w.Bump = 0; w.Compression = Spec.DroopTravel; w.Pose = PoseOf(w); }
+        Throttle = Boost = _steer = _steerSpeed = _kick = SteerTorque = 0; _steerThen = float.NaN;
+        foreach (var w in Wheels) { w.Omega = w.Ux = w.Uy = w.ForceX = w.ForceY = w.BrakeTorque = w.Twist = 0; w.Aim = float.NaN; w.AbsGain = 1; w.Bump = w.Hop = 0; w.Compression = Spec.DroopTravel; w.Pose = PoseOf(w); }
     }
 
     public void ShiftUp() => RequestGear(Math.Min((Shifting ? _nextGear : Gear) + 1, Spec.Gears.Length));
@@ -207,7 +207,7 @@ public sealed class Vehicle
         Drivetrain(dt, input);
 
         // Tyre forces, averaged over the substeps, go in at each contact patch.
-        SteerTorque = 0;
+        float steering = 0, held = 0;
         foreach (var w in Wheels)
         {
             w.Angle = (w.Angle + w.Omega * dt) % (2 * MathF.PI);
@@ -224,12 +224,13 @@ public sealed class Vehicle
                 // wheel: under power that straightens the steering.
                 float rolling = MathF.Min(1, MathF.Abs(w.Vx) / 2), trail = 0.035f * MathF.Max(0, 1 - w.SlipTotal) * rolling, outwards = w.Side * w.ForceY; ref var p = ref w.Pose;
                 float bent = Math.Clamp(outwards / TyreSideStiffness, -0.03f, 0.03f);
-                SteerTorque += w.Side * (outwards * (p.SteerOut - trail * p.SteerShare) - w.ForceX * (p.SteerBack + bent * p.SteerShare) + w.BrakeTorque * p.SteerTurn - w.SpringForce * p.SteerSpring);
+                steering += w.Side * (outwards * (p.SteerOut - trail * p.SteerShare) - w.ForceX * (p.SteerBack + bent * p.SteerShare) + w.BrakeTorque * p.SteerTurn - w.SpringForce * p.SteerSpring);
                 // A standing tyre holds on to the road: turning the wheel first twists it, then drags it round. Rolling undoes the twist.
-                // The real drag is about three times this, more than any steering wheel on a desk can give.
+                // Once the tyre slides, its grip is used up by that and turning it takes next to nothing. The real drag is several times
+                // this, more than any steering wheel on a desk can give.
                 float aim = -w.Side * p.Toe; if (float.IsNaN(w.Aim)) w.Aim = aim;
                 w.Twist = Math.Clamp((w.Twist + aim - w.Aim) / (1 + MathF.Abs(w.Vx) * dt / 0.15f), -TwistLimit, TwistLimit); w.Aim = aim;
-                SteerTorque -= w.Twist / TwistLimit * Spec.On(w.Surface).Mu * w.Load * 0.018f;
+                held -= w.Twist / TwistLimit * Spec.On(w.Surface).Mu * w.Load * 0.007f / (1 + w.SlideSpeed / 0.15f);
             }
         }
 
@@ -237,7 +238,9 @@ public sealed class Vehicle
         // smoothed, because a real steering wheel reports its angle in steps.
         if (float.IsNaN(_steerThen)) _steerThen = _steer;
         _steerSpeed += ((_steer - _steerThen) / dt - _steerSpeed) * (1 - MathF.Exp(-dt / 0.02f)); _steerThen = _steer;
-        SteerTorque -= SteerDamping / (1 - Spec.PowerSteering) * _steerSpeed;
+        // What comes from the road arrives softened; what answers the driver's own movement is there at once, or the wheel would bounce.
+        _kick += (steering - _kick) * (1 - MathF.Exp(-dt / Spec.SteerLag));
+        SteerTorque = _kick + held - SteerDamping * _steerSpeed;
 
         // Aero
         float speed = s.Velocity.Length(), q = 0.6f * speed;
@@ -362,7 +365,9 @@ public sealed class Vehicle
             w.Fwd = Vector3.Normalize(Vector3.Cross(hit.Normal, axle));
             w.Right = Vector3.Cross(w.Fwd, hit.Normal);
             // Going up and down, the wheel also swings sideways and lengthwise on its rods.
-            float swing = Math.Clamp(rate[i], -1.5f, 1.5f);
+            // The wheel is too heavy to follow short bumps, which the tyre swallows: above some 12 a second it stays where it is.
+            float hop = (w.Bump - w.Hop) * (1 - MathF.Exp(-dt * 75)); w.Hop += hop;
+            float swing = Math.Clamp(rate[i] - bumpRate + hop / dt, -1.5f, 1.5f);
             w.Vx = Vector3.Dot(v, w.Fwd) - w.Pose.HubBack * swing;
             w.Vy = Vector3.Dot(v, w.Right) + w.Side * w.Pose.FootOut * swing;
         }
@@ -628,7 +633,12 @@ public sealed class Vehicle
         w.Ux = (w.Ux + sx * h) / (1 + vref * h / RelaxX);
         w.Uy = (w.Uy + sy * h) / (1 + vref * h / RelaxY);
 
-        float anglePeak = w.Front ? p.AnglePeak : p.AnglePeak / Spec.StiffRear;
+        // The figures in the car file hold for a front tyre with the car standing still. A tyre with more load on each centimetre of
+        // its width grips a little less for its load and needs more slip angle for it, so a wider tyre can carry more. On loose
+        // ground pressure also makes it dig in, which is why gravel tyres are narrow, and little of that loss is left.
+        float firm = w.Surface == Surface.Tarmac ? 1 : 0.3f;
+        float pressed = w.Load / (_loadF * (w.Front ? 1 : Spec.WidthRear / Spec.WidthFront));
+        float anglePeak = p.AnglePeak * MathF.Pow(Math.Clamp(pressed, 0.2f, 4), 0.25f * firm) / (w.Front ? 1 : Spec.StiffRear);
         float x = w.Ux / RelaxX / p.SlipPeak, y = w.Uy / RelaxY / anglePeak;
         float len = MathF.Sqrt(x * x + y * y);
         if (len > 4) { float k = 4 / len; x *= k; y *= k; w.Ux *= k; w.Uy *= k; }
@@ -638,13 +648,11 @@ public sealed class Vehicle
         x += calm * sx / p.SlipPeak * 0.5f;
         y += calm * sy / anglePeak;
         // A leaning tyre pulls to the side it leans to. On loose ground it digs its own bed and cares much less.
-        float firm = w.Surface == Surface.Tarmac ? 1 : 0.3f;
         y += Spec.CamberThrust * firm * w.Lean / anglePeak * MathF.Min(1, vref / 3);
         len = MathF.Sqrt(x * x + y * y);
 
-        float nominal = w.Front ? _loadF : _loadR;
         float mu = p.Mu * (1 - w.GripLoss) * (w.Front ? Spec.GripFront : Spec.GripRear)
-                   * Math.Clamp(1 - 0.09f * (w.Load / nominal - 1), 0.72f, 1.06f);
+                   * Math.Clamp(1 - 0.09f * firm * (pressed - 1), 0.72f, 1.06f);
         // Leaning a little into the bend keeps the whole tread on the road; braking and accelerating want the wheel upright.
         float sideways = len > 1e-4f ? y * y / (len * len) : 0, best = Spec.CamberBest * MathF.PI / 180, off = w.Lean * MathF.Sign(y) - best;
         mu *= 1 - MathF.Min(0.3f, Spec.CamberLoss * 32.8f * firm * (sideways * off * off + (1 - sideways) * 0.5f * w.Lean * w.Lean));
