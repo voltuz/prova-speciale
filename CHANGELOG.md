@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0 (2026-12-29)
+- **New car: Subaru Impreza WRC98**, the two-door World Rally Car of 1998, as number 3 of McRae and Grist that won Rally Portugal. Body, carbon cabin and blue and yellow livery follow photos of the restored car; gears, H-pattern, wing and bumper follow its FIA form.
+- **Active differentials:** a computer closes the centre, front and rear differential under power, loosens them when you turn in and opens the centre for the handbrake. The Impreza pulls out of bends cleanly on any surface.
+- **Anti-lag:** the turbo keeps most of its pressure while you are off the throttle, so the power is back at once, in about half the time the Delta needs.
+- **Boxer sound:** the uneven rumble of a Subaru, with loud bangs when you lift off and in every gear change. "Exhaust pops" in the sound settings makes them louder or softer.
+- **Dashboard screen:** revs, speed, boost, temperatures and oil pressure as bars that light up, as on the real car. The rev scale starts at 3000.
+- **Wheels:** 18 inch on tarmac, 15 inch with tall tyres on gravel.
+- The Stratos and the Delta drive and sound exactly as before.
+
 ## 0.12.2 (2026-12-29)
 - **Stratos on the brakes:** braking into a bend now brings the car round, and easing off the pedal tightens the line further. Its rear tyres had been given too much grip: their width counted twice, although they carry most of the car. The brake balance is now that of the real calipers, 57.6% at the front. The tail is livelier in general, also when you lift off.
 - **Both cars:** what a tyre can do follows from its width and the load on it.

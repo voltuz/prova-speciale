@@ -1,6 +1,6 @@
 # Prova Speciale
 
-A PS1-inspired simcade rally game with two cars, the Lancia Stratos HF Group 4 and the Lancia Delta HF Integrale Evoluzione Group A. Personal project.
+A PS1-inspired simcade rally game with three cars, the Lancia Stratos HF Group 4, the Lancia Delta HF Integrale Evoluzione Group A and the Subaru Impreza WRC98. Personal project.
 
 - **Play:** double-click `play.bat`. It builds `build/Prova Speciale/Prova Speciale.exe` when something changed, then starts it. The exe also works on its own.
 - **Check everything:** `sh check.sh` in Git Bash. Add `shots <folder>` to save pictures too.
@@ -13,19 +13,20 @@ A PS1-inspired simcade rally game with two cars, the Lancia Stratos HF Group 4 a
 - `sim/`: car physics in plain C#, no engine code
 - `tests/`: physics tests, run without Godot
 - `game/`: the Godot 4.8 project
-- `game/data/stratos_gr4.json`, `delta_gra.json`: the cars' numbers. Each one is marked as sourced or estimated; edit and restart to try changes.
+- `game/data/stratos_gr4.json`, `delta_gra.json`, `impreza_wrc98.json`: the cars' numbers. Each one is marked as sourced or estimated; edit and restart to try changes.
 - `game/data/stages/`: one file per stage. A stage is a list of road pieces (length, bend, gradient, width, roughness, what is on each side); the game builds land, scenery, spectators and pace notes from it.
 - `game/textures/stage_*.png`: the photos in the stage menu, taken by the game itself (command in `CLAUDE.md`).
 - `tools/paint_stage.py`: paints the road, ground, house and sign textures.
 - `tools/build_stratos.py`: builds the car model. Rerun it in Blender after changing a shape (command at the top of the file).
 - `tools/build_cockpit.py` and `tools/paint_dials.py`: build the cabin and draw its gauges.
 - `tools/build_delta.py`, `build_delta_cockpit.py`, `paint_delta.py`, `paint_delta_dash.py`: the same for the Delta.
+- `tools/build_impreza.py`, `build_impreza_cockpit.py`, `paint_impreza.py`, `paint_impreza_dash.py`: the same for the Impreza.
 - `tools/paint_livery.py`: draws the Stratos livery (needs Python with Pillow).
 - `tools/paint_icon.py`: draws the app icon and start screen.
-- `reference/`: photos and the FIA form. Local only, never committed or shipped.
+- `reference/`: photos and the FIA forms. Local only, never committed or shipped.
 
 ## Versions
 The number lives in `game/project.godot` (`config/version`) and shows in the menu. Each version has an entry in `CHANGELOG.md` and a git tag such as `v0.0.1`. From 0.11.0 on, the finished game of each version is a release on GitHub, made with `sh tools/release.sh publish`.
 
 ## Before any public release
-The Lancia, Stratos, Delta, Martini and other sponsor names and logos would need replacing or licensing. The licence notices of the engine (Godot, MIT) and libraries are in `THIRD-PARTY.txt` and must be included with the game; the game itself shows no engine branding.
+The Lancia, Stratos, Delta, Martini, Subaru, Impreza, 555, Pirelli and other sponsor names and logos would need replacing or licensing. The licence notices of the engine (Godot, MIT) and libraries are in `THIRD-PARTY.txt` and must be included with the game; the game itself shows no engine branding.

@@ -8,7 +8,9 @@ namespace RallyGame;
 public partial class Cockpit : Node3D
 {
     sealed record Gauge(string Name, float[] At, float Length, float Start, float End, float Min, float Max);
-    sealed record Layout(float[] Eye, float[] Wheel, float WheelTilt, float[] Lever, Gauge[] Gauges, Display? Display = null);
+    sealed record Layout(float[] Eye, float[] Wheel, float WheelTilt, float[] Lever, Gauge[] Gauges, Display? Display = null, float BarsAt = 0, Bar[]? Bars = null);
+    /// <summary>A row of fields on a screen that light up one after the other between two values. Each has its corners as x and y: top left, top right, bottom left, bottom right.</summary>
+    sealed record Bar(string Name, float From, float To, float[][] Quads);
     /// <summary>A digital display: an arc that fills with the revs, and the speed, given by its lower right corner.</summary>
     sealed record Display(float[] Centre, float Rx, float Ry, float Inner, float Start, float End, float Max, float[] Speed, float Digit);
 
@@ -31,7 +33,8 @@ public partial class Cockpit : Node3D
         _layout = JsonSerializer.Deserialize<Layout>(Godot.FileAccess.GetFileAsString($"res://data/{car.Cabin}.json"), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
         _origin = CarModel.Origin(spec);
         var dial = Textures.SmoothMaterial($"res://models/{car.Dials}.png");
-        Node3D Load(string name) => CarModel.Load(car, name, new() { ["dial"] = dial });
+        var still = Textures.SmoothMaterial($"res://models/{car.Dials}.png"); // the same picture where it doesn't glow, such as carbon fibre
+        Node3D Load(string name) => CarModel.Load(car, name, new() { ["dial"] = dial, ["weave"] = still });
 
         var cabin = Load(car.Cockpit);
         cabin.Position = _origin;
@@ -58,6 +61,7 @@ public partial class Cockpit : Node3D
             _needles[g.Name] = (g, needle);
         }
         if (_layout.Display is { } display) BuildDisplay(display);
+        foreach (var bar in _layout.Bars ?? []) BuildBar(bar);
         _dash = [dial, red, white];
         // A little of the light from the dials falls on the wheel and the driver's side.
         AddChild(_glow = new OmniLight3D { Position = _origin + V(_layout.Wheel) + new Vector3(0, 0.16f, 0.02f), OmniRange = 0.9f, LightEnergy = 0.025f, LightColor = new Color("ffc98a"), LightCullMask = 2, Visible = false });
@@ -78,16 +82,26 @@ public partial class Cockpit : Node3D
     int _lit = -1;
     double _refresh;
 
+    // Glows by itself, and without the wobble of everything else: bars of one or two pixels would come and go.
+    static StandardMaterial3D Glow(string colour) => new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(colour), DisableFog = true };
+    MeshInstance3D Lamp(Vector3[] q, Material mat)
+    {
+        var b = new MeshBuffer(); b.Quad(q[0], q[1], q[2], q[3], Colors.White, Vector3.Back);
+        var n = new MeshInstance3D { Mesh = b.Mesh(mat), Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; AddChild(n); return n;
+    }
+
+    // --- A screen of bars ---
+
+    readonly Dictionary<string, (Bar bar, MeshInstance3D[] lamps)> _bars = [];
+    void BuildBar(Bar bar)
+    {
+        var mat = Glow(bar.Name == "shift" ? "ff5a3a" : "35c4bb"); Vector3 At(float x, float y) => _origin + new Vector3(x, y, _layout.BarsAt);
+        _bars[bar.Name] = (bar, [.. bar.Quads.Select(q => Lamp([At(q[0], q[1]), At(q[2], q[3]), At(q[4], q[5]), At(q[6], q[7])], mat))]);
+    }
+
     void BuildDisplay(Display d)
     {
-        // Glows by itself, and without the wobble of everything else: bars of one or two pixels would come and go.
-        static StandardMaterial3D Glow(string colour) => new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(colour), DisableFog = true };
         var amber = Glow("ffb63c"); var red = Glow("ff4a2a"); var c = _origin + V(d.Centre);
-        MeshInstance3D Lamp(Vector3[] q, Material mat)
-        {
-            var b = new MeshBuffer(); b.Quad(q[0], q[1], q[2], q[3], Colors.White, Vector3.Back);
-            var n = new MeshInstance3D { Mesh = b.Mesh(mat), Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; AddChild(n); return n;
-        }
         Vector3 On(float share, float r) { float a = Mathf.DegToRad(Mathf.Lerp(d.Start, d.End, share)); return c + new Vector3(d.Rx * r * Mathf.Cos(a), d.Ry * r * Mathf.Sin(a), 0); }
         _arc = [.. Enumerable.Range(0, Steps).Select(i => { float a = (float)i / Steps, b = (i + 1f) / Steps; return Lamp([On(a, 0.985f), On(b, 0.985f), On(a, d.Inner + 0.015f), On(b, d.Inner + 0.015f)], i * d.Max / Steps >= 6990 ? red : amber); })];
         // Seven bars per figure: top, upper left, upper right, middle, lower left, lower right, bottom.
@@ -127,14 +141,16 @@ public partial class Cockpit : Node3D
 
     void Set(string name, float value)
     {
+        if (_bars.TryGetValue(name, out var row)) { int lit = Mathf.Clamp(Mathf.RoundToInt((value - row.bar.From) / (row.bar.To - row.bar.From) * row.lamps.Length), 0, row.lamps.Length); for (int i = 0; i < row.lamps.Length; i++) row.lamps[i].Visible = i < lit; return; }
         if (!_needles.TryGetValue(name, out var gauge)) return; // not every dashboard has every gauge
         var (g, needle) = gauge;
         float t = Mathf.Clamp((value - g.Min) / (g.Max - g.Min), -0.02f, 1.02f);
         needle.RotationDegrees = new(0, 0, Mathf.Lerp(g.Start, g.End, t));
     }
 
-    /// <summary>What the rev counter shows, read back from its needle or its lit segments. For the automatic check.</summary>
-    public float ShownRpm { get { if (_layout.Display is { } d) return Math.Max(_lit, 0) * d.Max / Steps; var (g, n) = _needles["rev"]; return Mathf.Lerp(g.Min, g.Max, (n.RotationDegrees.Z - g.Start) / (g.End - g.Start)); } }
+    /// <summary>What the rev counter shows, read back from its needle or its lit segments. For the automatic check. Below the
+    /// start of a screen's scale nothing is lit, which is right.</summary>
+    public float ShownRpm { get { if (_bars.TryGetValue("rev", out var row)) { int lit = row.lamps.Count(l => l.Visible); return lit == 0 ? Math.Min(_rpm, row.bar.From) : Mathf.Lerp(row.bar.From, row.bar.To, (float)lit / row.lamps.Length); } if (_layout.Display is { } d) return Math.Max(_lit, 0) * d.Max / Steps; var (g, n) = _needles["rev"]; return Mathf.Lerp(g.Min, g.Max, (n.RotationDegrees.Z - g.Start) / (g.End - g.Start)); } }
     /// <summary>Speed on the digital display, or -1 without one.</summary>
     public int ShownSpeed { get; private set; } = -1;
     public float WheelTurn => -Mathf.RadToDeg(_wheel.Rotation.Z);
@@ -146,7 +162,7 @@ public partial class Cockpit : Node3D
         _rpm += (car.Rpm - _rpm) * (1 - Mathf.Exp(-dt / 0.035f));
         _water = Mathf.MoveToward(_water, 88 + 8 * car.Throttle, dt * 0.5f);
         _oil = Mathf.MoveToward(_oil, 92 + 14 * car.Throttle, dt * 0.35f);
-        Set("rev", _rpm);
+        Set("rev", _rpm); Set("shift", _rpm);
         Set("speed", speed * 3.6f);
         Set("water", _water);
         Set("oiltemp", _oil);

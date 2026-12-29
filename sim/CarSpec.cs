@@ -99,6 +99,15 @@ public sealed class CarSpec
     /// <summary>Share of that left while the handbrake is pulled, so the rear wheels can lock.</summary>
     public float CentreHandbrake { get; set; } = 1;
     public bool AllWheelDrive => FrontShare > 0;
+    /// <summary>Differentials that a computer presses together with oil: Nm added at full throttle, and at full braking. Empty = none.</summary>
+    public float[] ActiveCentre { get; set; } = [];
+    public float[] ActiveFront { get; set; } = [];
+    public float[] ActiveRear { get; set; } = [];
+    /// <summary>Share of that which it lets go when the front wheels are turned far, so the car follows them.</summary>
+    public float ActiveSteer { get; set; }
+    /// <summary>Time the oil needs to follow the pedals, s.</summary>
+    public float ActiveLag { get; set; }
+    public bool ActiveDiffs => ActiveCentre.Length + ActiveFront.Length + ActiveRear.Length > 0;
 
     /// <summary>Torque without boost. When given, the engine has a turbo and "torque" is what it makes at full boost.</summary>
     public float[][] TorqueOffBoost { get; set; } = [];
@@ -110,8 +119,13 @@ public sealed class CarSpec
     /// <summary>Full boost in bar, for the gauge.</summary>
     public float BoostBar { get; set; }
     public bool Turbo => TorqueOffBoost.Length > 0;
+    /// <summary>Anti-lag: fuel burns in the exhaust while the throttle is shut and keeps the turbo spinning. The share of boost it holds,
+    /// 0 = none; the engine speed from which it works; and the share of engine braking it takes away.</summary>
+    public float AntiLag { get; set; }
+    public float AntiLagRpm { get; set; }
+    public float AntiLagPush { get; set; }
 
-    /// <summary>Which engine to synthesise: "V6" or "I4 turbo".</summary>
+    /// <summary>Which engine to synthesise: "V6", "I4 turbo" or "B4 turbo".</summary>
     public string Engine { get; set; } = "V6";
     /// <summary>Teeth of the driving gear for each speed, for the gear whine. The second is the pair behind them.</summary>
     public int[] GearTeeth { get; set; } = [];
@@ -170,6 +184,9 @@ public sealed class CarSpec
             throw new InvalidDataException($"Car file '{spec.Name}' is missing required values");
         if (spec.Turbo && (spec.TorqueOffBoost.Length < 2 || spec.SpoolRpm.Length != 2 || spec.SpoolTime <= 0 || spec.SpoolDown <= 0))
             throw new InvalidDataException($"Car file '{spec.Name}' has a turbo but not all of its values");
+        if (new[] { spec.ActiveCentre, spec.ActiveFront, spec.ActiveRear }.Any(a => a.Length is not (0 or 2)) || spec.ActiveDiffs && (spec.ActiveLag <= 0 || !spec.AllWheelDrive))
+            throw new InvalidDataException($"Car file '{spec.Name}': active differentials need four-wheel drive, two values each and activeLag");
+        if (spec.AntiLag > 0 && (!spec.Turbo || spec.AntiLagRpm <= 0)) throw new InvalidDataException($"Car file '{spec.Name}': anti-lag needs a turbo and antiLagRpm");
         if (spec.GearTeeth.Length != spec.Gears.Length) throw new InvalidDataException($"Car file '{spec.Name}' needs one gearTeeth value per gear");
         if (spec.Front == null || spec.Rear == null) throw new InvalidDataException($"Car file '{spec.Name}' needs the pivots of both axles, front and rear");
         spec.PeakTorque = spec.Torque.Max(t => t[1]);

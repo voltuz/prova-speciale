@@ -11,12 +11,17 @@ public sealed class EngineSound
     static readonly float[] V6 = [0, 240, 480, 120, 360, 600];
     // Straight four firing 1-3-4-2: one cylinder every 180 degrees, all into one turbine and one long pipe.
     static readonly float[] I4 = [0, 540, 180, 360];
+    // Flat four firing 1-3-2-4: just as even, but two from the right bank, then two from the left. The left pair has much the longer way
+    // to the turbo, so its beats come late and weaker: the rumble of a boxer with unequal pipes. Cylinders 1 to 4.
+    static readonly float[] B4 = [0, 360, 540, 180];
 
     // Set from the game thread; smoothed here.
     public volatile float Rpm = 1100, Throttle, Load, Speed, Slide, Cabin, GearTeethPerRev = 24, DropTeethPerRev = 30;
     public volatile bool OnGravel, Rolling;
     /// <summary>Turbo pressure, 0 to 1.</summary>
     public volatile float Boost;
+    /// <summary>How hard an anti-lag burns fuel in the exhaust right now, 0 to 1.</summary>
+    public volatile float AntiLag;
     /// <summary>Strength of overrun burble and pops, 0 to 1.</summary>
     public volatile float Pops = 0.5f;
     /// <summary>Heard from the roadside, 0 to 1: tyres instead of the wind around your own ears. Behind: -1 in front of the car, 1 behind its exhausts.</summary>
@@ -27,7 +32,7 @@ public sealed class EngineSound
 
     readonly float _fs;
     readonly Bank[] _banks;
-    readonly bool _turbo;
+    readonly bool _turbo, _boxer;
     readonly int _n;
     readonly Intake[] _intakes;
     readonly float[] _cycle, _gain, _weak;
@@ -37,20 +42,23 @@ public sealed class EngineSound
     float _lpL, _lpR, _dcL, _dcR, _hiss, _popWait, _popAge = 1, _popSize, _popRise = 0.001f;
     int _popSide;
 
+    // Boxer: the bangs of the anti-lag
+    float _burn, _burnt, _bangWait, _bangAge = 1, _bangSize, _bangPitch = 80, _crack; bool _burning;
+
     // Turbo: smoothed pressure, wheel position, muffled exhaust, whistle, and the sigh after lifting off
     float _boost, _spin, _turbine, _plenum, _side, _sighAge = 9, _sighSize, _sigh1, _sigh2, _hot, _air1, _air2;
 
-    /// <param name="engine">"V6" with open pipes and carburettors, or "I4 turbo".</param>
+    /// <param name="engine">"V6" with open pipes and carburettors, "I4 turbo" or "B4 turbo".</param>
     public EngineSound(float sampleRate, string engine = "V6")
     {
         _fs = sampleRate;
-        _turbo = engine == "I4 turbo";
+        _boxer = engine == "B4 turbo"; _turbo = _boxer || engine == "I4 turbo";
         if (!_turbo && engine != "V6") throw new ArgumentException($"No sound for an engine called '{engine}'");
-        var fire = _turbo ? I4 : V6; _n = fire.Length;
+        var fire = _boxer ? B4 : _turbo ? I4 : V6; _n = fire.Length;
         _intakes = new Intake[_n]; _cycle = new float[_n]; _weak = new float[_n]; _gain = new float[_n]; Array.Fill(_gain, 1);
         if (_turbo)
         {
-            _banks = [new Bank(sampleRate, [0.38f, 0.43f, 0.41f, 0.36f], 2.35f)];
+            _banks = [_boxer ? new Bank(sampleRate, [0.42f, 1.25f, 0.52f, 1.40f], 2.60f) : new Bank(sampleRate, [0.38f, 0.43f, 0.41f, 0.36f], 2.35f)];
             for (int i = 0; i < _n; i++) { _intakes[i] = new Intake(sampleRate, 0.30f + 0.008f * i); _cycle[i] = fire[i]; }
             return;
         }
@@ -71,6 +79,7 @@ public sealed class EngineSound
             _away += (Away - _away) * slow; _behind += (Behind * Away - _behind) * slow;
             float rpm = MathF.Max(_rpm, 200), step = rpm * 6 / _fs, revs = rpm / 8000;
             float power = 0.24f + 0.76f * _load;
+            float late = 0.30f + 0.32f * Math.Clamp((rpm - 1000) / 2500, 0, 1); // boxer: what arrives of the pulses with the long way, least at idle, where it throbs
 
             // Lifting off leaves a rich mixture. Some cycles still fire weakly, which is the burble, and now and then
             // a pocket of fuel lights in the pipe: one round thud, not a hiss. Both fade within about two seconds.
@@ -106,7 +115,7 @@ public sealed class EngineSound
                     q = x * MathF.Exp(1 - x) * (power * _gain[c] + _weak[c]) + 0.16f * MathF.Sin(MathF.PI * a / 260) * (0.3f + power);
                     q *= 1 + 0.22f * _hiss;
                 }
-                flow[c] = q;
+                flow[c] = _boxer && c % 2 == 1 ? q * late : q;
                 // The intake stroke starts about a third of the way through the exhaust window.
                 float s = a - 210;
                 _intakes[c].Tick(s is > 0 and < 270 ? -MathF.Sin(MathF.PI * s / 270) * MathF.Sin(MathF.PI * s / 270) : 0, s is > 0 and < 270, 0.12f + 0.88f * _throttle);
@@ -183,6 +192,7 @@ public sealed class EngineSound
         float raw = _banks[0].Tick(flow, _cycle, 0, pop * 1.15f);
         _turbine += (raw - _turbine) * (0.34f - 0.14f * _boost);
         exL = (_turbine * 0.80f + raw * 0.20f) * 1.30f;
+        if (_boxer) exL += Bangs(slow);
         _side += (exL - _side) * 0.45f; exR = _side * 0.72f + exL * 0.24f; // the pipe ends on one side
 
         float draw = 0; foreach (var i in _intakes) draw += i.Out;
@@ -212,6 +222,27 @@ public sealed class EngineSound
         _breath1 += w * _breath2; _breath2 += w * (air * 0.5f - _breath1 - 0.14f * _breath2);
         float whistle = _breath2 * _boost * (0.022f + 0.066f * rising) * (0.35f + 0.65f * _throttle);
         blower = whistle + hiss * _boost * _throttle * 0.10f + sigh;
+    }
+    /// <summary>
+    /// Anti-lag: fuel goes off in the hot manifold. One heavy bang the moment the throttle shuts or a gear is changed, then an uneven
+    /// volley of cracks for as long as the throttle stays shut, soon weaker as the manifold cools. Each is a sharp crack with a thud below it.
+    /// </summary>
+    float Bangs(float slow)
+    {
+        _burn += (AntiLag - _burn) * slow * 4;
+        bool on = _burning ? _burn > 0.15f : _burn > 0.3f;
+        _bangWait -= 1 / _fs; _bangAge += 1 / _fs;
+        bool first = on && !_burning; _burning = on; _burnt = first ? 0 : _burnt + 1 / _fs;
+        if (first || on && _bangWait <= 0)
+        {
+            float luck = Noise() * 0.5f + 0.5f;
+            _bangSize = first ? 1 : _burn * (0.35f + 0.6f * luck * luck) * (0.35f + 0.65f * MathF.Exp(-_burnt / 0.6f)); _bangAge = 0; _bangPitch = 62 + 34 * (Noise() * 0.5f + 0.5f);
+            _bangWait = first ? 0.09f : 0.055f + 0.13f * (Noise() * 0.5f + 0.5f);
+        }
+        if (_bangAge > 0.35f || Pops <= 0) return 0;
+        _crack += (Noise() - _crack) * 0.55f;
+        float loud = _bangSize * MathF.Min(1.3f, 0.3f + 1.1f * Pops) * MathF.Min(1, Pops * 5), t = _bangAge, rise = MathF.Min(1, t / 0.0005f);
+        return loud * rise * (_crack * 0.95f * MathF.Exp(-t * 95) + 0.42f * MathF.Sin(MathF.Tau * _bangPitch * t * (1 - 0.8f * t)) * MathF.Exp(-t * 24));
     }
     float _breath1, _breath2; // the resonance that gives the whistle its pitch
 

@@ -10,8 +10,8 @@ public sealed class CarInfo(string id, string name, string data)
     public readonly string Id = id, Name = name;
     /// <summary>The numbers of the car, as text for CarSpec.</summary>
     public readonly string Data = Godot.FileAccess.GetFileAsString($"res://data/{data}.json");
-    /// <summary>Models in res://models, without their ending. FrontWheel only if it differs.</summary>
-    public string Body = "", Wheel = "", FrontWheel = "", Livery = "", Cockpit = "", SteeringWheel = "", GearLever = "", Dials = "";
+    /// <summary>Models in res://models, without their ending. FrontWheel and GravelWheel only if they differ.</summary>
+    public string Body = "", Wheel = "", FrontWheel = "", GravelWheel = "", Livery = "", Cockpit = "", SteeringWheel = "", GearLever = "", Dials = "";
     /// <summary>Where gauges and controls sit: a file in res://data.</summary>
     public string Cabin = "";
     /// <summary>Collision boxes: size, and the height of the centre above the ground and its distance behind the centre of gravity.</summary>
@@ -26,6 +26,7 @@ public sealed class CarInfo(string id, string name, string data)
     /// <summary>Colours that differ from CarModel's palette.</summary>
     public Dictionary<string, Color> Colours = [];
 
+    public string Maker = "Lancia";
     /// <summary>For the menus: when the real car was homologated, its group, and the start number it carries there.</summary>
     public int Year; public string Group = "", Number = "";
     Texture2D? _picture;
@@ -63,6 +64,17 @@ public static class Cars
             Gate = new() { [1] = (-1, -1), [2] = (-1, 1), [3] = (0, -1), [4] = (0, 1), [5] = (1, -1), [6] = (1, 1), [-1] = (2, -1) },
             RevScale = 8000,
             Colours = new() { ["rim"] = new("ecebe4"), ["belt"] = new("b01c1c"), ["dash"] = new("313236"), ["pad"] = new("28292d"), ["lining"] = new("8b8e92"), ["cloth"] = new("7b7e79"), ["floor"] = new("514b38"), ["metal"] = new("a2a3a6"), ["switch"] = new("1c1c1f"), ["tube"] = new("303136") },
+        },
+        new("impreza", "Impreza", "impreza_wrc98")
+        {
+            Maker = "Subaru", Year = 1998, Group = "WRC", Number = "3",
+            Body = "impreza", Wheel = "impreza_wheel", GravelWheel = "impreza_wheel_gravel", Livery = "livery_555", Cockpit = "impreza_cockpit", SteeringWheel = "impreza_steering_wheel", GearLever = "impreza_gear_lever", Dials = "dials_impreza", Cabin = "cockpit_impreza",
+            Boxes = [(new(1.74f, 0.58f, 4.20f), 0.53f, 0.13f), (new(1.24f, 0.42f, 1.9f), 1.08f, 0.60f)],
+            Lamps = [new(0.44f, 0.560f, -0.79f), new(0.64f, 0.560f, -0.72f)], TailLamp = new(0.60f, 0.70f, 3.36f),
+            // The gate in extension 06/04 VO of the FIA form: reverse far left and forward, odd gears forward.
+            Gate = new() { [-1] = (-1, -1), [1] = (0, -1), [2] = (0, 1), [3] = (1, -1), [4] = (1, 1), [5] = (2, -1), [6] = (2, 1) },
+            RevScale = 8000,
+            Colours = new() { ["rim"] = new("c39a3f"), ["tube"] = new("1c3796"), ["floor"] = new("1a3288"), ["dash"] = new("57534f"), ["pad"] = new("3b3836"), ["cloth"] = new("27272b"), ["lining"] = new("242427"), ["belt"] = new("d02a24"), ["gold"] = new("eebc2c"), ["switch"] = new("1a1a1d"), ["fan"] = new("2b2c30"), ["alu"] = new("b9b9b6"), ["metal"] = new("8d8d92"), ["tape"] = new("3aa79c") },
         },
     ];
     /// <summary>The car with this id. Unknown ones give the first car.</summary>

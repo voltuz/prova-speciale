@@ -130,6 +130,7 @@ public sealed class Vehicle
     float _steer, _steerThen = float.NaN, _steerSpeed, _kick;
     float _shiftTimer, _shiftCooldown, _reverseTimer, _overRevTimer, _roadSpeed, _limiterTimer, _tractionGain = 1, _stabilityGain = 1, _handbrake;
     int _nextGear = 1;
+    float _onPower, _onBrake; // how far the computer has the active differentials closed, 0 to 1
 
     public Vehicle(CarSpec spec)
     {
@@ -158,6 +159,7 @@ public sealed class Vehicle
         _shiftTimer = _shiftCooldown = _reverseTimer = _overRevTimer = _limiterTimer = 0;
         _tractionGain = _stabilityGain = 1;
         IgnitionCut = false;
+        _onPower = _onBrake = 0;
         Throttle = Boost = _steer = _steerSpeed = _kick = SteerTorque = 0; _steerThen = float.NaN;
         foreach (var w in Wheels) { w.Omega = w.Ux = w.Uy = w.ForceX = w.ForceY = w.BrakeTorque = w.Twist = 0; w.Aim = float.NaN; w.AbsGain = 1; w.Bump = w.Hop = 0; w.Compression = Spec.DroopTravel; w.Pose = PoseOf(w); }
     }
@@ -302,6 +304,7 @@ public sealed class Vehicle
         // The Stratos has a drop gear on the crank; a gearbox without one is followed by the pinion of the final drive.
         sound.DropTeethPerRev = Spec.AllWheelDrive ? Spec.DropTeeth / Spec.Gears[Math.Clamp(Gear, 1, Spec.Gears.Length) - 1] : Spec.DropTeeth;
         sound.Boost = Boost;
+        sound.AntiLag = Throttle < 0.25f || Shifting ? AntiLagWork(Rpm) : 0; // worked out here, so a replay has it too
         sound.Rpm = Rpm;
         sound.Throttle = Throttle;
         sound.Load = IgnitionCut ? 0 : Throttle * FullTorque(Rpm) / Spec.PeakTorque;
@@ -496,10 +499,24 @@ public sealed class Vehicle
     void Spool(float dt)
     {
         float from = Spec.SpoolRpm[0], full = Spec.SpoolRpm[1], rpm = Rpm;
-        float want = Throttle * Smooth((rpm - from) / (full - from));
+        float want = MathF.Max(Throttle * Smooth((rpm - from) / (full - from)), Spec.AntiLag * AntiLagWork(rpm));
         float time = want > Boost ? Spec.SpoolTime * Math.Clamp(full / MathF.Max(rpm, 1000), 0.45f, 2.2f) : Spec.SpoolDown;
         Boost += (want - Boost) * (1 - MathF.Exp(-dt / time));
     }
+
+    /// <summary>How hard the anti-lag burns with the throttle shut, 0 to 1.</summary>
+    float AntiLagWork(float rpm) => Spec.AntiLag > 0 ? Smooth((rpm - Spec.AntiLagRpm) / 1000) : 0;
+
+    /// <summary>
+    /// The computer of active differentials: closed under power for traction, less on the brakes to keep the car steady, and open
+    /// again the further the front wheels are turned, so the axles can roll at their own speeds.
+    /// </summary>
+    void Actuate(float dt, in CarInput input)
+    {
+        float free = 1 - Spec.ActiveSteer * Smooth(MathF.Abs(input.Steer) / 0.26f), k = 1 - MathF.Exp(-dt / Spec.ActiveLag);
+        _onPower += (Throttle * free - _onPower) * k; _onBrake += (Math.Clamp(input.Brake, 0, 1) * free - _onBrake) * k;
+    }
+    float Pressed(float[] active) => active.Length == 2 ? active[0] * _onPower + active[1] * _onBrake : 0;
 
     /// <summary>Holds two wheels, or two axles, together with a limited torque impulse.</summary>
     static void Lock(ref float a, ref float b, float inertia, float cap)
@@ -531,17 +548,18 @@ public sealed class Vehicle
 
         // Centre coupling: takes from the faster axle and gives to the slower one.
         float front = (fl.Omega + fr.Omega) / 2, rear = (rl.Omega + rr.Omega) / 2, f0 = front, r0 = rear;
-        float hold = (Spec.CentrePreload + Spec.CentreViscous * MathF.Abs(front - rear)) * (input.Handbrake > 0.3f ? Spec.CentreHandbrake : 1);
+        float hold = (Spec.CentrePreload + Pressed(Spec.ActiveCentre) + Spec.CentreViscous * MathF.Abs(front - rear)) * (input.Handbrake > 0.3f ? Spec.CentreHandbrake : 1);
         Lock(ref front, ref rear, 2 * iw, hold * h);
         fl.Omega += front - f0; fr.Omega += front - f0; rl.Omega += rear - r0; rr.Omega += rear - r0;
 
-        Lock(ref fl.Omega, ref fr.Omega, iw, (Spec.FrontDiffPreload + Spec.FrontDiffLock * carried * sf) * h);
-        Lock(ref rl.Omega, ref rr.Omega, iw, (Spec.DiffPreload + Spec.DiffLock * carried * sr) * h);
+        Lock(ref fl.Omega, ref fr.Omega, iw, (Spec.FrontDiffPreload + Pressed(Spec.ActiveFront) + Spec.FrontDiffLock * carried * sf) * h);
+        Lock(ref rl.Omega, ref rr.Omega, iw, (Spec.DiffPreload + Pressed(Spec.ActiveRear) + Spec.DiffLock * carried * sr) * h);
     }
 
     void Drivetrain(float dt, in CarInput input)
     {
         if (Spec.Turbo) Spool(dt);
+        if (Spec.ActiveDiffs) Actuate(dt, input);
         float h = dt / Substeps, r = Spec.WheelRadius, iw = Spec.WheelInertia, ie = Spec.EngineInertia;
         float ratio = Spec.Ratio(Gear), eff = Spec.DriveEfficiency;
         Wheel rl = Wheels[2], rr = Wheels[3];
@@ -576,6 +594,7 @@ public sealed class Vehicle
             float rpm = Rpm;
             if (!IgnitionCut && rpm > Spec.LimiterRpm) { IgnitionCut = true; _limiterTimer = 0.080f; }
             float drag = (20 + rpm * 0.0070f) * (1 - Throttle);
+            if (Spec.AntiLag > 0) drag *= 1 - Spec.AntiLagPush * AntiLagWork(rpm);
             float te = IgnitionCut ? -(20 + rpm * 0.0070f) : FullTorque(rpm) * Throttle - drag;
             if (rpm < Spec.IdleRpm) te += (Spec.IdleRpm - rpm) * 0.25f + drag;
             EngineOmega = MathF.Max(0, EngineOmega + te / ie * h);

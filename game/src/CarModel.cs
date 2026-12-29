@@ -61,7 +61,7 @@ public partial class CarModel : Node3D
     {
         // Rubber colour tells the tyres apart: black for tarmac, dusty for gravel.
         var rubber = Textures.Material(spec.Tyre == "Gravel" ? new Color("40352b") : new Color("1d1d20"));
-        var mesh = Load(car, front && car.FrontWheel != "" ? car.FrontWheel : car.Wheel, new() { ["tyre"] = rubber });
+        var mesh = Load(car, spec.Tyre == "Gravel" && car.GravelWheel != "" ? car.GravelWheel : front && car.FrontWheel != "" ? car.FrontWheel : car.Wheel, new() { ["tyre"] = rubber });
         mesh.Scale = new(front ? spec.WidthFront : spec.WidthRear, spec.WheelRadius, spec.WheelRadius);
         if (left) mesh.RotationDegrees = new(0, 180, 0);
         var spin = new Node3D();

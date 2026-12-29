@@ -42,8 +42,8 @@ public partial class CarScreen : MenuScreen
         Look.Blend(this, new Rect2(0, H * 0.6f, W, H * 0.4f), new Color(0, 0, 0, 0), new Color(0, 0, 0, 0.7f));
         // Left: number plate, name and how it is built.
         float left = Mathf.Clamp(W * 0.26f, 226, 280); var box = new Rect2(X0, 70, left, 268); Look.Board(this, box, 0.8f); Look.Plate(this, new Rect2(X0 + 14 - slide, 86, 84, 66), car.Number);
-        Look.Text(this, X0 + 110, 104, "LANCIA", 12, Look.Gold); Look.Title(this, X0 + 110, 130, car.Name, 26, Look.White with { A = a }); Look.Text(this, X0 + 110, 149, $"{car.Group}, {car.Year}", 12, Look.Soft);
-        string full = spec.Name.Replace("Lancia ", ""); Look.Text(this, X0 + 14, 174, full, Look.Fit(Look.Body, full, 13, left - 28), Look.White);
+        Look.Text(this, X0 + 110, 104, car.Maker.ToUpperInvariant(), 12, Look.Gold); Look.Title(this, X0 + 110, 130, car.Name, 26, Look.White with { A = a }); Look.Text(this, X0 + 110, 149, $"{car.Group}, {car.Year}", 12, Look.Soft);
+        string full = spec.Name.Replace(car.Maker + " ", ""); Look.Text(this, X0 + 14, 174, full, Look.Fit(Look.Body, full, 13, left - 28), Look.White);
         Chassis(new Rect2(X0 + 22, 190, 62, 132), spec); float x = X0 + 104; Look.Title(this, x, 205, spec.AllWheelDrive ? "ALL-WHEEL DRIVE" : "REAR-WHEEL DRIVE", Look.Fit(Look.Head, "REAR-WHEEL DRIVE", 14, left - 112), Look.White);
         Look.Text(this, x, 220, spec.AllWheelDrive ? "engine in front" : "engine in the middle", 11, Look.Soft); Gate(new Rect2(x + 4, 240, 74, 62), car); Look.Text(this, x, 324, $"{spec.Gears.Length} gears", 11, Look.Soft);
         if (spec.Turbo) { Icons.Draw(this, "turbo", new(X0 + left - 26, 262), 26, Look.Gold); Look.Text(this, X0 + left - 52, 288, "turbo", 11, Look.Soft, HorizontalAlignment.Center, 52); }
@@ -57,7 +57,7 @@ public partial class CarScreen : MenuScreen
             for (int o = 0; o < _specs.Length; o++) if (o != _at) DrawRect(new Rect2(bx + wide * f.value(_specs[o]) / _specs.Max(f.value) - 2, y + 17, 2, 13), Look.White);
             y += 45;
         }
-        Look.Text(this, bx, 330, $"white mark: {string.Join(", ", Cars.All.Where(c => c != car).Select(c => c.Name))}", 11, Look.Faint);
+        Look.Text(this, bx, 330, $"white marks: {string.Join(", ", Cars.All.Where(c => c != car).Select(c => c.Name))}", 11, Look.Faint);
     }
 
     /// <summary>The car from above without its body: driven wheels in gold, engine and shafts where they are.</summary>
