@@ -51,9 +51,13 @@ public partial class MenuCheck : Node
         var run = Current!.Run!; var car = Current.Car;
         for (int i = 0; i < 600 && run.State == StageRun.Phase.Countdown; i++) await Frames(1);
         car.Teleport(run.World.PoseAt(run.World.Route.FinishIndex - 30), 30);
-        for (int i = 0; i < 900 && Current.Finish == null; i++) await Frames(1);
-        await Wait(1);
+        float before = 0, after = 0; int calm = 0; // the force on the player's steering wheel, before and after the finish
+        for (int i = 0; i < 900 && Current.Finish == null; i++) { await Frames(1); float f = Mathf.Abs(ForceFeedback.Shared.Force); if (run.State == StageRun.Phase.Finished) { if (++calm > 24) after = Mathf.Max(after, f); } else before = Mathf.Max(before, f); }
+        for (int i = 0; i < 60; i++) { await Frames(1); after = Mathf.Max(after, Mathf.Abs(ForceFeedback.Shared.Force)); }
+        _pushed = (before, after);
     }
+
+    (float before, float after) _pushed;
 
     static string Saved() => string.Join("|", new DirectoryInfo(ProjectSettings.GlobalizePath("user://")).GetFiles("*.json").OrderBy(f => f.Name).Select(f => $"{f.Name} {f.LastWriteTimeUtc.Ticks}"));
 
@@ -144,7 +148,21 @@ public partial class MenuCheck : Node
         // --- Time trial ---
         await Tap(JoyButton.B); await Pick("Drive"); await Pick("Time trial"); await Pick("PS2", false); bool costa = front.Track == Stages.All[1].Id;
         await Pick("PS1", false); Expect(costa && front.Track == falco, "the stage screen follows the chosen card");
-        await Tap(JoyButton.A); await Tap(JoyButton.A); Expect(front.Now == FrontEnd.Screen.Ready && Focused?.State == "Start", "stage and car lead to the last look before the start, which waits on Start"); await Pick("Tarmac", false); await Tap(JoyButton.DpadRight);
+        await Tap(JoyButton.A); await Tap(JoyButton.A); Expect(front.Now == FrontEnd.Screen.Ready && Focused?.State == "Start", "stage and car lead to the last look before the start, which waits on Start");
+        // With the mouse: a click on a tyre changes it and nothing else, and the line of the start time can be dragged.
+        var tyres = (CardRow)front.Rows[0]; var strip = (SkyRow)front.Rows[1]; string jumps = ""; Vector2 Screen(Vector2 p) => GetViewport().GetScreenTransform() * p;
+        async Task Mouse(Vector2 to, bool? button = null, bool held = false)
+        {
+            to = Screen(to); if (button is { } b) Input.ParseInputEvent(new InputEventMouseButton { Position = to, GlobalPosition = to, ButtonIndex = MouseButton.Left, Pressed = b, ButtonMask = b ? MouseButtonMask.Left : 0 });
+            else Input.ParseInputEvent(new InputEventMouseMotion { Position = to, GlobalPosition = to, Relative = new(5, 5), ButtonMask = held ? MouseButtonMask.Left : 0 });
+            await Frames(1); if (Focused != tyres && Focused != strip) jumps += $" {Focused?.State}"; await Frames(1);
+        }
+        await Frames(20); Vector2 Tyre(int i) => tyres.GlobalPosition + tyres.Place(i).GetCenter(); string had = front.Tyres;
+        await Mouse(Tyre(0)); await Mouse(Tyre(1)); bool hover = front.Tyres == had; await Mouse(Tyre(1), true); await Mouse(Tyre(1), false); await Mouse(Tyre(1)); bool fitted2 = front.Tyres == "gravel"; await Frames(20); await Mouse(Tyre(0), true); await Mouse(Tyre(0), false); fitted2 &= front.Tyres == "tarmac"; await Tap(JoyButton.A); fitted2 &= front.Tyres == "gravel" && Focused == tyres; await Tap(JoyButton.A);
+        Expect(hover && fitted2 && front.Tyres == "tarmac" && jumps == "", $"tyres change with a click or accept, not by pointing, and the selection stays with them{(jumps != "" ? ", but went to" + jumps : "")}"); jumps = "";
+        Vector2 At(float h) => strip.GlobalPosition + strip.Spot(h); await Mouse(At(11)); await Mouse(At(11), true); await Mouse(At(14), held: true); bool follows = front.Choice.Hour == 14; await Mouse(Tyre(1), held: true); follows &= Focused == strip; await Mouse(At(20) + new Vector2(0, 150), held: true); follows &= front.Choice.Hour == 20; await Mouse(At(30), held: true); follows &= front.Choice.Hour == 23.5f; await Mouse(At(-5), held: true); follows &= front.Choice.Hour == 0; await Mouse(At(11), held: true); await Mouse(At(11), false); await Mouse(At(16));
+        Expect(follows && front.Choice.Hour == 11 && front.Tyres == "tarmac" && jumps == "", $"the line of the start time can be dragged, also with the mouse beside the strip, and stays where it is let go: {front.Choice.Hour}{jumps}");
+        await Pick("Tarmac", false); await Tap(JoyButton.DpadRight);
         // The clock goes round at midnight, "Now" is one of the choices, and the strip shows what the hour means.
         await Pick("11:00", false); await Tap(JoyButton.DpadLeft); bool earlier = front.Choice.Hour == 10.5f; await Tap(JoyButton.DpadRight); for (int i = 0; i < 25; i++) await Tap(JoyButton.DpadRight);
         bool late = front.Choice.Hour == 23.5f; await Tap(JoyButton.DpadRight); bool clock = Focused?.State == "Now" && Mathf.Abs(front.Choice.Hour - (float)DateTime.Now.TimeOfDay.TotalHours) < 0.05f; for (int i = 0; i < 6; i++) await Tap(JoyButton.DpadLeft);
@@ -158,13 +176,14 @@ public partial class MenuCheck : Node
         for (int i = 0; i < 900 && Current.Car.LinearVelocity.Length() > 0.3f; i++) await Frames(1);
         var spot = Current.Car.GlobalPosition; var (_, off) = run.World.NearestRoad(new(spot.X, spot.Z)); int last = run.World.Route.Nearest(spot.X, spot.Z);
         Expect(Current.Car.LinearVelocity.Length() < 0.3f && off < 2.5f && last < run.World.Count - 5, $"the car stops by itself on the road, {(last - run.World.Route.FinishIndex) * StageRoute.Step:F0} m after the finish, {off:F1} m from the middle");
+        float rolling = _pushed.after; Expect(rolling == 0, $"the steering wheel is left alone once the car drives itself after the finish: force up to {_pushed.before:F2} before, {rolling:F2} after");
         await Pick("Watch the replay"); bool watching = Current.Replaying is { Tv: not null } && !end!.Visible && Current.Camera.View == Replay.TvView && !GetTree().Paused; await Key(Godot.Key.C); int other = Current.Camera.View; await Tap(JoyButton.A); bool waits = Current.Replaying!.Paused; await Tap(JoyButton.B);
         Expect(watching && other == 0 && waits && Current.Replaying == null && end!.Visible && Focused?.State == "Watch the replay" && Settings.Load() is { ReplayView: 0, View: 0 }, "the replay opens from the results, its camera changes and is remembered apart from the driving one, the pad pauses it, and Circle leads back to the same row");
         await Tap(JoyButton.Start); bool paused = GetTree().Paused && Current.Menu.Visible && !end!.Visible; await Tap(JoyButton.B);
         Expect(paused && end!.Visible && !GetTree().Paused, "the pause menu opens over the result and closes again");
-        Current.Sky.Set(23); await Pick("Drive it again"); await Frames(4);
+        Current.Sky.Set(23); await Pick("Drive it again"); await Frames(4); bool ownAgain = Current.Car.Controls.Takeover == null;
         Expect(Mathf.Abs(Current.Sky.Hour - 21) < 0.01, "a new start goes back to the chosen hour");
-        Expect(Current.Finish == null && run is { State: StageRun.Phase.Countdown } && Current.Car.GlobalPosition.DistanceTo(run.World.StartPose.Origin) < 2, "Drive it again goes back to the start line");
+        Expect(Current.Finish == null && ownAgain && run is { State: StageRun.Phase.Countdown } && Current.Car.GlobalPosition.DistanceTo(run.World.StartPose.Origin) < 2, "Drive it again goes back to the start line");
         await Tap(JoyButton.Start); await Leave("Main menu");
         Expect(Current.Front is { Now: FrontEnd.Screen.Home } && !GetTree().Paused, "the pause menu leads back to the main menu"); front = Current.Front!;
 

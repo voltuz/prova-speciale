@@ -14,6 +14,8 @@ public partial class CardRow : MenuRow
     public float Gap = 10, Grow = 0.22f, Least = 150;
     /// <summary>How dark the cards that aren't chosen are.</summary>
     public float Dim = 0.42f;
+    /// <summary>For a setting rather than a way onwards: a click or accept changes it and the selection stays. Pointing alone changes nothing.</summary>
+    public bool Setting;
     public int Index { get; private set; }
     public IReadOnlyList<string> Names => _names;
 
@@ -26,7 +28,7 @@ public partial class CardRow : MenuRow
 
     public override string State => _names[Index];
     public override string Help => _help;
-    public override void Accept() => _accept(Index);
+    public override void Accept() { if (Setting) Choose((Index + 1) % _names.Length); else _accept(Index); }
     public override void Adjust(int direction) => Choose(Index + direction);
     public void Choose(int i)
     {
@@ -41,7 +43,8 @@ public partial class CardRow : MenuRow
         return new Rect2(x, 0, unit * (1 + Grow * _on[i]), Size.Y);
     }
 
-    public override bool Point(Vector2 at)
+    public override bool Point(Vector2 at) => !Setting && Pick(at);
+    bool Pick(Vector2 at)
     {
         for (int i = 0; i < _names.Length; i++) if (i != Index && Place(i).HasPoint(at)) { Choose(i); return true; }
         return false;
@@ -49,8 +52,9 @@ public partial class CardRow : MenuRow
 
     public override void _GuiInput(InputEvent e)
     {
-        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } m) Point(m.Position);
-        base._GuiInput(e);
+        if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } m) return;
+        if (!Setting) { Pick(m.Position); base._GuiInput(e); return; }
+        GrabFocus(); AcceptEvent(); if (Pick(m.Position)) MenuSound.Play(MenuSound.Kind.Accept);
     }
 
     public override void _Process(double delta)
@@ -80,9 +84,11 @@ public partial class CardRow : MenuRow
     }
 }
 
-/// <summary>The start time on a picture of the whole day: the colours of the sky, the ways of sun and moon, and a mark that left and right move by half an hour.</summary>
+/// <summary>The start time on a picture of the whole day: the colours of the sky, the ways of sun and moon, and a mark that left and right move by half an hour and the mouse drags.</summary>
 public partial class SkyRow : MenuRow
 {
+    /// <summary>Where an hour is on the strip, measured from the corner of the row.</summary>
+    public Vector2 Spot(float hour) => Strip.Position + new Vector2(Strip.Size.X * hour / 24, Strip.Size.Y / 2);
     public static readonly string[] Hours = ["Now", .. Enumerable.Range(0, 48).Select(i => Daylight.Clock(i / 2f))];
     readonly Daylight _sky; readonly Action<int> _set; readonly Func<float> _hour; readonly SkyState[] _day; readonly float[] _also;
     public int Index { get; private set; }
@@ -98,11 +104,15 @@ public partial class SkyRow : MenuRow
     public override string Help => "{Change} half an hour   {Accept} later";
     public override void _GuiInput(InputEvent e)
     {
-        // A click on the strip sets that hour.
-        if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } m) return;
-        GrabFocus(); AcceptEvent(); MenuSound.Play(MenuSound.Kind.Move); var s = Strip;
-        if (s.Grow(6).HasPoint(m.Position)) { Index = 1 + Mathf.PosMod(Mathf.RoundToInt((m.Position.X - s.Position.X) / s.Size.X * 48), 48); _set(Index); QueueRedraw(); }
+        // Pressed on the strip, the line goes there and follows the mouse until it is let go, also beside the strip.
+        if (e is not InputEventMouse m) return;
+        bool on = Strip.Grow(6).HasPoint(m.Position); MouseDefaultCursorShape = on || _drag ? CursorShape.Hsize : CursorShape.Arrow;
+        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } b) { _drag = b.Pressed && on; if (b.Pressed) GrabFocus(); AcceptEvent(); QueueRedraw(); }
+        if (!_drag) return;
+        int to = 1 + Math.Clamp(Mathf.RoundToInt((m.Position.X - Strip.Position.X) / Strip.Size.X * 48), 0, 47); AcceptEvent(); if (to == Index) return;
+        Index = to; _set(Index); MenuSound.Play(MenuSound.Kind.Move); QueueRedraw();
     }
+    bool _drag;
 
     Rect2 Strip => new(132, 9, Size.X - 146, Size.Y - 32);
     double _wait;
@@ -143,7 +153,9 @@ public partial class SkyRow : MenuRow
             if (name != null) { bool left = At(h) > s.End.X - 34; DrawRect(new Rect2(left ? At(h) - 29 : At(h) + 1, s.Position.Y - 3, 28, 13), col); Look.Title(this, left ? At(h) - 29 : At(h) + 1, s.Position.Y + 7, name, 10, Look.Ink, HorizontalAlignment.Center, 28); }
         }
         foreach (var (after, i) in _also.Select((a, i) => (a, i))) if (after > 0) Mark(hour + after, Look.Cream, 1.5f, $"PS{i + 1}");
-        Mark(hour, Look.Gold, 2.5f, _also.Length > 0 ? "PS1" : null);
+        Mark(hour, Look.Gold, _drag ? 4 : 2.5f, _also.Length > 0 ? "PS1" : null);
+        // A handle below, so it can be seen that the line moves.
+        float x = At(hour); DrawColoredPolygon([new(x, ground - 2), new(x + 6, ground + 6), new(x + 6, ground + 12), new(x - 6, ground + 12), new(x - 6, ground + 6)], _drag ? Look.White : Look.Gold);
     }
 }
 

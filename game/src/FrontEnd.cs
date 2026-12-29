@@ -94,7 +94,7 @@ public partial class FrontEnd : MenuBase
     public override void _Input(InputEvent e)
     {
         // The mouse picks rows and cards by pointing. Only when it moves, so what appears under a resting mouse changes nothing.
-        if (Visible && e is InputEventMouseMotion m && Rows.FirstOrDefault(r => r.GetGlobalRect().HasPoint(m.Position)) is { } under)
+        if (Visible && e is InputEventMouseMotion { ButtonMask: 0 } m && Rows.FirstOrDefault(r => r.GetGlobalRect().HasPoint(m.Position)) is { } under)
         {
             if (under != Focused) under.GrabFocus();
             if (under.Point(m.Position - under.GlobalPosition)) MenuSound.Play(MenuSound.Kind.Move);

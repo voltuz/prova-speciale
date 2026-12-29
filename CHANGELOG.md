@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1 (2026-12-29)
+- **Start time:** the line on the strip of the sky can be dragged with the mouse.
+- **Tyres:** choosing them no longer jumps to Start. With the mouse they change by a click, not just by pointing at them.
+- **Force feedback:** the steering wheel no longer gets thrown about after the finish, while the car stops by itself. The force fades out at the line and comes back softly at the next start.
+
 ## 0.10.0 (2026-12-29)
 - **New menus:** they fill the whole monitor, also an ultrawide one, with large cards, icons, rally signs and time cards instead of a short list on the left. Text, icons and the display while driving are drawn at the monitor's full resolution; cars and stages keep their coarse PlayStation picture.
 - **Stages:** the chosen stage fills the screen with changing photos by day and night, with its map, height profile, bends, climb, width and your best time.

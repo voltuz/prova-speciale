@@ -22,6 +22,7 @@ public partial class PlayerCar : RigidBody3D, IGround
     PhysicsDirectSpaceState3D _space = null!;
     PhysicsRayQueryParameters3D _ray = null!;
     readonly HandWheel _handWheel = new();
+    float _pull, _grip = 1; // force on the real steering wheel, and how much of it is passed on
     Transform3D? _teleport;
     string _json = "";
     public string[] Setups { get; private set; } = [];
@@ -170,7 +171,11 @@ public partial class PlayerCar : RigidBody3D, IGround
         Vector3 local = state.Transform.Basis.Inverse() * V(torque) / Inertia;
         state.AngularVelocity += state.Transform.Basis * local * dt;
 
-        float pull = Sim.WheelForce(Settings.WheelQuickness) * Settings.ForceFeedback;
+        // While the car drives itself after the finish, its tyres answer to a steering that isn't the player's, and would throw the
+        // real wheel about. So the last force dies away, and comes back softly once the player steers again.
+        bool own = Controls.Takeover == null; _grip = Mathf.MoveToward(_grip, own ? 1 : 0, dt / (own ? 0.6f : 0.25f));
+        if (own) _pull = Sim.WheelForce(Settings.WheelQuickness) * Settings.ForceFeedback;
+        float pull = _pull * _grip;
         Ffb.Force = GetTree().Paused ? 0 : Settings.InvertForce ? -pull : pull;
     }
 
