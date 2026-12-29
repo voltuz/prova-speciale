@@ -28,9 +28,9 @@ public sealed class FuncGround(Func<float, float, float> height, Func<float, flo
 }
 
 /// <summary>Flat tarmac with the small bumps of an old road.</summary>
-public sealed class BumpyGround(float rough) : IGround
+public sealed class BumpyGround(float rough, FuncGround? under = null) : IGround
 {
-    readonly FuncGround _flat = FuncGround.Flat(Surface.Tarmac);
+    readonly FuncGround _flat = under ?? FuncGround.Flat(Surface.Tarmac);
     public bool Raycast(Vector3 from, Vector3 dir, float length, out GroundHit hit)
     {
         if (!_flat.Raycast(from, dir, length, out hit)) return false;

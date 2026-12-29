@@ -69,6 +69,7 @@ public sealed class Wheel
     internal float Side => Left ? -1 : 1;
     internal WheelPose Pose;
     internal float SpringForce, BrakeTorque, Lean; // lean of the top to the right, rad
+    internal float Twist, Aim = float.NaN;         // how far the tread is twisted against the rim, and where the rim pointed, rad
     internal float Bump, GripLoss;
     internal float Ux, Uy;         // tyre deflection states
     internal float Vx, Vy, SlipForce, AbsGain = 1;
@@ -85,6 +86,9 @@ public sealed class Vehicle
     const int Substeps = 8;
     const float RpmPerRad = 60f / (2f * MathF.PI);
     const float Gravity = 9.81f;
+    const float TyreSideStiffness = 160000; // N/m, typical of a low, wide tyre
+    const float SteerDamping = 40;          // Nm for each rad/s of the front wheels
+    const float TwistLimit = 0.07f;         // rad of steering until a standing tyre slides round
 
     public readonly CarSpec Spec;
     public readonly Assists Assists = new();
@@ -123,7 +127,7 @@ public sealed class Vehicle
 
     readonly float _a, _b, _loadF, _loadR, _travel;
     readonly Suspension _front, _rear;
-    float _steer;
+    float _steer, _steerThen = float.NaN, _steerSpeed;
     float _shiftTimer, _shiftCooldown, _reverseTimer, _overRevTimer, _roadSpeed, _limiterTimer, _tractionGain = 1, _stabilityGain = 1, _handbrake;
     int _nextGear = 1;
 
@@ -154,8 +158,8 @@ public sealed class Vehicle
         _shiftTimer = _shiftCooldown = _reverseTimer = _overRevTimer = _limiterTimer = 0;
         _tractionGain = _stabilityGain = 1;
         IgnitionCut = false;
-        Throttle = Boost = _steer = 0;
-        foreach (var w in Wheels) { w.Omega = w.Ux = w.Uy = w.ForceX = w.ForceY = w.BrakeTorque = 0; w.AbsGain = 1; w.Bump = 0; w.Compression = Spec.DroopTravel; w.Pose = PoseOf(w); }
+        Throttle = Boost = _steer = _steerSpeed = 0; _steerThen = float.NaN;
+        foreach (var w in Wheels) { w.Omega = w.Ux = w.Uy = w.ForceX = w.ForceY = w.BrakeTorque = w.Twist = 0; w.Aim = float.NaN; w.AbsGain = 1; w.Bump = 0; w.Compression = Spec.DroopTravel; w.Pose = PoseOf(w); }
     }
 
     public void ShiftUp() => RequestGear(Math.Min((Shifting ? _nextGear : Gear) + 1, Spec.Gears.Length));
@@ -216,10 +220,24 @@ public sealed class Vehicle
                 // What the track rods feel: every force on the wheel times how far steering moves it. Caster, the offset of the
                 // tyre from the steering axis and the weight of the car are all in the pose. The tyre's own trail fades as it
                 // reaches its limit, so the steering goes light.
-                float trail = 0.035f * MathF.Max(0, 1 - w.SlipTotal), outwards = w.Side * w.ForceY; ref var p = ref w.Pose;
-                SteerTorque += w.Side * (outwards * (p.SteerOut - trail * p.SteerShare) - w.ForceX * p.SteerBack + w.BrakeTorque * p.SteerTurn - w.SpringForce * p.SteerSpring);
+                // It needs a rolling tyre. Sideways force also bends the tyre over, so drive and brakes pull beside the middle of the
+                // wheel: under power that straightens the steering.
+                float rolling = MathF.Min(1, MathF.Abs(w.Vx) / 2), trail = 0.035f * MathF.Max(0, 1 - w.SlipTotal) * rolling, outwards = w.Side * w.ForceY; ref var p = ref w.Pose;
+                float bent = Math.Clamp(outwards / TyreSideStiffness, -0.03f, 0.03f);
+                SteerTorque += w.Side * (outwards * (p.SteerOut - trail * p.SteerShare) - w.ForceX * (p.SteerBack + bent * p.SteerShare) + w.BrakeTorque * p.SteerTurn - w.SpringForce * p.SteerSpring);
+                // A standing tyre holds on to the road: turning the wheel first twists it, then drags it round. Rolling undoes the twist.
+                // The real drag is about three times this, more than any steering wheel on a desk can give.
+                float aim = -w.Side * p.Toe; if (float.IsNaN(w.Aim)) w.Aim = aim;
+                w.Twist = Math.Clamp((w.Twist + aim - w.Aim) / (1 + MathF.Abs(w.Vx) * dt / 0.15f), -TwistLimit, TwistLimit); w.Aim = aim;
+                SteerTorque -= w.Twist / TwistLimit * Spec.On(w.Surface).Mu * w.Load * 0.018f;
             }
         }
+
+        // Rack, joints and pump slow the steering down, or it would swing to and fro whenever nobody holds the wheel. Its speed is
+        // smoothed, because a real steering wheel reports its angle in steps.
+        if (float.IsNaN(_steerThen)) _steerThen = _steer;
+        _steerSpeed += ((_steer - _steerThen) / dt - _steerSpeed) * (1 - MathF.Exp(-dt / 0.02f)); _steerThen = _steer;
+        SteerTorque -= SteerDamping / (1 - Spec.PowerSteering) * _steerSpeed;
 
         // Aero
         float speed = s.Velocity.Length(), q = 0.6f * speed;
@@ -320,7 +338,7 @@ public sealed class Vehicle
             if (!w.Grounded)
             {
                 w.Compression = MathF.Max(0, w.Compression - 2f * dt);
-                w.Load = w.ForceX = w.ForceY = w.SlipX = w.SlipY = w.Ux = w.Uy = w.SlideSpeed = w.SpringForce = 0; w.Pose = PoseOf(w); w.Camber = w.Pose.Camber;
+                w.Load = w.ForceX = w.ForceY = w.SlipX = w.SlipY = w.Ux = w.Uy = w.SlideSpeed = w.SpringForce = w.Twist = 0; w.Pose = PoseOf(w); w.Camber = w.Pose.Camber;
                 continue;
             }
             GroundedWheels++;

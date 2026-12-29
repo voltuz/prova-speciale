@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1 (2026-12-29)
+- **Delta force feedback:** the steering wheel no longer spins to one side when you accelerate without holding it. The steering axis now runs closer to the middle of the front wheels, and the tyres bend sideways under load, which straightens the steering under power.
+- **Standing still:** the steering wheel no longer turns away by itself at the start of a stage, on either car. Tyres that don't roll now hold on to the road, so steering is heavier until you move.
+- **Steering:** light damping, as from a real rack, keeps the wheel from swinging to and fro when you let go.
+
 ## 0.12.0 (2026-12-29)
 - **Brakes:** the balance is where it belongs on both cars and both kinds of tyres. The front wheels now lock just before the rears; before, far too much went to the rear and braking in a bend threw the car round. A light brake turns the car in, a hard one makes it run wide. "Brake balance" in the setup moves it to the rear again if you want the tail out.
 - **Suspension:** the wheels are now guided by rods as on the real cars, wishbones and struts, instead of moving straight up and down. They lean, turn and move sideways with travel and steering, and you can see it. Body roll, dive and grip follow from that.

@@ -434,6 +434,35 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         float At(float steer) { var r = new Rig(G4(Surface.Tarmac), Flat(Surface.Tarmac), 20); r.Car.RequestGear(3); r.Run(0.6f, q => new CarInput { Throttle = 0.2f, Steer = steer }); return -r.Car.SteerTorque; }
         float small = At(0.05f), big = At(0.4f); return (small > 20 && big < small, $"{small:F0} Nm at 3 deg, {big:F0} Nm at 23 deg");
     }),
+    ("a steering wheel that nobody holds stays calm, parked on any slope and pulling away on rough, leaning roads", () =>
+    {
+        // A light wheel with little friction, 3.9 Nm at full force and an answer 12 ms late, like a desktop one. Degrees at the rim.
+        float Free(string car, Surface s, float lean, float climb, bool rough, float throttle, float nudge)
+        {
+            var r = new Rig(G4(s, car), new BumpyGround(rough ? 1 : 0, new FuncGround((x, z) => x * lean - z * climb, (_, _) => s)), 0, 0.02f); r.Car.Assists.Abs = 0; bool parked = throttle == 0;
+            float ratio = r.Car.Spec.SteerTurns * 180 / r.Car.Spec.MaxSteerDeg / 1.5f, hand = 0, speed = 0, far = 0; var late = new Queue<float>(new float[3]); bool nudged = false;
+            r.Run(4.5f, q =>
+            {
+                bool go = q.Time > 1; if (go && !nudged) { nudged = true; hand = nudge / 57.3f; }
+                late.Enqueue(Math.Clamp(q.Car.WheelForce(1.5f) * 0.6f, -1, 1)); float push = late.Dequeue() * 3.9f;
+                if (go) { speed += (push - speed * 0.02f) / 0.035f * Rig.Dt; speed -= MathF.Sign(speed) * MathF.Min(MathF.Abs(speed), 0.05f / 0.035f * Rig.Dt); hand = Math.Clamp(hand + speed * Rig.Dt, -5.2f, 5.2f); far = MathF.Max(far, MathF.Abs(hand) * 57.3f); }
+                return new CarInput { Throttle = go ? throttle : 0, Handbrake = go && !parked ? 0 : 1, ClutchPedal = parked ? 1 : 0, Steer = hand / ratio };
+            });
+            return far;
+        }
+        bool ok = true; var text = new List<string>();
+        foreach (var (name, car) in new[] { ("Stratos", g4), ("Delta", delta) })
+        {
+            float still = 0, going = 0;
+            foreach (float n in new[] { 15f, -15f })
+            {
+                foreach (var (lean, climb) in new[] { (0f, 0f), (0.04f, 0f), (0f, 0.08f), (0f, -0.08f), (0.03f, 0.05f) }) still = MathF.Max(still, Free(car, Surface.Tarmac, lean, climb, false, 0, n));
+                foreach (var s in new[] { Surface.Tarmac, Surface.Gravel }) foreach (float lean in new[] { 0f, 0.03f }) foreach (bool rough in new[] { false, true }) going = MathF.Max(going, Free(car, s, lean, 0, rough, 1, n));
+            }
+            ok &= still < 18 && going < 60; text.Add($"{name}: nudged by 15 deg it turns to {still:F0} at most parked, {going:F0} at full throttle");
+        }
+        return (ok, string.Join("; ", text));
+    }),
     ("both cars load the steering wheel alike, without running out of force", () =>
     {
         // Strongest pull while the steering is slowly turned in, at the strength the game starts with.

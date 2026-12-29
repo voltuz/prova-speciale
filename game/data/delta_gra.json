@@ -18,15 +18,16 @@
 
   // Pivots of the right-hand wheels, explained in stratos_gr4.json. Layout [S p13 photos T and U]: struts all round, in front an
   // L-shaped lower arm, behind two cross links and a long arm to the front. No dimensions there, so every position is [E],
-  // placed so that caster is that of the road car, 3.7 to 4.7 degrees [W J&L Techno alignment data].
+  // placed so that caster is that of the road car, 3.7 to 4.7 degrees [W J&L Techno alignment data]. The steering axis runs close to the
+  // middle of the wheel, as it must with front-wheel drive, or the engine turns the steering.
   "front": {
     "hub": 0.315,
     "links": [
-      [[0.390, 0.195, -0.010], [0.735, 0.190, -0.009]],  // lower arm, cross leg
-      [[0.420, 0.190, 0.310], [0.735, 0.190, -0.009]]    // and the leg that runs back
+      [[0.390, 0.195, -0.010], [0.765, 0.190, -0.009]],  // lower arm, cross leg
+      [[0.420, 0.190, 0.310], [0.765, 0.190, -0.009]]    // and the leg that runs back
     ],
-    "tie": [[0.340, 0.262, 0.135], [0.700, 0.265, 0.140]],
-    "strut": [[0.585, 0.800, 0.036], [0.655, 0.380, 0.005]]
+    "tie": [[0.333, 0.261, 0.135], [0.729, 0.265, 0.140]],
+    "strut": [[0.612, 0.800, 0.036], [0.685, 0.380, 0.005]]
   },
   "rear": {
     "hub": 0.315,
