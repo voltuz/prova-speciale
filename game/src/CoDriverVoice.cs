@@ -10,7 +10,7 @@ public partial class CoDriverVoice : AudioStreamPlayer
     sealed record Line(string Text, float Length);
     public StageRun Run = null!;
     public Settings Settings = null!;
-    /// <summary>The engine makes room while someone speaks.</summary>
+    /// <summary>Plays what his microphone picks up. The engine itself stays as loud as it is while he speaks.</summary>
     public CarAudio Engine = null!;
 
     static readonly Dictionary<string, AudioStream> Loaded = [];
@@ -37,7 +37,7 @@ public partial class CoDriverVoice : AudioStreamPlayer
         foreach (string name in _lines.Keys.SelectMany(n => new[] { n, n + "_b" })) if (!Loaded.ContainsKey(name) && GD.Load<AudioStream>($"res://voice/{name}.ogg") is { } s) Loaded[name] = s;
     }
 
-    public override void _ExitTree() { Engine.Room = 0; Engine.Mic.Open = false; }
+    public override void _ExitTree() { Engine.Mic.Open = false; }
 
     void Say(string name)
     {
@@ -85,6 +85,6 @@ public partial class CoDriverVoice : AudioStreamPlayer
         _talk -= dt; Ride(dt);
         bool speaks = _talk > 0; _quiet = speaks ? 0 : _quiet + dt;
         if (Run.State == StageRun.Phase.Running && _quiet >= 0.1f && _quiet - dt < 0.1f) { Engine.Mic.Breathe(0.6f + 0.4f * Mathf.Min(1, Run.Car.Motion.Length() / 35)); Breaths++; }
-        Engine.Mic.Open = _quiet < 0.5f; Engine.Room = speaks && Settings.CoDriver > 0.01f ? 1 : 0;
+        Engine.Mic.Open = _quiet < 0.5f;
     }
 }

@@ -22,7 +22,9 @@
   "maxSteerDeg": 33,         // [E]
   "steerTurns": 3.3,         // [S p3] lock to lock
 
-  "handbrake": 2200,         // [S p34] acts on the rear discs, [E] torque
+  // [S p34] acts on the rear discs, [W] through a cable to the balance bar of the rear brakes. All values are [E].
+  "handbrake": 1500,         // per wheel at a full pull: just enough to lock the wheels on dry tarmac
+  "handbrakeSlack": 0.12, "handbrakeCurve": 1.6, "handbrakeLag": 0.09,
 
   // [W] 265 bhp at 7800 rpm; other sources say 275 to 280. Shape of the curve is [E].
   "torque": [[0,90],[1000,120],[2000,155],[3000,188],[4000,218],[5000,241],[6000,255],[6500,257],[7000,253],[7800,242],[8300,228],[8600,216],[9000,180]],
@@ -55,7 +57,7 @@
       "wheelRadius": 0.304,                      // [W] from those sizes
       "wheelInertia": 1.2, "relaxX": 0.10, "relaxY": 0.25,
       "gripFront": 1.0, "gripRear": 1.06, "stiffRear": 1.35,
-      "grip": { "tarmac": [1.25, 0.10, 0.13, 0.78], "gravel": [0.58, 0.20, 0.22, 0.86], "grass": [0.38, 0.20, 0.22, 0.85] },
+      "grip": { "tarmac": [1.25, 0.10, 0.13, 0.78], "gravel": [0.58, 0.20, 0.22, 0.86], "grass": [0.52, 0.16, 0.18, 0.90] },
       "rideHeight": 0.0, "bumpTravel": 0.08, "droopTravel": 0.08,
       "springFront": 26000, "springRear": 39000,
       "bumpFront": 1900, "bumpRear": 2900, "reboundFront": 3100, "reboundRear": 4700,

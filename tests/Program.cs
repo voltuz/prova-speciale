@@ -77,7 +77,7 @@ if (args is ["--wav", var folder])
     {
         const int Fs = 44100; var e = new EngineSound(Fs, G4(Surface.Tarmac).Engine); int n = (int)(seconds * Fs); var l = new float[n]; var r = new float[n];
         for (int i = 0; i < n; i += 256) { drive(e, i / (float)Fs); int c = Math.Min(256, n - i); e.Fill(l.AsSpan(i, c), r.AsSpan(i, c)); }
-        if (mic != null) for (int i = 0; i < n; i++) { float m = mic.Next((l[i] + r[i]) / 2); l[i] = l[i] * 0.42f + m * 0.34f; r[i] = r[i] * 0.42f + m * 0.4f; } // as in the game while he speaks
+        if (mic != null) for (int i = 0; i < n; i++) { float m = mic.Next((l[i] + r[i]) / 2); l[i] = l[i] * 0.8f + m * 0.27f; r[i] = r[i] * 0.8f + m * 0.32f; } // as in the game while he speaks, at the default volumes
         using var w = new BinaryWriter(File.Create(Path.Combine(folder, name + ".wav")));
         w.Write("RIFF"u8); w.Write(36 + n * 4); w.Write("WAVEfmt "u8); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(Fs); w.Write(Fs * 4); w.Write((short)4); w.Write((short)16); w.Write("data"u8); w.Write(n * 4);
         for (int i = 0; i < n; i++) { w.Write((short)(Math.Clamp(l[i], -1, 1) * 32000)); w.Write((short)(Math.Clamp(r[i], -1, 1) * 32000)); }
@@ -279,6 +279,39 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         r.Run(5, q => { float y = MathF.Abs(q.YawRate); if (q.Time < 2) early = MathF.Max(early, y); if (q.Time > 4) late = MathF.Max(late, y);
             return new CarInput { Throttle = 0.6f, Steer = q.Time is > 1f and < 1.2f ? 0.03f : 0 }; });
         return (early > 0.05f && late < early * 0.1f, $"yaw peak {early:F3}, after 3 s {late:F4} rad/s");
+    }),
+    ("tarmac tyres on grass: clearly less grip than on the road, but the car still stops, turns and pulls away", () =>
+    {
+        bool ok = true; var text = new List<string>();
+        foreach (var (name, car) in new[] { ("Stratos", g4), ("Delta", delta) })
+        {
+            float Stop(Surface s, string tyres) { var r = new Rig(CarSpec.Parse(car, tyres), Flat(s), 80 / 3.6f); r.Car.Assists.Abs = 0.5f; r.Car.RequestGear(3); r.Run(0.3f, q => Straight(q, 0.2f)); float z = r.S.Position.Z; while (r.Speed > 0.5f && r.Time < 20) r.Step(Straight(r, 0, 1)); return z - r.S.Position.Z; }
+            float road = Stop(Surface.Tarmac, "tarmac"), grass = Stop(Surface.Grass, "tarmac"), block = Stop(Surface.Grass, "gravel");
+            var go = new Rig(CarSpec.Parse(car, "tarmac"), Flat(Surface.Grass)); while (go.Kmh < 50 && go.Time < 20) go.Step(Straight(go, 0.6f));
+            var t = new Rig(CarSpec.Parse(car, "tarmac"), Flat(Surface.Grass), 80 / 3.6f); t.Car.RequestGear(3); float slide = 0;
+            float Heading() => MathF.Atan2(t.S.Velocity.X, -t.S.Velocity.Z); CarInput Bend(Rig q) { slide = MathF.Max(slide, MathF.Abs(q.Car.SlipAngle) * 57.3f); return new CarInput { Steer = 0.1f }; } // off the throttle, where the tail is lightest
+            t.Run(1, q => Straight(q, 0.2f)); t.Run(0.5f, Bend); float from = Heading(); t.Run(1, Bend); float turn = (Heading() - from) * t.Speed / 9.81f;
+            ok &= grass > road * 1.6f && grass > block && grass < 45 && turn is > 0.42f and < 0.6f && slide < 12 && go.Time < 8.5f;
+            text.Add($"{name}: from 80 in {grass:F0} m (road {road:F0}, gravel tyres {block:F0}), turns {turn:F2} g with the tail {slide:F0} deg out, 0-50 in {go.Time:F1} s");
+        }
+        return (ok, string.Join("; ", text));
+    }),
+    ("the Stratos has a cable handbrake: a small pull does little, a good one swings the tail, only a hard one locks the wheels", () =>
+    {
+        (float slide, float locked) Pull(float lever, bool clutch)
+        {
+            var r = new Rig(G4(Surface.Tarmac), Flat(Surface.Tarmac), 60 / 3.6f); r.Car.Assists.AutoGears = r.Car.Assists.AutoClutch = false; r.Car.RequestGear(2); r.Run(0.5f, _ => new CarInput { Throttle = 0.1f });
+            r.Run(0.35f, _ => new CarInput { ClutchPedal = clutch ? 1 : 0, Steer = 0.12f }); float from = r.Time, slide = 0, locked = 9;
+            r.Run(1, q =>
+            {
+                slide = MathF.Max(slide, MathF.Abs(q.Car.SlipAngle) * 57.3f); if (locked > 8 && q.Car.Wheels[2].Omega < 2 && q.Car.Wheels[3].Omega < 2) locked = q.Time - from;
+                return new CarInput { ClutchPedal = clutch ? 1 : 0, Steer = 0.12f, Handbrake = lever };
+            });
+            return (slide, locked);
+        }
+        var small = Pull(0.3f, true); var good = Pull(0.7f, true); var hard = Pull(1, true); var geared = Pull(1, false);
+        return (small.slide < 4 && small.locked > 8 && good.slide is > 20 and < 60 && good.locked > 8 && hard.locked is > 0.2f and < 0.6f && geared.slide > 20,
+                $"tail {small.slide:F0} deg at 30%, {good.slide:F0} at 70% without locking, wheels locked after {hard.locked:F2} s at a full pull; {geared.slide:F0} deg with the clutch left in");
     }),
     ("handbrake swings the tail on gravel", () =>
     {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1 (2026-12-29)
+- **Grass on tarmac tyres:** no longer like ice. About a third more grip, nearly half more once the tyres slide, and they answer the steering sooner. Both cars can pull away on grass again instead of only spinning their wheels, and the tail stays calmer when you lift off. Grass is still far slower than the road, and gravel tyres still hold a little better on it.
+- **Stratos handbrake:** a cable now, no longer like a modern hydraulic one. The first part of the pull only takes up slack, then the force builds, with a short delay as the cable stretches. Halfway does little on tarmac, a good pull swings the tail, and only a hard one locks the rear wheels. The Delta keeps its hydraulic handbrake.
+- **Co-driver:** the engine no longer gets quieter while he speaks.
+
 ## 0.8.0 (2026-12-29)
 - **PS3, Colle della Ronda:** a new tarmac stage of 8 km in the hills behind the Ligurian coast, in the spirit of the night stages above Sanremo. It climbs from an olive valley over narrow terraces with dry stone walls to the village of Castelbruno, on through a damp chestnut wood with hairpins to a pass at 741 m, and down the other side along limestone cliffs to the olives again. It is October: golden trees, leaves on the ground, jackets on the spectators.
 - **New scenery:** terraced hillsides, tall stone houses in two rows, an arch over the village street, old chestnuts, maritime pines. Three split times instead of two.

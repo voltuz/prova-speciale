@@ -69,7 +69,7 @@
       "wheelRadius": 0.315,                      // [E]
       "wheelInertia": 1.35, "relaxX": 0.10, "relaxY": 0.25,
       "gripFront": 1.02, "gripRear": 1.04, "stiffRear": 1.32,
-      "grip": { "tarmac": [1.27, 0.10, 0.13, 0.80], "gravel": [0.58, 0.20, 0.22, 0.86], "grass": [0.38, 0.20, 0.22, 0.85] },
+      "grip": { "tarmac": [1.27, 0.10, 0.13, 0.80], "gravel": [0.58, 0.20, 0.22, 0.86], "grass": [0.52, 0.16, 0.18, 0.90] },
       "rideHeight": 0.0, "bumpTravel": 0.08, "droopTravel": 0.08,
       "springFront": 44000, "springRear": 36000,
       "bumpFront": 3000, "bumpRear": 2500, "reboundFront": 4900, "reboundRear": 4000,

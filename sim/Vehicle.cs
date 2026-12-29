@@ -117,7 +117,7 @@ public sealed class Vehicle
     public int GroundedWheels { get; private set; }
 
     readonly float _a, _b, _loadF, _loadR, _travel;
-    float _shiftTimer, _shiftCooldown, _reverseTimer, _overRevTimer, _roadSpeed, _limiterTimer, _tractionGain = 1, _stabilityGain = 1;
+    float _shiftTimer, _shiftCooldown, _reverseTimer, _overRevTimer, _roadSpeed, _limiterTimer, _tractionGain = 1, _stabilityGain = 1, _handbrake;
     int _nextGear = 1;
 
     public Vehicle(CarSpec spec)
@@ -503,6 +503,11 @@ public sealed class Vehicle
             AbsActing |= locking && Assists.Abs > 0 && input.Brake > 0.1f;
         }
 
+        // The handbrake: lever, then slack, then a cable that stretches. A hydraulic one passes the pull straight on.
+        float pull = Math.Clamp((input.Handbrake - Spec.HandbrakeSlack) / (1 - Spec.HandbrakeSlack), 0, 1);
+        if (Spec.HandbrakeCurve != 1) pull = MathF.Pow(pull, Spec.HandbrakeCurve);
+        _handbrake = Spec.HandbrakeLag > 0 ? _handbrake + (pull - _handbrake) * (1 - MathF.Exp(-dt / Spec.HandbrakeLag)) : pull;
+
         float brakes = Spec.BrakeFront + Spec.BrakeRear;
         float share = Math.Clamp(Spec.BrakeFront / brakes + Assists.BrakeShift, 0.2f, 0.9f);
 
@@ -555,7 +560,7 @@ public sealed class Vehicle
             foreach (var w in Wheels)
             {
                 float tb = input.Brake * brakes * (w.Front ? share : 1 - share) * w.AbsGain;
-                if (!w.Front) tb += input.Handbrake * Spec.Handbrake;
+                if (!w.Front) tb += _handbrake * Spec.Handbrake;
                 float dw = tb / iw * h;
                 w.Omega = MathF.Abs(w.Omega) <= dw ? 0 : w.Omega - MathF.Sign(w.Omega) * dw;
             }

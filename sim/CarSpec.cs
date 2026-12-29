@@ -49,6 +49,12 @@ public sealed class CarSpec
     public float BrakeFront { get; set; }
     public float BrakeRear { get; set; }
     public float Handbrake { get; set; }
+    /// <summary>Share of the lever's travel that only takes up the slack of a cable. 0 for a hydraulic one.</summary>
+    public float HandbrakeSlack { get; set; }
+    /// <summary>How the force grows over the rest of the travel. 1 = evenly, higher = most of it comes at the end.</summary>
+    public float HandbrakeCurve { get; set; } = 1;
+    /// <summary>Time a cable needs to stretch and pass the pull on, s.</summary>
+    public float HandbrakeLag { get; set; }
     public float[][] Torque { get; set; } = [];
     public float IdleRpm { get; set; }
     public float LimiterRpm { get; set; }
