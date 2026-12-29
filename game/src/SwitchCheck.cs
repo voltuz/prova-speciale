@@ -12,7 +12,8 @@ public partial class SwitchCheck : Node
         ProcessMode = ProcessModeEnum.Always;
         bool ok = true;
         async Task Wait(double s) => await ToSignal(GetTree().CreateTimer(s, true, true), SceneTreeTimer.SignalName.Timeout);
-        foreach (string track in new[] { "passo_del_falco", "test", "passo_del_falco" })
+        var args = OS.GetCmdlineUserArgs(); string first = Array.IndexOf(args, "--track") is var a and >= 0 ? args[a + 1] : "passo_del_falco"; float limit = 12 * Math.Max(1, Stages.Find(first).Route!.Length / 4000);
+        foreach (string track in new[] { first, "test", first })
         {
             var before = Current;
             GetTree().Paused = true;
@@ -29,7 +30,7 @@ public partial class SwitchCheck : Node
             await Wait(4);
             float driven = car.GlobalPosition.DistanceTo(from);
             Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Up, Keycode = Key.Up, Pressed = false });
-            bool good = (stage ? held < 0.1f : held > 1) && driven > 12 && !GetTree().Paused && Current.IsStage == stage && load < 12;
+            bool good = (stage ? held < 0.1f : held > 1) && driven > 12 && !GetTree().Paused && Current.IsStage == stage && load < limit;
             ok &= good;
             GD.Print($"SWITCH {(good ? "PASS" : "FAIL")}: {track} loads in {load:F1} s, {held:F2} m during the countdown time, {driven:F0} m after");
         }

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace RallySim;
 
@@ -23,8 +24,14 @@ public sealed class StageLand
     public readonly List<River> Rivers = [];
     readonly float[] _rise, _cliff, _wild;       // hillside direction (+ = mountain on the left), cliff strength, how mountainous
     readonly int[] _coarse;
+    // The same coarse samples laid out for eight at a time: every point of the land looks at all of them, which is most of the loading time.
+    readonly float[] _px, _py, _pz, _dx, _dz, _riseAt, _wildAt, _shoreAt, _cliffAt, _number;
+    // And sorted into squares, so that the nearest one is found without looking at the rest.
+    const float Square = 48; readonly Dictionary<(int, int), int[]> _squares; readonly int _sx0, _sx1, _sz0, _sz1;
     readonly float[] _shore; readonly float _seaward;
     public readonly bool HasSea;
+    readonly bool _tame;                         // valley sides stay as smooth far from the stream as near it
+    readonly bool _folded;                       // a road so full of twists that cliffs must blend into each other
     /// <summary>Height of the water.</summary>
     public readonly float Sea;
 
@@ -42,10 +49,16 @@ public sealed class StageLand
         }
         _rise = Make(p => p.Rise == "L" ? 1 : p.Rise == "R" ? -1 : 0, 14);
         _cliff = Make(p => p.Cliff ? 1 : 0, 8);
-        _wild = Make(p => p.Look switch { "meadow" => 0.25f, "village" => 0.25f, "forest" => 0.8f, "rock" => 1f, "coast" => 0.42f, "harbour" => 0.38f, "olive" => 0.5f, "inland" => 0.3f, _ => 0.55f }, 30);
-        HasSea = route.File.SeaSide != "none"; _seaward = route.File.SeaSide == "L" ? -1 : 1; Sea = -route.File.SeaBelow;
+        _wild = Make(p => p.Look switch { "meadow" => 0.25f, "village" => 0.25f, "forest" or "chestnut" => 0.8f, "rock" => 1f, "coast" => 0.42f, "harbour" => 0.38f, "olive" => 0.5f, "inland" => 0.3f, _ => 0.55f }, 30);
+        HasSea = route.File.SeaSide != "none"; _tame = route.File.Theme == "liguria"; _folded = HasSea || route.File.Theme == "liguria"; _seaward = route.File.SeaSide == "L" ? -1 : 1; Sea = -route.File.SeaBelow;
         _shore = Make(p => p.Shore, 16);
         _coarse = Enumerable.Range(0, n).Where(i => i % 6 == 0).ToArray();
+        int lanes = Vector<float>.Count, room = (_coarse.Length + lanes - 1) / lanes * lanes;
+        float[] Pack(Func<int, float> f, float rest = 0) => [.. Enumerable.Range(0, room).Select(k => k < _coarse.Length ? f(_coarse[k]) : rest)];
+        _px = Pack(j => route.Pos[j].X, 1e7f); _py = Pack(j => route.Pos[j].Y); _pz = Pack(j => route.Pos[j].Z, 1e7f); _dx = Pack(j => route.Dir[j].X); _dz = Pack(j => route.Dir[j].Y);
+        _riseAt = Pack(j => _rise[j] * 0.42f); _wildAt = Pack(j => _wild[j]); _shoreAt = Pack(j => _shore[j]); _cliffAt = Pack(j => _cliff[j]); _number = Pack(j => j, -1e6f);
+        _squares = _coarse.GroupBy(j => ((int)MathF.Floor(route.Pos[j].X / Square), (int)MathF.Floor(route.Pos[j].Z / Square))).ToDictionary(g => g.Key, g => g.ToArray());
+        _sx0 = _squares.Keys.Min(k => k.Item1); _sx1 = _squares.Keys.Max(k => k.Item1); _sz0 = _squares.Keys.Min(k => k.Item2); _sz1 = _squares.Keys.Max(k => k.Item2);
         for (int i = 1; i < n; i++)
         {
             if (route.Bridge[i] == 0 || route.Bridge[i - 1] > 0) continue;
@@ -70,7 +83,19 @@ public sealed class StageLand
     public (int index, float distance) Nearest(float x, float z)
     {
         int best = 0; float d2 = float.MaxValue; var pos = Route.Pos;
-        foreach (int i in _coarse) { float dx = pos[i].X - x, dz = pos[i].Z - z, d = dx * dx + dz * dz; if (d < d2) { d2 = d; best = i; } }
+        // Rings of squares around the point, until nothing further out can be nearer.
+        int cx = (int)MathF.Floor(x / Square), cz = (int)MathF.Floor(z / Square), first = Math.Max(Math.Max(_sx0 - cx, cx - _sx1), Math.Max(Math.Max(_sz0 - cz, cz - _sz1), 0));
+        for (int ring = first; ring == first || (ring - 1) * Square * ((ring - 1) * Square) <= d2; ring++)
+        {
+            void Look(int a, int b)
+            {
+                if (a < _sx0 || a > _sx1 || b < _sz0 || b > _sz1 || !_squares.TryGetValue((a, b), out var inside)) return;
+                foreach (int i in inside) { float dx = pos[i].X - x, dz = pos[i].Z - z, d = dx * dx + dz * dz; if (d < d2 || d == d2 && i < best) { d2 = d; best = i; } }
+            }
+            if (ring == 0) { Look(cx, cz); continue; }
+            for (int a = Math.Max(cx - ring, _sx0); a <= Math.Min(cx + ring, _sx1); a++) { Look(a, cz - ring); Look(a, cz + ring); }
+            for (int b = Math.Max(cz - ring + 1, _sz0); b <= Math.Min(cz + ring - 1, _sz1); b++) { Look(cx - ring, b); Look(cx + ring, b); }
+        }
         for (int i = Math.Max(0, best - 6), to = Math.Min(Route.Count - 1, best + 6); i <= to; i++) { float dx = pos[i].X - x, dz = pos[i].Z - z, d = dx * dx + dz * dz; if (d < d2) { d2 = d; best = i; } }
         return (best, MathF.Sqrt(d2));
     }
@@ -87,14 +112,18 @@ public sealed class StageLand
     public float Height(float x, float z, int i, float d)
     {
         // Every bit of road tilts the land around it; together they give smooth hillsides, even between hairpins.
-        float sum = 0, total = 0, wild = 0, shore = 0, rocky = 0, other = 1e9f;
-        foreach (int j in _coarse)
+        Vector<float> sums = default, totals = default, wilds = default, shores = default, rocks = default, others = new(1e9f), X = new(x), Z = new(z), I = new(i), far = new(60), limit = new(110), soft = new(120);
+        var px = MemoryMarshal.Cast<float, Vector<float>>(_px); var py = MemoryMarshal.Cast<float, Vector<float>>(_py); var pz = MemoryMarshal.Cast<float, Vector<float>>(_pz); var ex = MemoryMarshal.Cast<float, Vector<float>>(_dx); var ez = MemoryMarshal.Cast<float, Vector<float>>(_dz);
+        var rise = MemoryMarshal.Cast<float, Vector<float>>(_riseAt); var wl = MemoryMarshal.Cast<float, Vector<float>>(_wildAt); var sh = MemoryMarshal.Cast<float, Vector<float>>(_shoreAt); var cl = MemoryMarshal.Cast<float, Vector<float>>(_cliffAt); var no = MemoryMarshal.Cast<float, Vector<float>>(_number);
+        for (int q = 0; q < px.Length; q++)
         {
-            var p = Route.Pos[j]; float dx = x - p.X, dz = z - p.Z, r2 = dx * dx + dz * dz + 120, w = 1 / (r2 * MathF.Sqrt(r2));
-            if (Math.Abs(j - i) > 60) other = MathF.Min(other, r2 - 120);
-            float side = Math.Clamp(-dx * Route.Dir[j].Y + dz * Route.Dir[j].X, -110, 110);
-            sum += w * (p.Y - _rise[j] * 0.42f * side); wild += w * _wild[j]; shore += w * _shore[j]; rocky += w * _cliff[j]; total += w;
+            var dx = X - px[q]; var dz = Z - pz[q]; var r2 = dx * dx + dz * dz + soft; var w = Vector<float>.One / (r2 * Vector.SquareRoot(r2));
+            others = Vector.Min(others, Vector.ConditionalSelect(Vector.GreaterThan(Vector.Abs(no[q] - I), far), r2 - soft, others));
+            var side = Vector.Max(-limit, Vector.Min(limit, dz * ex[q] - dx * ez[q]));
+            sums += w * (py[q] - rise[q] * side); wilds += w * wl[q]; shores += w * sh[q]; rocks += w * cl[q]; totals += w;
         }
+        float sum = Vector.Sum(sums), total = Vector.Sum(totals), wild = Vector.Sum(wilds), shore = Vector.Sum(shores), rocky = Vector.Sum(rocks), other = 1e9f;
+        for (int q = 0; q < Vector<float>.Count; q++) other = MathF.Min(other, others[q]);
         float land = sum / total; wild /= total; shore /= total; rocky /= total;
         land += (Noise(x / 38, z / 38) - 0.45f) * 5 * Ease(14, 70, d) * (0.4f + wild);
         float ridge = 1 - MathF.Abs(2 * Noise(x / 260 + 7, z / 260) - 1); ridge = 0.65f * ridge * ridge + 0.35f * Noise(x / 90, z / 90);
@@ -105,7 +134,7 @@ public sealed class StageLand
         // Halfway between two stretches of road neither may own the ground, or it would jump where they meet.
         float alone = Ease(0, 18, MathF.Sqrt(other) - d);
         // Right beside the road its own cliff counts; further out a blend of the whole neighbourhood, so bends full of twists don't tear.
-        float cliff = (HasSea ? _cliff[i] + (rocky - _cliff[i]) * Ease(half + 4, half + 20, d) : _cliff[i]) * Ease(0, 60, MathF.Sqrt(other) - d), start = DitchEnd + 0.4f;
+        float cliff = (_folded ? _cliff[i] + (rocky - _cliff[i]) * Ease(half + 4, half + 20, d) : _cliff[i]) * Ease(0, 60, MathF.Sqrt(other) - d), start = DitchEnd + 0.4f;
         float t = 1 - alone * (1 - Ease(start, start + 34 - 20 * cliff, off));
         float y = edge + (land - edge) * t;
         if (cliff > 0.02f && off > start)
@@ -113,7 +142,7 @@ public sealed class StageLand
             // Rock wall on the mountain side, sheer drop on the other.
             bool up = sideways * _rise[i] < 0; float rock = (Noise(x * 0.21f, z * 0.21f) - 0.5f) * 3.2f * Ease(start, start + 4, off);
             float wall = up ? MathF.Min((off - start) * 2.7f, 13 + 9 * Noise(x / 17, z / 17)) : -MathF.Min((off - start) * 2.1f, 24);
-            if (HasSea) wall *= MathF.Min(1, MathF.Abs(_rise[i])) * Ease(0, 0.7f, MathF.Abs(sideways) / MathF.Max(d, 1)); // fades out where the hillside does and beyond the road's ends, instead of flipping sides
+            if (_folded) wall *= MathF.Min(1, MathF.Abs(_rise[i])) * Ease(0, 0.7f, MathF.Abs(sideways) / MathF.Max(d, 1)); // fades out where the hillside does and beyond the road's ends, instead of flipping sides
             y += cliff * (wall + rock) * (1 - Ease(45, 130, off));
         }
         if (HasSea && sideways * _seaward > 0)
@@ -126,7 +155,8 @@ public sealed class StageLand
         {
             var (dr, u) = r.To(x, z);
             if (r.Gorge && MathF.Abs(u) > 230) continue;
-            float bed = r.LevelAt(u) - 1.3f + 1.3f * Ease(r.HalfWidth * 0.55f, r.HalfWidth, dr) + MathF.Max(0, dr - r.HalfWidth) * r.BankSlope * (0.85f + 0.3f * Noise(x / 9, z / 9));
+            float bed = r.LevelAt(u) - 1.3f + 1.3f * Ease(r.HalfWidth * 0.55f, r.HalfWidth, dr) + r.BankSlope * Bank(MathF.Max(0, dr - r.HalfWidth));
+            float Bank(float beyond) { float bumpy = _tame ? MathF.Min(beyond, 25) : beyond; return beyond * (_tame ? 1 : 0.85f) + (_tame ? 0.3f * (Noise(x / 9, z / 9) - 0.5f) : 0.3f * Noise(x / 9, z / 9)) * bumpy; } // valley sides, uneven but not more and more so
             if (r.Gorge) bed += MathF.Max(0, MathF.Abs(u) - 110) * 0.35f;
             // The road stays whole except where its bridge carries it over.
             float keep = Route.Bridge[i] > 0 ? 0 : 1 - Ease(half + 3, half + 11, d);

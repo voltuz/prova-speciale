@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 (2026-12-29)
+- **PS3, Colle della Ronda:** a new tarmac stage of 8 km in the hills behind the Ligurian coast, in the spirit of the night stages above Sanremo. It climbs from an olive valley over narrow terraces with dry stone walls to the village of Castelbruno, on through a damp chestnut wood with hairpins to a pass at 741 m, and down the other side along limestone cliffs to the olives again. It is October: golden trees, leaves on the ground, jackets on the spectators.
+- **New scenery:** terraced hillsides, tall stone houses in two rows, an arch over the village street, old chestnuts, maritime pines. Three split times instead of two.
+- **Co-driver:** 68 new calls for it.
+- **Rally:** now three stages. Totals over two stages stay in their own list, since they can't be compared.
+- **Loading:** stages load about four times as fast. Passo del Falco takes 2 to 3 seconds instead of 9.
+
 ## 0.7.0 (2026-12-29)
 - **Pace notes like a real crew's:** they are no longer read off the map bend by bend. The game works out the line and the speed a car would really take and writes the notes from that. A quick flick that you drive straight through is not called any more, or no longer as a slow bend; bends that are driven as one are called as one. Costa dei Corvi went from 77 calls to 51.
 - **Cutting:** "taglia" where the inside is free and it pays, "non tagliare" where a ditch, stones or a drop wait there. Only at bends where you would be tempted.

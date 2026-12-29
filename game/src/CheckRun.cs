@@ -9,7 +9,7 @@ namespace RallyGame;
 /// </summary>
 public partial class CheckRun(Main main, PlayerCar car, World area, Controls controls, CarCamera camera, Hud hud, Menu menu, StageRun? run) : Node
 {
-    float MaxTime => run == null ? 150 : 330;
+    float MaxTime => run == null ? 150 : 330 * Math.Max(1, run.World.Route.Length / 4000);
     int Goal => run == null ? area.Count : ((StageWorld)area).Route.FinishIndex - _start;
     readonly Dictionary<Surface, float> _top = [];
     readonly SteeringFilter _filter = new();
@@ -189,7 +189,7 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
     async void Finish(bool lap)
     {
         string tops = string.Join(", ", _top.Select(t => $"{t.Key} {t.Value:F0}"));
-        bool ok = lap && !_plantsBad && _worstTilt > 0.8f && _maxOff < 6 && (run != null || _maxAir > 0.1f) && _maxAir < 1.5f && (run == null || run.State == StageRun.Phase.Finished && run.Splits.Count == 2);
+        bool ok = lap && !_plantsBad && _worstTilt > 0.8f && _maxOff < 6 && (run != null || _maxAir > 0.1f) && _maxAir < 1.5f && (run == null || run.State == StageRun.Phase.Finished && run.Splits.Count == run.World.Route.File.Splits.Length);
         if (!OS.GetCmdlineUserArgs().Contains("--portraits")) GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: {car.Info.Name}, {car.Setup} tyres, lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / Goal}%")}, length {Goal * area.Spacing:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps{_plants}");
         if (main.Voice is { } voice && !OS.GetCmdlineUserArgs().Contains("--portraits") && lap)
         {

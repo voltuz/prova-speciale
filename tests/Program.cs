@@ -462,7 +462,7 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
             for (int j = i + 40; j < r.Count; j += 2) close = MathF.Min(close, Vector2.Distance(new(r.Pos[i].X, r.Pos[i].Z), new(r.Pos[j].X, r.Pos[j].Z)));
         }
         float bend = 1 / r.Curve.Max(MathF.Abs);
-        return (r.Length is > 3000 and < 5000 && close > 28 && steep < 0.13f && bend > 11 && r.Notes.Count > 15, $"{r.Length:F0} m, {r.Notes.Count} pace notes, tightest bend {bend:F0} m, steepest {steep * 100:F0}%, nearest to itself {close:F0} m");
+        return (r.Length is > 3000 and < 9000 && close > 28 && steep < 0.13f && bend > 11 && r.Notes.Count > 15, $"{r.Length:F0} m, {r.Notes.Count} pace notes, tightest bend {bend:F0} m, steepest {steep * 100:F0}%, nearest to itself {close:F0} m");
     })),
     ("the co-driver has every word, and is done speaking before each bend", () => EachStage(name =>
     {

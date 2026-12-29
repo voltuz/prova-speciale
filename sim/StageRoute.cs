@@ -23,7 +23,7 @@ public sealed class StagePiece
     public string Poles { get; set; } = "none";
     public float Bridge { get; set; }
     public string River { get; set; } = "none";
-    /// <summary>"lighthouse" puts one between the road and the sea here.</summary>
+    /// <summary>"lighthouse" puts one between the road and the sea here, "arch" a stone arch over the road between two houses.</summary>
     public string Landmark { get; set; } = "none";
 }
 
@@ -32,7 +32,7 @@ public sealed class StageFile
     public string Name { get; set; } = "";
     public string Surface { get; set; } = "tarmac";
     public float StartAltitude { get; set; }
-    /// <summary>"alps" or "coast": decides ground, plants, houses and what is on the horizon.</summary>
+    /// <summary>"alps", "coast" or "liguria": decides ground, plants, houses and what is on the horizon.</summary>
     public string Theme { get; set; } = "alps";
     /// <summary>Which side the sea is on, R or L, and its height below the start line in metres.</summary>
     public string SeaSide { get; set; } = "none";
@@ -230,7 +230,7 @@ public sealed class StageRoute
         float grip = 1 - 0.07f * edge;
         bool inside = side * Curve[i] > 0;
         if (inside && MathF.Abs(Curve[i]) > 1 / 70f) grip -= 0.20f * edge;
-        if (Piece[i].Look == "forest") grip -= 0.07f * Noise(i * 0.09f, 3.3f);
+        if (Piece[i].Look is "forest" or "chestnut") grip -= 0.07f * Noise(i * 0.09f, 3.3f);
         return grip;
     }
 

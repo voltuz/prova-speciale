@@ -87,10 +87,12 @@ public partial class StageWorld(string id) : World
     }
 
     bool Coast => Route.File.Theme == "coast";
-    string RockTexture => Coast ? "rock_lime" : "rock";
-    string WallTexture => Coast ? "wall_coast" : "wall_stone";
+    /// <summary>Hills behind the Ligurian coast in October: olive terraces, chestnut woods, stone villages.</summary>
+    bool Liguria => Route.File.Theme == "liguria";
+    string RockTexture => Coast || Liguria ? "rock_lime" : "rock";
+    string WallTexture => Coast ? "wall_coast" : Liguria ? "wall_dry" : "wall_stone";
 
-    static string GroundTexture(string look) => look switch { "coast" => "ground_macchia", "harbour" or "inland" => "grass_dry", "olive" => "ground_olive", "forest" => "forest_floor", "pasture" or "rock" => "grass_pasture", _ => "grass_meadow" };
+    string GroundTexture(string look) => look switch { "chestnut" => "leaf_litter", "pasture" or "rock" or "village" when Liguria => "grass_ridge", "coast" => "ground_macchia", "harbour" or "inland" => "grass_dry", "olive" => "ground_olive", "forest" => "forest_floor", "pasture" or "rock" => "grass_pasture", _ => "grass_meadow" };
 
     // --- Land ---
 
@@ -433,6 +435,7 @@ public partial class StageWorld(string id) : World
             float a = Mathf.Tau * (k % Around) / Around, r = radius[ring] * (1 + 0.05f * Mathf.Sin(a * 7 + ring));
             float x = centre.X + Mathf.Cos(a) * r, z = centre.Y + Mathf.Sin(a) * r * 1.15f;
             float peak = 1 - Mathf.Abs(2 * StageLand.Noise(x / 420, z / 420) - 1), h = ring switch { 0 => -60, 1 => 190 + 330 * peak, 2 => 380 + 760 * peak * peak, _ => 420 + 900 * peak };
+            if (Liguria) h = ring == 0 ? -40 : h * 0.6f;
             if (Coast) h = Mathf.Lerp(Land.Sea - 90, ring == 0 ? -20 : h * 0.42f, Inland(new(x - centre.X, z - centre.Y)));
             return new(x, h, z);
         }
@@ -444,7 +447,7 @@ public partial class StageWorld(string id) : World
                 {
                     Vector3 n = (r - p).Cross(q - p).Normalized(); if (n.Y < 0) n = -n;
                     float light = Mathf.Clamp(0.62f + 0.5f * n.Dot(new Vector3(-0.38f, 0.74f, 0.55f).Normalized()), 0.4f, 1.15f), y = (p.Y + q.Y + r.Y) / 3;
-                    Color col = Coast ? (y > 210 ? new Color("8f8a72") : new Color("76804e")) : y > 760 ? new Color("eef3f8") : y > 420 ? new Color("8e8f98") : new Color("4e6b4a");
+                    Color col = Liguria ? (y > 430 ? new Color("8a8468") : y > 200 ? new Color("6f7346") : new Color("56663c")) : Coast ? (y > 210 ? new Color("8f8a72") : new Color("76804e")) : y > 760 ? new Color("eef3f8") : y > 420 ? new Color("8e8f98") : new Color("4e6b4a");
                     m.Tri(p, q, r, Vector2.Zero, Vector2.Zero, Vector2.Zero, new Color(col.R * light, col.G * light, col.B * light).SrgbToLinear(), Vector3.Up);
                 }
                 T(a, b, c); T(b, d, c);

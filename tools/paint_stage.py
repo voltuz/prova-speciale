@@ -1,11 +1,12 @@
-"""Paints the small textures used by the stages. Needs Pillow:  python tools/paint_stage.py"""
-import math, os, random
+"""Paints the small textures used by the stages. Needs Pillow:  python tools/paint_stage.py [names of the only ones to save]"""
+import math, os, random, sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "game", "textures")
 def font(n, px): return ImageFont.truetype(os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts", n), px)
 def clamp(v): return max(0, min(255, int(v)))
 def mix(a, b, t): return tuple(clamp(a[i] + (b[i] - a[i]) * t) for i in range(3))
-def save(im, name): im.save(os.path.join(OUT, name + ".png")); print(name, im.size)
+def save(im, name):
+    if len(sys.argv) < 2 or name in sys.argv[1:]: im.save(os.path.join(OUT, name + ".png")); print(name, im.size)
 
 def blotch(n, cells, rng):
     """Tileable soft noise, 0 to 1."""
@@ -165,3 +166,40 @@ im = Image.new("RGB", (128, 128)); a1, a2 = blotch(128, 9, rng), blotch(128, 25,
 for y in range(128):
     for x in range(128): t = .6 * a1(x, y) + .4 * a2(x, y); px[x, y] = mix((18, 84, 128), (62, 152, 178), t) if t < .74 else mix((62, 152, 178), (222, 240, 244), min(1, (t - .74) * 7))
 save(im, "sea")
+
+# --- Liguria, inland, in October ---
+ground("leaf_litter", ((104, 78, 44), (164, 118, 62)), 41, grain=.26, fleck=((206, 142, 58), .10)); ground("grass_ridge", ((128, 122, 66), (176, 160, 94)), 42, grain=.2, fleck=((112, 104, 60), .05))
+def drywall(name, base, gap, seed, n=128):
+    """Stones laid without mortar: flat, uneven courses with dark gaps."""
+    rng = random.Random(seed); im = Image.new("RGB", (n, n), gap); d = ImageDraw.Draw(im); y = 0
+    while y < n:
+        h = rng.randrange(6, 13); h = n - y if n - y < 9 else h; x = -rng.randrange(0, 12)
+        while x < n + 12:
+            w = rng.randrange(9, 27); k = rng.uniform(.70, 1.18); warm = rng.uniform(-10, 12); c = (clamp(base[0] * k + warm), clamp(base[1] * k + warm * .5), clamp(base[2] * k)); t, b = rng.randrange(0, 2), rng.randrange(0, 2)
+            d.polygon([(x + 1, y + t), (x + w - 2, y + 1 - t + rng.randrange(0, 2)), (x + w - 1, y + h - 2 - b), (x + 2, y + h - 1 - t)], fill=c); d.line([x + 2, y + t, x + w - 3, y + 1], fill=tuple(clamp(v * 1.16) for v in c)); x += w
+        y += h
+    px = im.load()
+    for yy in range(n):
+        for x in range(n): k = 1 + (rng.random() - .5) * .30; px[x, yy] = tuple(clamp(v * k) for v in px[x, yy])
+    save(im, name)
+drywall("wall_dry", (158, 148, 128), (52, 48, 40), 43)
+rng = random.Random(44)
+for k, tone in enumerate(((164, 150, 126), (150, 140, 122), (222, 178, 112), (212, 158, 132))):   # two of bare stone, two plastered long ago
+    im = Image.new("RGB", (128, 128), tone); d = ImageDraw.Draw(im); wear = blotch(128, 6, rng)
+    for r in range(16):
+        x = -rng.randrange(0, 12)
+        while x < 128: w = rng.randrange(8, 20); q = rng.uniform(.74, 1.14); d.rounded_rectangle([x, r * 8, x + w - 1, r * 8 + 7], 2, fill=tuple(clamp(v * q) for v in ((158, 146, 124) if k > 1 else tone))); x += w
+    px = im.load()
+    for y in range(128):
+        for x in range(128):
+            bare = k > 1 and wear(x, y) > .66                                                        # plaster has come off in places
+            c = px[x, y] if k < 2 or bare else tone; j = rng.uniform(.93, 1.05) - .12 * (y > 110) - .10 * max(0, wear(x, y) - .5); px[x, y] = tuple(clamp(v * j) for v in c)
+    s = ((74, 96, 74), (98, 66, 46), (70, 100, 84), (104, 70, 50))[k]
+    for cx in (32, 96):
+        for cy in (28, 90):
+            d.rectangle([cx - 9, cy - 14, cx + 9, cy + 14], fill=(196, 184, 160)); d.rectangle([cx - 7, cy - 12, cx + 7, cy + 13], fill=(44, 46, 50))
+            if (cx + cy + k) % 3: [d.rectangle([x0, cy - 13, x0 + 8, cy + 14], fill=s) for x0 in (cx - 18, cx + 10)]; [d.line([x0 + 1, y, x0 + 7, y], fill=mix(s, (0, 0, 0), .28)) for x0 in (cx - 18, cx + 10) for y in range(cy - 11, cy + 14, 4)]
+            else: d.rectangle([cx - 7, cy - 12, cx + 7, cy + 13], fill=s); d.line([cx, cy - 12, cx, cy + 13], fill=mix(s, (0, 0, 0), .4)); [d.line([cx - 6, y, cx + 6, y], fill=mix(s, (0, 0, 0), .28)) for y in range(cy - 10, cy + 13, 4)]   # shutters closed
+    save(im, f"hill_house{k}")
+sign("sign_town_ronda", (144, 40), lambda d, w, h: (d.rectangle([0, 0, w, h], fill=(238, 236, 228)), d.rectangle([2, 2, w - 3, h - 3], outline=(20, 20, 24), width=2), d.text((w / 2, h / 2), "CASTELBRUNO", font=font("arialbd.ttf", 18), fill=(20, 20, 24), anchor="mm")))
+sign("sign_pass_ronda", (144, 60), lambda d, w, h: (d.rectangle([0, 0, w, h], fill=(104, 64, 36)), d.rectangle([2, 2, w - 3, h - 3], outline=(240, 236, 224), width=2), d.text((w / 2, 20), "COLLE DELLA RONDA", font=font("arialbd.ttf", 12), fill=(240, 236, 224), anchor="mm"), d.text((w / 2, 44), "741 m s.l.m.", font=font("arialbd.ttf", 14), fill=(240, 236, 224), anchor="mm")))
