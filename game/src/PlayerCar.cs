@@ -193,8 +193,7 @@ public partial class PlayerCar : RigidBody3D, IGround
         for (int i = 0; i < 4; i++)
         {
             var w = Sim.Wheels[i];
-            _hubs[i].Position = V(Sim.HubPosition(i));
-            _hubs[i].Rotation = new Vector3(0, -w.Steer, 0);
+            _hubs[i].Transform = CarModel.Stand(Sim, i);
             _spin[i].Rotation = new Vector3(-w.Angle, 0, 0);
         }
     }

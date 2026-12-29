@@ -16,8 +16,29 @@
   "trackFront": 1.43,        // [S p2]
   "trackRear": 1.46,         // [S p2]
 
-  "rollCentreFront": 0.05,   // [E]
-  "rollCentreRear": 0.09,    // [E]
+  // Pivots of the right-hand wheels in metres: out from the middle of the car, up from the ground, back from the wheel's middle,
+  // each rod [on the car, on the wheel carrier]. The layout is [S p11 photos D and E, ext. 4/3V and 8/5V]: wishbones in front, the
+  // lower one an arm with a radius rod; behind a strut, a lower wishbone with its point on the car, and a radius arm. The form
+  // gives no dimensions, so every position is [E]. sim/Suspension.cs works out from them how the wheels move.
+  "front": {
+    "hub": 0.304,
+    "links": [
+      [[0.335, 0.189, 0.000], [0.655, 0.190, -0.008]],   // lower arm
+      [[0.400, 0.185, -0.420], [0.640, 0.190, -0.030]],  // its radius rod, to the front
+      [[0.315, 0.404, -0.090], [0.617, 0.430, 0.009]],   // upper wishbone, front leg
+      [[0.315, 0.401, 0.100], [0.617, 0.430, 0.009]]     // and rear leg
+    ],
+    "tie": [[0.330, 0.246, 0.115], [0.632, 0.255, 0.125]]
+  },
+  "rear": {
+    "hub": 0.304,
+    "links": [
+      [[0.310, 0.206, 0.020], [0.665, 0.190, -0.110]],   // lower wishbone: one pivot on the car, two on the carrier
+      [[0.310, 0.206, 0.020], [0.665, 0.190, 0.120]],
+      [[0.360, 0.186, -0.842], [0.660, 0.190, -0.040]]   // radius arm
+    ],
+    "strut": [[0.609, 0.780, 0.010], [0.650, 0.330, 0.000]]
+  },
 
   "maxSteerDeg": 33,         // [E]
   "steerTurns": 3.3,         // [S p3] lock to lock
@@ -49,7 +70,10 @@
 
   // One complete setup per surface: tyres, wheels, springs and brakes change together, as on a real rally car.
   // grip = for each surface: [peak friction, slip at peak, tangent of slip angle at peak, share left when sliding]
-  // All grip, spring, damper and brake values are [E].
+  // All grip, spring and damper values are [E].
+  // Brakes, Nm per wheel: the front wheels reach their limit just before the rears, 2 to 3 points of balance to the safe side. Total
+  // force [E]. The calipers alone give 57.6% at the front [S ext. 7/3E: pistons of 44.45 and 38.1 mm, four a wheel, on the same 267 mm
+  // discs]; two pumps side by side [S ext. 4/3V] let the crew set the rest.
   "setups": {
     "tarmac": {
       "tyre": "Tarmac",
@@ -58,11 +82,13 @@
       "wheelInertia": 1.2, "relaxX": 0.10, "relaxY": 0.25,
       "gripFront": 1.0, "gripRear": 1.06, "stiffRear": 1.35,
       "grip": { "tarmac": [1.25, 0.10, 0.13, 0.78], "gravel": [0.58, 0.20, 0.22, 0.86], "grass": [0.52, 0.16, 0.18, 0.90] },
+      "camberThrust": 0.10, "camberBest": 3.0, "camberLoss": 0.22,   // [E] typical of a wide radial
+      "camberFront": -2.0, "camberRear": -1.5, "toeFront": 0.0, "toeRear": 0.12,   // [E] degrees; [S p11] all adjustable by uniball joints
       "rideHeight": 0.0, "bumpTravel": 0.08, "droopTravel": 0.08,
       "springFront": 26000, "springRear": 39000,
       "bumpFront": 1900, "bumpRear": 2900, "reboundFront": 3100, "reboundRear": 4700,
       "antirollFront": 12000, "antirollRear": 8000,
-      "brakeFront": 1380, "brakeRear": 1420
+      "brakeFront": 1765, "brakeRear": 1035    // 63%, both axles lock together at 60%
     },
     "gravel": {
       "tyre": "Gravel",
@@ -71,11 +97,14 @@
       "wheelInertia": 1.5, "relaxX": 0.18, "relaxY": 0.38,
       "gripFront": 1.0, "gripRear": 1.0, "stiffRear": 1.12,
       "grip": { "tarmac": [0.95, 0.13, 0.17, 0.84], "gravel": [0.80, 0.22, 0.24, 0.94], "grass": [0.55, 0.22, 0.25, 0.90] },
+      "camberThrust": 0.08, "camberBest": 2.0, "camberLoss": 0.18,   // [E]
+      "camberFront": -1.0, "camberRear": -0.7, "toeFront": 0.0, "toeRear": 0.10,   // [E]
+      "hubDrop": 0.035,                          // [E] other carriers than on tarmac, so the arms don't hang down
       "rideHeight": 0.07, "bumpTravel": 0.15, "droopTravel": 0.13,
       "springFront": 15000, "springRear": 23000,
       "bumpFront": 1250, "bumpRear": 1900, "reboundFront": 2100, "reboundRear": 3200,
       "antirollFront": 4000, "antirollRear": 3000,
-      "brakeFront": 1150, "brakeRear": 1000
+      "brakeFront": 1270, "brakeRear": 880     // 59%, both axles lock together at 57%
     }
   }
 }

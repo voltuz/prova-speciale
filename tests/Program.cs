@@ -45,9 +45,9 @@ float BrakeDistance(Surface s, float abs, string? setup = null, string? car = nu
 }
 
 // Turn in, brake to swing the tail, then release and drive out of it with on/off keys, like a player would.
-(float slide, float after, float spinFree) BrakeTurn(Surface s, float brake, float speed, string? car = null)
+(float slide, float after, float spinFree) BrakeTurn(Surface s, float brake, float speed, string? car = null, float shift = 0)
 {
-    var r = new Rig(G4(s, car), Flat(s), speed); r.Car.RequestGear(speed > 20 ? 3 : 2); var f = new SteeringFilter(); float peak = 0, late = 0; bool caught = false;
+    var r = new Rig(G4(s, car), Flat(s), speed); r.Car.Assists.BrakeShift = shift; r.Car.RequestGear(speed > 20 ? 3 : 2); var f = new SteeringFilter(); float peak = 0, late = 0; bool caught = false;
     r.Run(5, q =>
     {
         float b = q.Car.SlipAngle * 57.3f, a = MathF.Abs(b); peak = MathF.Max(peak, a); if (q.Time > 4) late = MathF.Max(late, a);
@@ -58,10 +58,28 @@ float BrakeDistance(Surface s, float abs, string? setup = null, string? car = nu
     });
     return (peak, late, r.Speed);
 }
-(bool, string) TailOut(Surface s, float speed, float brake = 0.6f, string? car = null)
+// Off the throttle in a bend at 80 km/h with moderate steering, every help off: how fast the car turns and how far the tail comes out.
+(float yaw, float slide) BendBrake(Surface s, float brake, float shift, string? car = null)
 {
-    var (without, _, _) = BrakeTurn(s, 0, speed, car); var (slide, after, _) = BrakeTurn(s, brake, speed, car);
-    return (slide > without + 5 && slide < 60 && after < 8, $"slide {without:F0} deg without brake, {slide:F0} with, {after:F0} after recovery");
+    var r = new Rig(G4(s, car), Flat(s), 22); r.Car.Assists.Abs = 0; r.Car.Assists.BrakeShift = shift; r.Car.RequestGear(3); var f = new SteeringFilter { Help = 0 }; float yaw = 0, slide = 0;
+    r.Run(2.8f, q => { bool on = q.Time > 1.3f; if (on && q.Speed > 5) { yaw = MathF.Max(yaw, q.YawRate); slide = MathF.Max(slide, MathF.Abs(q.Car.SlipAngle) * 57.3f); }
+        return new CarInput { Throttle = on ? 0 : 0.25f, Brake = on ? brake : 0, Steer = f.Update(Rig.Dt, q.Time > 0.5f ? 0.3f : 0, false, q.Car) }; });
+    return (yaw, slide);
+}
+// With the balance where it belongs a light brake turns the car in without throwing it round. Moved to the rear it swings the tail.
+(bool, string) BrakeIn(Surface s, float speed, float brake = 0.6f, string? car = null)
+{
+    var lift = BendBrake(s, 0, 0, car); var light = BendBrake(s, 0.25f, 0, car); var hard = BendBrake(s, 1, 0, car); float rear = new[] { 0.35f, 0.7f }.Max(b => BendBrake(s, b, -0.15f, car).slide); var (_, caught, _) = BrakeTurn(s, brake, speed, car, -0.15f);
+    return (light.yaw > lift.yaw * 1.12f && light.slide < 24 && hard.yaw < light.yaw && hard.slide < 20 && rear > lift.slide + 20 && rear < 60 && caught < 8,
+            $"turns at {lift.yaw:F2} rad/s off the throttle, {light.yaw:F2} with a light brake, {hard.yaw:F2} with a full one; tail out {lift.slide:F0}, {light.slide:F0} and {hard.slide:F0} deg, {rear:F0} with the balance at the rear, {caught:F0} after recovery");
+}
+// Pedal pressed slowly in a straight line without ABS: how far down it is when each axle passes its limit.
+(float front, float rear) Locks(Surface s, string car)
+{
+    var r = new Rig(G4(s, car), Flat(s), 33); r.Car.Assists.AutoGears = r.Car.Assists.AutoClutch = false; r.Car.Assists.Abs = 0; r.Car.RequestGear(4); r.Run(0.4f, _ => new CarInput { Throttle = 0.1f });
+    float from = r.Time, front = 9, rear = 9;
+    r.Run(2.1f, q => { float pedal = MathF.Min(1, (q.Time - from) / 2); var w = q.Car.Wheels; if (front > 8 && -(w[0].SlipX + w[1].SlipX) / 2 > 1) front = pedal; if (rear > 8 && -(w[2].SlipX + w[3].SlipX) / 2 > 1) rear = pedal; return new CarInput { Brake = pedal, ClutchPedal = 1 }; });
+    return (front, rear);
 }
 (bool, string) StraightStop(Surface s, float abs, string? car = null)
 {
@@ -170,6 +188,27 @@ if (args.Contains("--brake"))
     return 0;
 }
 
+if (args.Contains("--geometry"))
+{
+    // What the pivots in the car file make of the wheels: over the travel, then over the steering.
+    foreach (string setup in new[] { "tarmac", "gravel" })
+    {
+        var spec = Fit(setup); var car = new Vehicle(spec); float share = spec.BrakeFront / (spec.BrakeFront + spec.BrakeRear), lever = spec.CgHeight / spec.Wheelbase;
+        foreach (bool front in new[] { true, false })
+        {
+            Console.WriteLine($"{setup}, {(front ? "front" : "rear")} axle"); float half = (front ? spec.TrackFront : spec.TrackRear) / 2, own = front ? -share : 1 - share;
+            foreach (float mm in new[] { -60f, -40, -20, 0, 20, 40, 60 })
+            {
+                var p = car.Axle(front).At(mm / 1000); float brake = p.HubBack + spec.WheelRadius * p.Turn;
+                Console.WriteLine(FormattableString.Invariant($"  {mm,4:F0} mm: camber {p.Camber * 57.3f,5:F2} toe {p.Toe * 57.3f,5:F2} deg, roll centre {half * p.FootOut * 1000,4:F0} mm, {(front ? "anti-dive" : "anti-lift")} {100 * own * brake / lever,4:F0}%{(front && !spec.AllWheelDrive ? "" : FormattableString.Invariant($", anti-squat {100 * (front ? -1 : 1) * p.HubBack / lever,4:F0}%"))}, foot {p.Foot.X * 1000,4:F0} mm out"));
+            }
+            if (front) foreach (float deg in new[] { -30f, -20, -10, -4, 0, 4, 10, 20, 30 })
+            { var p = car.Axle(true).At(0, deg / 57.3f); Console.WriteLine(FormattableString.Invariant($"  steered {deg,3:F0} deg out: wheel {-p.Toe * 57.3f,5:F1}, camber {p.Camber * 57.3f,5:F2}, trail {-p.SteerOut * 1000,4:F0} mm, offset {p.SteerBack * 1000,4:F0} mm, spring {p.SteerSpring * 1000,5:F1} mm/rad")); }
+        }
+    }
+    return 0;
+}
+
 if (args.Contains("--trace"))
 {
     void Line(Rig q) => Console.WriteLine(FormattableString.Invariant($"{q.Time,5:F2} v{q.Speed,5:F1} beta{q.Car.SlipAngle*57.3f,6:F1} yaw{q.YawRate,6:F2} steer{q.Car.Wheels[0].Steer*57.3f,6:F1} g{q.Car.Gear} thr{q.Car.Throttle:F1} rpm{q.Car.Rpm,5:F0} clu{q.Car.ClutchGrip:F1} | Fy-slip {q.Car.Wheels[0].SlipY,5:F2} {q.Car.Wheels[1].SlipY,5:F2} {q.Car.Wheels[2].SlipY,5:F2} {q.Car.Wheels[3].SlipY,5:F2} | rear x {q.Car.Wheels[2].SlipX,5:F2} {q.Car.Wheels[3].SlipX,5:F2} | N {q.Car.Wheels[0].Load,5:F0} {q.Car.Wheels[1].Load,5:F0} {q.Car.Wheels[2].Load,5:F0} {q.Car.Wheels[3].Load,5:F0}"));
@@ -225,8 +264,57 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         r.Car.RequestGear(3); float min = 1; r.Run(10, q => { min = MathF.Min(min, q.Up.Y); return Straight(q, 0.4f); });
         return (min > 0.95f && MathF.Abs(r.S.Position.X) < 15, $"worst tilt {MathF.Acos(min) * 57.3f:F1} deg, drift {r.S.Position.X:F1} m");
     }),
-    ("braking swings the tail and it can be caught, tarmac", () => TailOut(Surface.Tarmac, 24, 0.35f)),
-    ("braking swings the tail and it can be caught, gravel", () => TailOut(Surface.Gravel, 22)),
+    ("braking turns the car in; with the balance at the rear it swings the tail, tarmac", () => BrakeIn(Surface.Tarmac, 24, 0.35f)),
+    ("braking turns the car in; with the balance at the rear it swings the tail, gravel", () => BrakeIn(Surface.Gravel, 22)),
+    ("without ABS the front wheels lock first and the rears right behind them, both cars on both surfaces", () =>
+    {
+        bool ok = true; var text = new List<string>();
+        foreach (var (name, car) in new[] { ("Stratos", g4), ("Delta", delta) })
+            foreach (var s in new[] { Surface.Tarmac, Surface.Gravel }) { var (f, b) = Locks(s, car); ok &= f < 0.95f && b >= f && b < f + 0.2f; text.Add($"{name} {s} at {100 * f:F0}% and {100 * b:F0}% of the pedal"); }
+        return (ok, string.Join(", ", text));
+    }),
+    ("rods guide a wheel as the textbooks say", () =>
+    {
+        // Seen from the front, the wheel turns about the point where the lines of its arms cross, and the roll centre lies on the line
+        // from the tyre to that point. Level arms of equal length have no such point: the wheel stays upright.
+        const float Half = 0.7f, R = 0.3f; float[] P(float x, float y, float z) => [x, y, z];
+        AxleSpec Arms(float inLow, float yLow, float inHigh, float yHigh) => new() { Hub = R, Links = [[P(inLow, yLow, -0.15f), P(0.65f, 0.18f, 0)], [P(inLow, yLow, 0.15f), P(0.65f, 0.18f, 0)], [P(inHigh, yHigh, -0.1f), P(0.62f, 0.42f, 0)], [P(inHigh, yHigh, 0.1f), P(0.62f, 0.42f, 0)], [P(inLow, yLow, 0.12f), P(0.65f, 0.18f, 0.12f)]] };
+        Suspension Build(AxleSpec a) => Suspension.Of(a, "test", Half, R, 0, 0.08f, 0.08f, 0, 0, 0, 0);
+        float Centre(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy)
+        {
+            float m = (by - ay) / (bx - ax), n = (dy - cy) / (dx - cx), x = (cy - ay + m * ax - n * cx) / (m - n), y = ay + m * (x - ax); return Half * y / (Half - x);
+        }
+        var level = Build(Arms(0.35f, 0.18f, 0.32f, 0.42f)); var up = level.At(0.05f); bool upright = MathF.Abs(up.Camber) < 0.0005f && MathF.Abs(up.Toe) < 0.0005f && MathF.Abs(Half * level.At(0).FootOut) < 0.002f;
+        var wish = Build(Arms(0.33f, 0.20f, 0.40f, 0.38f)); float w = Half * wish.At(0).FootOut, wb = Centre(0.33f, 0.20f, 0.65f, 0.18f, 0.40f, 0.38f, 0.62f, 0.42f);
+        var leg = new AxleSpec { Hub = R, Links = [[P(0.33f, 0.21f, -0.15f), P(0.68f, 0.18f, 0)], [P(0.33f, 0.21f, 0.15f), P(0.68f, 0.18f, 0)], [P(0.33f, 0.21f, 0.12f), P(0.68f, 0.18f, 0.12f)]], Strut = [P(0.58f, 0.78f, 0), P(0.64f, 0.36f, 0)] };
+        float s = Half * Build(leg).At(0).FootOut, sb = Centre(0.33f, 0.21f, 0.68f, 0.18f, 0.58f, 0.78f, 0.58f + 0.42f, 0.78f + 0.06f);
+        return (upright && MathF.Abs(w - wb) < 0.003f && MathF.Abs(s - sb) < 0.003f, $"level arms keep the wheel upright: {upright}; roll centre with wishbones {w * 1000:F0} mm, drawn {wb * 1000:F0}; with a strut {s * 1000:F0} mm, drawn {sb * 1000:F0}");
+    }),
+    ("wheels stand as the car files say, alike on both sides, and hardly steer by themselves over bumps", () =>
+    {
+        bool ok = true; var text = new List<string>();
+        foreach (var (name, car) in new[] { ("Stratos", g4), ("Delta", delta) })
+            foreach (string setup in new[] { "tarmac", "gravel" })
+            {
+                var spec = CarSpec.Parse(car, setup); var r = new Rig(spec, Flat(Surface.Tarmac)); r.Run(3, _ => new CarInput { Brake = 0.3f }); var c = r.Car; float worst = 0;
+                for (int i = 0; i < 4; i += 2)
+                {
+                    var p = c.Axle(i == 0).At(0); var (l, right) = (c.AxleDirection(i), c.AxleDirection(i + 1)); var (hl, hr) = (c.HubPosition(i), c.HubPosition(i + 1));
+                    ok &= MathF.Abs(p.Camber * 57.3f - (i == 0 ? spec.CamberFront : spec.CamberRear)) < 0.02f && MathF.Abs(p.Toe * 57.3f - (i == 0 ? spec.ToeFront : spec.ToeRear)) < 0.02f;
+                    ok &= MathF.Abs(l.X - right.X) + MathF.Abs(l.Y + right.Y) + MathF.Abs(l.Z + right.Z) < 0.001f && MathF.Abs(hl.X + hr.X) + MathF.Abs(hl.Y - hr.Y) + MathF.Abs(hl.Z - hr.Z) < 0.002f && MathF.Abs(c.Wheels[i].Camber - p.Camber) < 0.003f;
+                    foreach (float y in new[] { -0.04f, 0.04f }) worst = MathF.Max(worst, MathF.Abs(c.Axle(i == 0).At(y).Toe - p.Toe) * 57.3f);
+                }
+                ok &= worst < 0.25f; text.Add($"{name} {setup} {worst:F2} deg over 40 mm");
+            }
+        // Caster shows as camber that comes with steering. The road car has 3.67 to 4.67 degrees.
+        var front = new Vehicle(CarSpec.Parse(delta, "tarmac")).Axle(true); float caster = MathF.Asin((front.At(0, 0.07f).Camber - front.At(0, -0.07f).Camber) / 0.14f) * 57.3f; ok &= caster is > 3.6f and < 4.8f;
+        return (ok, $"toe moves by at most {string.Join(", ", text)}; Delta caster {caster:F1} deg");
+    }),
+    ("rods that slope against the dive hold the nose up", () =>
+    {
+        float Dive(float tilt) { var spec = G4(Surface.Tarmac, delta); foreach (var l in spec.Front!.Links) l[0][1] += tilt * (l[0][2] > 0.1f ? 1 : 0); var r = new Rig(spec, Flat(Surface.Tarmac), 28); r.Car.RequestGear(4); r.Run(0.5f, q => Straight(q, 0.2f)); float d = 0; r.Run(1, q => { d = MathF.Max(d, MathF.Asin(-q.Fwd.Y) * 57.3f); return Straight(q, 0, 0.6f); }); return d; }
+        float level = Dive(0), sloped = Dive(0.03f); return (level > sloped + 0.15f && sloped > 0.5f, $"{level:F2} deg as it is, {sloped:F2} with the arm's rear pivot 30 mm higher");
+    }),
     ("full braking stays straight, tarmac", () => StraightStop(Surface.Tarmac, 0.5f)),
     ("full braking stays straight, gravel", () => StraightStop(Surface.Gravel, 0.5f)),
     ("traction and stability control tame a floored throttle in a gravel bend, more at each level", () =>
@@ -386,8 +474,8 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         var low = Lag(2600); var high = Lag(5000);
         return (low.time is > 0.8f and < 2.5f && high.time is > 0.2f and < 0.8f && high.lost < 0.2f, $"{low.time:F2} s from 2600 rpm, {high.time:F2} s from 5000, {100 * high.lost:F0}% left a second after lifting");
     }),
-    ("Delta braking swings the tail and it can be caught, tarmac", () => TailOut(Surface.Tarmac, 24, 0.35f, delta)),
-    ("Delta braking swings the tail and it can be caught, gravel", () => TailOut(Surface.Gravel, 22, 0.6f, delta)),
+    ("Delta: braking turns the car in; with the balance at the rear it swings the tail, tarmac", () => BrakeIn(Surface.Tarmac, 24, 0.35f, delta)),
+    ("Delta: braking turns the car in; with the balance at the rear it swings the tail, gravel", () => BrakeIn(Surface.Gravel, 22, 0.6f, delta)),
     ("Delta stops straight and in a sensible distance", () =>
     {
         var (a, ta) = StraightStop(Surface.Tarmac, 0.5f, delta); var (b, tb) = StraightStop(Surface.Gravel, 0.5f, delta); float t = BrakeDistance(Surface.Tarmac, 0.5f, null, delta), g = BrakeDistance(Surface.Gravel, 0.5f, null, delta);

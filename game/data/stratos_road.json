@@ -12,10 +12,30 @@
   "springFront": 21000, "springRear": 33000,
   "bumpFront": 1700, "bumpRear": 2600, "reboundFront": 2900, "reboundRear": 4400,
   "antirollFront": 9000, "antirollRear": 5000,
-  "rollCentreFront": 0.05, "rollCentreRear": 0.09,
+  // Pivots as in the Group 4 car, where they are explained.
+  "front": {
+    "hub": 0.304,
+    "links": [
+      [[0.335, 0.189, 0.000], [0.655, 0.190, -0.008]],   // lower arm
+      [[0.400, 0.185, -0.420], [0.640, 0.190, -0.030]],  // its radius rod, to the front
+      [[0.315, 0.404, -0.090], [0.617, 0.430, 0.009]],   // upper wishbone, front leg
+      [[0.315, 0.401, 0.100], [0.617, 0.430, 0.009]]     // and rear leg
+    ],
+    "tie": [[0.330, 0.246, 0.115], [0.632, 0.255, 0.125]]
+  },
+  "rear": {
+    "hub": 0.304,
+    "links": [
+      [[0.310, 0.206, 0.020], [0.665, 0.190, -0.110]],   // lower wishbone: one pivot on the car, two on the carrier
+      [[0.310, 0.206, 0.020], [0.665, 0.190, 0.120]],
+      [[0.360, 0.186, -0.842], [0.660, 0.190, -0.040]]   // radius arm
+    ],
+    "strut": [[0.609, 0.780, 0.010], [0.650, 0.330, 0.000]]
+  },
+  "camberFront": -1.0, "camberRear": -1.0, "toeFront": 0.0, "toeRear": 0.12, "camberThrust": 0.10, "camberBest": 2.5, "camberLoss": 0.20,
   "gripFront": 0.88, "gripRear": 0.92, "stiffRear": 1.2,
   "maxSteerDeg": 33, "steerTurns": 3.3,
-  "brakeFront": 1300, "brakeRear": 750, "handbrake": 1500,
+  "brakeFront": 1260, "brakeRear": 790, "handbrake": 1500, // 61.5% at the front [S p4: pistons of 48 and 38 mm on equal discs]
   "torque": [[0,90],[1000,140],[2000,180],[3000,212],[4000,226],[5000,222],[6000,210],[7000,190.6],[7800,160],[8300,120]],
   "idleRpm": 1000, "limiterRpm": 7800, "shiftUpRpm": 7300,
   "engineInertia": 0.13, "clutchTorque": 350,

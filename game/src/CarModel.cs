@@ -49,6 +49,13 @@ public partial class CarModel : Node3D
         return root;
     }
 
+    /// <summary>Where a wheel stands on the car and which way it points: travel, steering, toe and camber.</summary>
+    public static Transform3D Stand(Vehicle sim, int i)
+    {
+        var at = sim.HubPosition(i); var axle = sim.AxleDirection(i); var right = new Vector3(axle.X, axle.Y, axle.Z).Normalized();
+        var up = (Vector3.Up - right * right.Y).Normalized(); return new Transform3D(new Basis(right, up, right.Cross(up)), new(at.X, at.Y, at.Z));
+    }
+
     /// <summary>A wheel that spins about X. The model is one metre in radius and width, so it scales to the fitted tyre.</summary>
     public static Node3D Wheel(CarInfo car, CarSpec spec, bool front, bool left)
     {

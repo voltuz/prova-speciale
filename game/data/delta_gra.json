@@ -16,12 +16,31 @@
   "trackFront": 1.575,       // [S] largest allowed track, same figure [W]
   "trackRear": 1.565,        // [S]
 
-  "rollCentreFront": 0.06,   // [E]
-  "rollCentreRear": 0.12,    // [E]
+  // Pivots of the right-hand wheels, explained in stratos_gr4.json. Layout [S p13 photos T and U]: struts all round, in front an
+  // L-shaped lower arm, behind two cross links and a long arm to the front. No dimensions there, so every position is [E],
+  // placed so that caster is that of the road car, 3.7 to 4.7 degrees [W J&L Techno alignment data].
+  "front": {
+    "hub": 0.315,
+    "links": [
+      [[0.390, 0.195, -0.010], [0.735, 0.190, -0.009]],  // lower arm, cross leg
+      [[0.420, 0.190, 0.310], [0.735, 0.190, -0.009]]    // and the leg that runs back
+    ],
+    "tie": [[0.340, 0.262, 0.135], [0.700, 0.265, 0.140]],
+    "strut": [[0.585, 0.800, 0.036], [0.655, 0.380, 0.005]]
+  },
+  "rear": {
+    "hub": 0.315,
+    "links": [
+      [[0.312, 0.215, -0.110], [0.700, 0.195, -0.120]],  // two cross links
+      [[0.312, 0.216, 0.110], [0.700, 0.195, 0.120]],
+      [[0.740, 0.200, -0.560], [0.690, 0.200, -0.060]]   // long arm to the front
+    ],
+    "strut": [[0.610, 0.800, 0.010], [0.650, 0.380, 0.000]]
+  },
 
   "maxSteerDeg": 34,         // [E]
   "steerTurns": 2.4,         // [E] the form lists several quick racks, 14.3:1 among them, but no turns
-  "powerSteering": 0.565,    // [E] hydraulic. Heavy nose and quick rack need it: with this it loads the hands like the Stratos
+  "powerSteering": 0.60,     // [E] hydraulic. Heavy nose and quick rack need it: with this it loads the hands like the Stratos
 
   "handbrake": 2600,         // [S] hydraulic, on the rear discs, [E] torque
 
@@ -61,7 +80,10 @@
   "downforceFront": 0.04,    // [E]
   "downforceRear": 0.14,     // [E] adjustable roof spoiler [S p10-3]
 
-  // One complete setup per surface, as for the Stratos. All grip, spring, damper and brake values are [E].
+  // One complete setup per surface, as for the Stratos. All grip, spring and damper values are [E].
+  // Brakes, Nm per wheel, as for the Stratos: front wheels lock just before the rears. Total force [E]. The calipers and discs alone give
+  // 68% at the front [S ext. 03/03 VO p3: pistons 38 and 44 on 355 mm discs, 30 and 34 on 278 mm]; two adjustable pumps with a choice of
+  // bores and a regulator for the rear brakes in the cabin [S ext. 01/01 VO p5] take it further. The road car has 74% [S p8, p9].
   "setups": {
     "tarmac": {
       "tyre": "Tarmac",
@@ -70,11 +92,15 @@
       "wheelInertia": 1.35, "relaxX": 0.10, "relaxY": 0.25,
       "gripFront": 1.02, "gripRear": 1.04, "stiffRear": 1.32,
       "grip": { "tarmac": [1.27, 0.10, 0.13, 0.80], "gravel": [0.58, 0.20, 0.22, 0.86], "grass": [0.52, 0.16, 0.18, 0.90] },
+      "camberThrust": 0.10, "camberBest": 3.0, "camberLoss": 0.22,   // [E]
+      // [E] works values. Road car [W J&L Techno]: camber -1.5 to -0.5 in front, -2 to -1 behind, rear toe 0.2 to 0.36 each wheel.
+      // [S ext. 01/01 VO p3] camber is set to suit the tyre by welding a washer to the strut
+      "camberFront": -2.5, "camberRear": -1.8, "toeFront": 0.0, "toeRear": 0.15,
       "rideHeight": 0.0, "bumpTravel": 0.08, "droopTravel": 0.08,
       "springFront": 44000, "springRear": 36000,
       "bumpFront": 3000, "bumpRear": 2500, "reboundFront": 4900, "reboundRear": 4000,
       "antirollFront": 13000, "antirollRear": 14000,
-      "brakeFront": 2550, "brakeRear": 1500
+      "brakeFront": 3140, "brakeRear": 910     // 77.5%, both axles lock together at 75%
     },
     "gravel": {
       "tyre": "Gravel",
@@ -83,11 +109,14 @@
       "wheelInertia": 1.5, "relaxX": 0.18, "relaxY": 0.38,
       "gripFront": 1.01, "gripRear": 1.02, "stiffRear": 1.20,
       "grip": { "tarmac": [0.96, 0.13, 0.17, 0.84], "gravel": [0.79, 0.22, 0.24, 0.94], "grass": [0.55, 0.22, 0.25, 0.90] },
+      "camberThrust": 0.08, "camberBest": 2.0, "camberLoss": 0.18,   // [E]
+      "camberFront": -1.2, "camberRear": -1.0, "toeFront": 0.0, "toeRear": 0.12,   // [E]
+      "hubDrop": 0.040,                          // [E] [S ext. 01/01 VO photos 32, 33] separate struts for gravel and tarmac
       "rideHeight": 0.07, "bumpTravel": 0.16, "droopTravel": 0.14,
       "springFront": 24000, "springRear": 21000,
       "bumpFront": 2000, "bumpRear": 1700, "reboundFront": 3300, "reboundRear": 2800,
       "antirollFront": 4500, "antirollRear": 5000,
-      "brakeFront": 1500, "brakeRear": 1150
+      "brakeFront": 1880, "brakeRear": 770     // 71%, both axles lock together at 68.5%
     }
   }
 }

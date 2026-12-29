@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0 (2026-12-29)
+- **Brakes:** the balance is where it belongs on both cars and both kinds of tyres. The front wheels now lock just before the rears; before, far too much went to the rear and braking in a bend threw the car round. A light brake turns the car in, a hard one makes it run wide. "Brake balance" in the setup moves it to the rear again if you want the tail out.
+- **Suspension:** the wheels are now guided by rods as on the real cars, wishbones and struts, instead of moving straight up and down. They lean, turn and move sideways with travel and steering, and you can see it. Body roll, dive and grip follow from that.
+- **Tyres:** leaning matters. A wheel that leans a little into the bend grips best, one that leans out loses grip, and each setup has its own camber and toe.
+- **Steering wheel:** the force comes from the real geometry: caster, the offset of the tyre and the weight of the car. It is about as strong as before.
+- **ABS:** no longer lets the rear wheels slip more than the front ones.
+- **Leaderboards and ghosts** start empty, because the cars drive differently.
+
 ## 0.11.0 (2026-12-29)
 - **Main menu:** first the mode, then everything for it on one screen. Stage, car, and tyres with the start time are on cards; each opens its own menu and leads straight back, and START drives exactly what they show. The car stays when you change stage or mode, and going back from a menu leaves everything as it was.
 - **Pace notes:** no more "più" and "meno", neither spoken nor on screen, and no text below them. The pictures say it all: the road is drawn as it comes, so a bend that tightens curls up and takes the colour of the number it ends with. A red or green sign on the inside means don't cut or cut, and the bar on top runs out as the bend comes closer.

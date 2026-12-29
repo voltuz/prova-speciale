@@ -64,6 +64,11 @@ public sealed class Wheel
     public float SlipX, SlipY;     // normalised, 1 = grip peak
     public float SlideSpeed;       // m/s between tread and ground
     public float ForceX, ForceY;
+    /// <summary>Lean against the road, rad. Negative = the top leans towards the car.</summary>
+    public float Camber;
+    internal float Side => Left ? -1 : 1;
+    internal WheelPose Pose;
+    internal float SpringForce, BrakeTorque, Lean; // lean of the top to the right, rad
     internal float Bump, GripLoss;
     internal float Ux, Uy;         // tyre deflection states
     internal float Vx, Vy, SlipForce, AbsGain = 1;
@@ -117,6 +122,8 @@ public sealed class Vehicle
     public int GroundedWheels { get; private set; }
 
     readonly float _a, _b, _loadF, _loadR, _travel;
+    readonly Suspension _front, _rear;
+    float _steer;
     float _shiftTimer, _shiftCooldown, _reverseTimer, _overRevTimer, _roadSpeed, _limiterTimer, _tractionGain = 1, _stabilityGain = 1, _handbrake;
     int _nextGear = 1;
 
@@ -135,6 +142,8 @@ public sealed class Vehicle
             float half = (front ? spec.TrackFront : spec.TrackRear) / 2;
             Wheels[i] = new Wheel { Front = front, Left = left, Mount = new(left ? -half : half, hubTop, front ? -_a : _b) };
         }
+        _front = Suspension.Of(spec.Front!, spec.Name + ", front axle", spec.TrackFront / 2, spec.WheelRadius, spec.RideHeight, spec.DroopTravel, spec.BumpTravel, spec.MaxSteer, spec.CamberFront, spec.ToeFront, spec.HubDrop);
+        _rear = Suspension.Of(spec.Rear!, spec.Name + ", rear axle", spec.TrackRear / 2, spec.WheelRadius, spec.RideHeight, spec.DroopTravel, spec.BumpTravel, 0, spec.CamberRear, spec.ToeRear, spec.HubDrop);
         Reset();
     }
 
@@ -145,8 +154,8 @@ public sealed class Vehicle
         _shiftTimer = _shiftCooldown = _reverseTimer = _overRevTimer = _limiterTimer = 0;
         _tractionGain = _stabilityGain = 1;
         IgnitionCut = false;
-        Throttle = Boost = 0;
-        foreach (var w in Wheels) { w.Omega = w.Ux = w.Uy = 0; w.AbsGain = 1; w.Bump = 0; w.Compression = Spec.DroopTravel; }
+        Throttle = Boost = _steer = 0;
+        foreach (var w in Wheels) { w.Omega = w.Ux = w.Uy = w.ForceX = w.ForceY = w.BrakeTorque = 0; w.AbsGain = 1; w.Bump = 0; w.Compression = Spec.DroopTravel; w.Pose = PoseOf(w); }
     }
 
     public void ShiftUp() => RequestGear(Math.Min((Shifting ? _nextGear : Gear) + 1, Spec.Gears.Length));
@@ -161,9 +170,21 @@ public sealed class Vehicle
         _shiftCooldown = 0.45f;
     }
 
-    /// <summary>Hub position in body space, for drawing the wheel.</summary>
-    public Vector3 HubPosition(int i) =>
-        Wheels[i].Mount - new Vector3(0, _travel - Math.Clamp(Wheels[i].Compression, 0, _travel), 0);
+    /// <summary>Where the rods hold a wheel at its present travel and steering.</summary>
+    WheelPose PoseOf(Wheel w) => (w.Front ? _front : _rear).At(Math.Clamp(w.Compression, 0, _travel) - Spec.DroopTravel, w.Side * _steer);
+    /// <summary>The guiding rods of an axle, to look into.</summary>
+    public Suspension Axle(bool front) => front ? _front : _rear;
+
+    /// <summary>Middle of the wheel in body space, for drawing it.</summary>
+    public Vector3 HubPosition(int i)
+    {
+        var w = Wheels[i]; var hub = PoseOf(w).Hub;
+        return new(w.Mount.X + w.Side * hub.X, hub.Y - Spec.CgHeight, w.Mount.Z + hub.Z);
+    }
+
+    /// <summary>Direction of the wheel's axle in body space, to the right on both sides: steering, toe and camber in one.</summary>
+    public Vector3 AxleDirection(int i) => AxleRight(Wheels[i], PoseOf(Wheels[i]));
+    static Vector3 AxleRight(Wheel w, in WheelPose p) => new(p.Axle.X, w.Side * p.Axle.Y, w.Side * p.Axle.Z);
 
     public void Step(float dt, in BodyState s, CarInput input, IGround ground, out Vector3 force, out Vector3 torque)
     {
@@ -178,7 +199,7 @@ public sealed class Vehicle
         force = torque = Vector3.Zero;
 
         Gearbox(dt, ref input);
-        Suspension(dt, s, input, ground, up, fwd, ref force, ref torque);
+        Springs(dt, s, input, ground, up, fwd, ref force, ref torque);
         Drivetrain(dt, input);
 
         // Tyre forces, averaged over the substeps, go in at each contact patch.
@@ -189,13 +210,14 @@ public sealed class Vehicle
             if (!w.Grounded) continue;
             float roll = w.Surface.Rolling() * w.Load * Math.Clamp(w.Vx / 0.5f, -1, 1);
             Add(s, w.Fwd * (w.ForceX - roll), w.ContactPoint, ref force, ref torque);
-            float rc = w.Front ? Spec.RollCentreFront : Spec.RollCentreRear;
-            Add(s, w.Right * w.ForceY, w.ContactPoint + w.ContactNormal * rc, ref force, ref torque);
+            Add(s, w.Right * w.ForceY, w.ContactPoint, ref force, ref torque);
             if (w.Front)
             {
-                // Pneumatic trail fades as the tyre reaches its limit, so the wheel goes light. Caster remains.
-                float trail = 0.035f * MathF.Max(0, 1 - w.SlipTotal) + 0.018f;
-                SteerTorque -= w.ForceY * trail;
+                // What the track rods feel: every force on the wheel times how far steering moves it. Caster, the offset of the
+                // tyre from the steering axis and the weight of the car are all in the pose. The tyre's own trail fades as it
+                // reaches its limit, so the steering goes light.
+                float trail = 0.035f * MathF.Max(0, 1 - w.SlipTotal), outwards = w.Side * w.ForceY; ref var p = ref w.Pose;
+                SteerTorque += w.Side * (outwards * (p.SteerOut - trail * p.SteerShare) - w.ForceX * p.SteerBack + w.BrakeTorque * p.SteerTurn - w.SpringForce * p.SteerSpring);
             }
         }
 
@@ -242,7 +264,7 @@ public sealed class Vehicle
     {
         EngineOmega = m.Rpm / RpmPerRad; Throttle = m.Throttle; Boost = m.Boost; Gear = _nextGear = m.Gear; _shiftTimer = m.Shifting ? 1 : 0; IgnitionCut = m.IgnitionCut;
         ForwardSpeed = m.ForwardSpeed; SlipAngle = m.SlipAngle; YawRate = m.YawRate; AbsActing = m.Abs; TractionActing = m.Traction; StabilityActing = m.Stability;
-        GroundedWheels = 0;
+        GroundedWheels = 0; _steer = m.Steer;
         for (int i = 0; i < 4; i++)
         {
             var w = Wheels[i]; var r = m.Wheels[i];
@@ -282,22 +304,23 @@ public sealed class Vehicle
         torque += Vector3.Cross(at - s.Position, f);
     }
 
-    void Suspension(float dt, in BodyState s, in CarInput input, IGround ground, Vector3 up, Vector3 fwd,
+    void Springs(float dt, in BodyState s, in CarInput input, IGround ground, Vector3 up, Vector3 fwd,
                     ref Vector3 force, ref Vector3 torque)
     {
         const float Lift = 0.35f; // start rays above the wheel so a hard landing can't miss the ground
-        GroundedWheels = 0;
+        GroundedWheels = 0; _steer = input.Steer;
         Span<float> rate = stackalloc float[4];
         for (int i = 0; i < 4; i++)
         {
             var w = Wheels[i];
-            Vector3 from = s.Position + Vector3.Transform(w.Mount, s.Rotation) + up * Lift;
+            var foot = PoseOf(w).Foot; // the tyre moves sideways and lengthwise with travel and steering
+            Vector3 from = s.Position + Vector3.Transform(w.Mount + new Vector3(w.Side * foot.X, 0, foot.Z), s.Rotation) + up * Lift;
             w.Grounded = ground.Raycast(from, -up, Lift + _travel + Spec.WheelRadius, out var hit)
                          && Vector3.Dot(hit.Normal, up) > 0.2f;
             if (!w.Grounded)
             {
                 w.Compression = MathF.Max(0, w.Compression - 2f * dt);
-                w.Load = w.ForceX = w.ForceY = w.SlipX = w.SlipY = w.Ux = w.Uy = w.SlideSpeed = 0;
+                w.Load = w.ForceX = w.ForceY = w.SlipX = w.SlipY = w.Ux = w.Uy = w.SlideSpeed = w.SpringForce = 0; w.Pose = PoseOf(w); w.Camber = w.Pose.Camber;
                 continue;
             }
             GroundedWheels++;
@@ -314,12 +337,16 @@ public sealed class Vehicle
             Vector3 v = s.Velocity + Vector3.Cross(s.AngularVelocity, hit.Point - s.Position);
             rate[i] = -Vector3.Dot(v, hit.Normal) / Vector3.Dot(up, hit.Normal) + bumpRate;
 
-            w.Steer = w.Front ? input.Steer : 0;
-            Vector3 dir = w.Front ? Vector3.Transform(fwd, Quaternion.CreateFromAxisAngle(up, -w.Steer)) : fwd;
-            w.Right = Vector3.Normalize(Vector3.Cross(dir, hit.Normal));
-            w.Fwd = Vector3.Cross(hit.Normal, w.Right);
-            w.Vx = Vector3.Dot(v, w.Fwd);
-            w.Vy = Vector3.Dot(v, w.Right);
+            w.Pose = PoseOf(w);
+            w.Steer = -w.Side * w.Pose.Toe;
+            Vector3 axle = Vector3.Transform(AxleRight(w, w.Pose), s.Rotation);
+            w.Lean = -MathF.Asin(Math.Clamp(Vector3.Dot(axle, hit.Normal), -1, 1)); w.Camber = w.Side * w.Lean;
+            w.Fwd = Vector3.Normalize(Vector3.Cross(hit.Normal, axle));
+            w.Right = Vector3.Cross(w.Fwd, hit.Normal);
+            // Going up and down, the wheel also swings sideways and lengthwise on its rods.
+            float swing = Math.Clamp(rate[i], -1.5f, 1.5f);
+            w.Vx = Vector3.Dot(v, w.Fwd) - w.Pose.HubBack * swing;
+            w.Vy = Vector3.Dot(v, w.Right) + w.Side * w.Pose.FootOut * swing;
         }
 
         for (int i = 0; i < 4; i++)
@@ -331,12 +358,17 @@ public sealed class Vehicle
             float damp = rate[i] > 0 ? (w.Front ? Spec.BumpFront : Spec.BumpRear) : (w.Front ? Spec.ReboundFront : Spec.ReboundRear);
             float bar = w.Front ? Spec.AntirollFront : Spec.AntirollRear;
 
-            float f = (w.Front ? _loadF : _loadR) + spring * (w.Compression - Spec.DroopTravel);
+            ref var p = ref w.Pose; float beyond = w.Compression - Math.Clamp(w.Compression, 0, _travel), travel = p.Spring + beyond, speed = rate[i] * p.SpringRise;
+            float f = (w.Front ? _loadF : _loadR) + spring * travel;
             f = MathF.Max(0, f);
-            f += damp * rate[i] / (1 + MathF.Abs(rate[i]) / 1.5f); // blow-off on sharp hits
-            f += bar * (w.Compression - (other.Grounded ? other.Compression : 0));
-            float stop = w.Compression - (_travel - 0.03f);
-            if (stop > 0) f += stop * 160000f + MathF.Max(0, rate[i]) * 4000f;
+            f += damp * speed / (1 + MathF.Abs(speed) / 1.5f); // blow-off on sharp hits
+            f += bar * (travel - (other.Grounded ? other.Pose.Spring : -Spec.DroopTravel));
+            float stop = travel - (Spec.BumpTravel - 0.03f);
+            if (stop > 0) f += stop * 160000f + MathF.Max(0, speed) * 4000f;
+            w.SpringForce = f;
+            // The rods carry the part of the tyre's forces that would push the wheel up or down its path; the springs feel the
+            // rest. Roll centre, jacking, anti-dive and anti-squat are nothing else. The forces are those of the last step.
+            f = f * p.SpringRise - (w.Side * w.ForceY * p.FootOut - w.ForceX * p.HubBack + w.BrakeTorque * p.Turn);
             w.Load = Math.Clamp(f, 0, 60000f);
             Add(s, w.ContactNormal * w.Load, w.ContactPoint, ref force, ref torque);
         }
@@ -494,10 +526,9 @@ public sealed class Vehicle
         AbsActing = false;
         foreach (var w in Wheels)
         {
-            w.ForceX = w.ForceY = 0;
-            // ABS assist: hold a locking wheel near its grip peak. The rear is allowed a little more slip than
-            // the front, so braking into a corner still loosens the tail.
-            float limit = (w.Front ? 0.70f : 1.0f) + 0.45f * (1 - Assists.Abs);
+            w.ForceX = w.ForceY = w.BrakeTorque = 0;
+            // ABS assist: hold a locking wheel near its grip peak.
+            float limit = 0.70f + 0.45f * (1 - Assists.Abs);
             bool locking = w.Grounded && ForwardSpeed > 3 && -w.SlipX > limit;
             w.AbsGain = Math.Clamp(w.AbsGain + (locking ? -14f : 5f) * dt, MathF.Max(0.08f, 1 - 1.20f * Assists.Abs), 1);
             AbsActing |= locking && Assists.Abs > 0 && input.Brake > 0.1f;
@@ -561,11 +592,12 @@ public sealed class Vehicle
             {
                 float tb = input.Brake * brakes * (w.Front ? share : 1 - share) * w.AbsGain;
                 if (!w.Front) tb += _handbrake * Spec.Handbrake;
-                float dw = tb / iw * h;
+                float dw = tb / iw * h, before = w.Omega;
                 w.Omega = MathF.Abs(w.Omega) <= dw ? 0 : w.Omega - MathF.Sign(w.Omega) * dw;
+                w.BrakeTorque += (before - w.Omega) * iw / h;
             }
         }
-        foreach (var w in Wheels) { w.ForceX /= Substeps; w.ForceY /= Substeps; }
+        foreach (var w in Wheels) { w.ForceX /= Substeps; w.ForceY /= Substeps; w.BrakeTorque /= Substeps; }
     }
 
     /// <summary>Combined-slip tyre with relaxation, so it behaves like a spring at a standstill.</summary>
@@ -587,11 +619,17 @@ public sealed class Vehicle
         float calm = 0.08f * Math.Clamp(1 - vref / 4, 0, 1);
         x += calm * sx / p.SlipPeak * 0.5f;
         y += calm * sy / anglePeak;
+        // A leaning tyre pulls to the side it leans to. On loose ground it digs its own bed and cares much less.
+        float firm = w.Surface == Surface.Tarmac ? 1 : 0.3f;
+        y += Spec.CamberThrust * firm * w.Lean / anglePeak * MathF.Min(1, vref / 3);
         len = MathF.Sqrt(x * x + y * y);
 
         float nominal = w.Front ? _loadF : _loadR;
         float mu = p.Mu * (1 - w.GripLoss) * (w.Front ? Spec.GripFront : Spec.GripRear)
                    * Math.Clamp(1 - 0.09f * (w.Load / nominal - 1), 0.72f, 1.06f);
+        // Leaning a little into the bend keeps the whole tread on the road; braking and accelerating want the wheel upright.
+        float sideways = len > 1e-4f ? y * y / (len * len) : 0, best = Spec.CamberBest * MathF.PI / 180, off = w.Lean * MathF.Sign(y) - best;
+        mu *= 1 - MathF.Min(0.3f, Spec.CamberLoss * 32.8f * firm * (sideways * off * off + (1 - sideways) * 0.5f * w.Lean * w.Lean));
         // curve(len)/len, with curve(1) = 1 at the peak, then easing down to the sliding share
         float bell = 2 / (1 + len * len);
         float g = len <= 1 ? bell : (p.Slide + (1 - p.Slide) * bell * len) / len;

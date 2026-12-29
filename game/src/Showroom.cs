@@ -88,7 +88,7 @@ public partial class Showroom : Node3D
     public static Node3D Model(CarInfo info, string setup)
     {
         var spec = CarSpec.Parse(info.Data, setup); var sim = new Vehicle(spec); sim.Reset(); var car = new CarModel(info, spec);
-        for (int i = 0; i < 4; i++) { var wheel = CarModel.Wheel(info, spec, i < 2, i % 2 == 0); var h = sim.HubPosition(i); wheel.Position = new(h.X, h.Y, h.Z); car.AddChild(wheel); }
+        for (int i = 0; i < 4; i++) { var wheel = CarModel.Wheel(info, spec, i < 2, i % 2 == 0); wheel.Transform = CarModel.Stand(sim, i); car.AddChild(wheel); }
         car.Position = new(0, spec.WheelRadius - sim.HubPosition(0).Y, info.Boxes[0].back * -1);
         return car;
     }

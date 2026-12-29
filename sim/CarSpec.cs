@@ -36,8 +36,22 @@ public sealed class CarSpec
     public float ReboundRear { get; set; }
     public float AntirollFront { get; set; }
     public float AntirollRear { get; set; }
-    public float RollCentreFront { get; set; }
-    public float RollCentreRear { get; set; }
+    /// <summary>Where the rods of each axle are fixed. See AxleSpec.</summary>
+    public AxleSpec? Front { get; set; }
+    public AxleSpec? Rear { get; set; }
+    /// <summary>Wheel alignment at rest, degrees. Camber is negative with the top leaning in, toe positive with the front pointing
+    /// in, for each wheel.</summary>
+    public float CamberFront { get; set; }
+    public float CamberRear { get; set; }
+    public float ToeFront { get; set; }
+    public float ToeRear { get; set; }
+    /// <summary>How much lower the hubs sit on their carriers with this setup, m.</summary>
+    public float HubDrop { get; set; }
+    /// <summary>What leaning does to the tyre: sideways pull as a share of what the same slip angle gives, the lean into the
+    /// bend with the most grip in degrees, and the share of grip lost ten degrees away from it.</summary>
+    public float CamberThrust { get; set; }
+    public float CamberBest { get; set; }
+    public float CamberLoss { get; set; }
     public float GripFront { get; set; }
     public float GripRear { get; set; }
     /// <summary>Rear cornering stiffness relative to the front. Above 1 keeps the car stable at speed.</summary>
@@ -153,6 +167,7 @@ public sealed class CarSpec
         if (spec.Turbo && (spec.TorqueOffBoost.Length < 2 || spec.SpoolRpm.Length != 2 || spec.SpoolTime <= 0 || spec.SpoolDown <= 0))
             throw new InvalidDataException($"Car file '{spec.Name}' has a turbo but not all of its values");
         if (spec.GearTeeth.Length != spec.Gears.Length) throw new InvalidDataException($"Car file '{spec.Name}' needs one gearTeeth value per gear");
+        if (spec.Front == null || spec.Rear == null) throw new InvalidDataException($"Car file '{spec.Name}' needs the pivots of both axles, front and rear");
         spec.PeakTorque = spec.Torque.Max(t => t[1]);
         spec._grip = Enum.GetValues<Surface>().Select(s =>
             spec.Grip.TryGetValue(s.ToString().ToLowerInvariant(), out var g) && g.Length == 4
