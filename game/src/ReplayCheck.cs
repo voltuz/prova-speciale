@@ -72,6 +72,8 @@ public sealed class ReplayCheck(Main main, string? shots, bool trace)
         var corners = seenAt.Values.Where(v => v.all > 5).ToArray(); int caught = corners.Count(v => v.seen > v.all * 0.6f);
         int people = list.Select(s => s.Take.Spot).Distinct().Count();
         Expect(lengths.Average() is > 3.5f and < 8.5f && lengths.Max() < 12.5f && lengths.SkipLast(1).Min() > 1.2f, $"{list.Count} shots by {people} cameramen, {lengths.Min():F1} to {lengths.Max():F1} s long, {lengths.Average():F1} s on average");
+        int row = 0, longest = 0, left = list.Count(s => s.Take.Spot.Side < 0); for (int s = 0; s < list.Count; s++) longest = Math.Max(longest, row = s > 0 && list[s].Take.Spot.Side == list[s - 1].Take.Spot.Side ? row + 1 : 1);
+        Expect(longest <= Editor.SameSide && left > list.Count * 0.35f && left < list.Count * 0.65f, $"the cameras change sides: {left} shots from the left of the road, {list.Count - left} from the right, at most {longest} in a row from one side");
         Expect(inside.Sum() > total * 0.86f, $"the car is in the picture {100f * inside.Sum() / total:F0}% of the time; followed but lost {100f * wide / total:F1}%");
         framing.Sort(); float Off(float share) => framing[(int)(share * (framing.Count - 1))];
         Expect(Off(0.5f) < 0.10f && Off(0.9f) < 0.25f && Off(0.99f) < 0.6f, $"the car sits near the middle: half of the time within {Off(0.5f):P0} of the way to the edge, 90% within {Off(0.9f):P0}, 99% within {Off(0.99f):P0}");

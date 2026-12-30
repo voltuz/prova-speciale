@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.1 (2026-12-30)
+- **Replay, TV cameras on both sides:** at most three shots in a row now come from the same side of the road, usually one or two. Before, the end of Costa dei Corvi was filmed from the hillside for up to 15 shots, and the end of Colle della Ronda from the right for 11.
+- **More from the sea side:** cameras high above the road no longer win almost every time over those standing lower.
+
 ## 0.14.0 (2026-12-30)
 - **The game updates itself.** At every start it looks on GitHub for a newer version, in the background. If there is one, the first screen says so.
 - **Settings, Updates:** shows what is new and fetches it with one press. The game then closes and starts again as the new version. Settings, best times and ghosts stay. If anything goes wrong, the version you have stays as it is.

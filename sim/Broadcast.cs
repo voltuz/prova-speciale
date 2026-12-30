@@ -31,7 +31,7 @@ public sealed class Take
             if (ok)
             {
                 float share = Cameraman.CarLength / (2 * dist * MathF.Tan(spot.Longest * MathF.PI / 360) * Cameraman.Aspect);
-                w = 0.60f + 0.35f * drama[i] + (dist < 45 ? 0.12f : 0) + 0.18f * Math.Clamp((spot.Eye.Y - car[i].Y - 1.5f) / 4, 0, 1) + (closing < 0 ? 0.12f : 0) - 1.2f * Math.Clamp((0.20f - share) / 0.12f, 0, 1) - (across > 2.4f ? 0.4f : 0);
+                w = 0.60f + 0.35f * drama[i] + (dist < 45 ? 0.12f : 0) + 0.09f * Math.Clamp((spot.Eye.Y - car[i].Y - 1.5f) / 4, 0, 1) + (closing < 0 ? 0.12f : 0) - 1.2f * Math.Clamp((0.20f - share) / 0.12f, 0, 1) - (across > 2.4f ? 0.4f : 0);
             }
             if (dist < (spot.Mount == Mount.Ground ? 2.4f : 3.6f)) w = -8; // that would have been the end of the cameraman
             clear[k] = ok; any |= ok; sum[k + 1] = sum[k] + w;
@@ -45,21 +45,27 @@ public readonly record struct Shot(Take Take, float From, float To);
 /// <summary>
 /// The editor in the broadcast van. Knows the whole drive and every cameraman's material, and finds the best order of shots:
 /// around six seconds each, starting as the car comes and ending when it has gone past, never two alike in a row, and
-/// without changing sides more than needed.
+/// two or at most three in a row from the same side of the road.
 /// </summary>
 public static class Editor
 {
     public const float Beat = 0.25f;
     const int Longest = 48;
+    /// <summary>More shots in a row than this from one side of the road only where nobody on the other side has anything.</summary>
+    public const int SameSide = 3;
+    const int Row = SameSide + 1;
+    // What the second, third and any further shot in a row from one side costs. A good shot of six seconds is worth about 20.
+    static readonly float[] Tired = [0, 0, 1, 60];
 
     /// <param name="breaks">Beats at which the car was put somewhere else. No shot runs across one.</param>
     public static List<(Take take, int from, int to)> Cut(IReadOnlyList<Take> takes, Vector3[] car, Vector3[] velocity, IReadOnlySet<int> breaks)
     {
         int beats = car.Length; const float No = -1e9f;
-        float[][] best = [.. takes.Select(t => Filled(t.To - t.From + 1))], arrive = [.. takes.Select(t => Filled(t.To - t.From + 1))];
-        (int from, int take)[][] back = [.. takes.Select(t => new (int, int)[t.To - t.From + 1])]; int[][] before = [.. takes.Select(t => new int[t.To - t.From + 1])];
-        static float[] Filled(int n) { var a = new float[n]; Array.Fill(a, No); return a; }
-        for (int c = 0; c < takes.Count; c++) if (takes[c].From == 0) { arrive[c][0] = 0; before[c][0] = -1; }
+        // Every place in the tables also knows how many shots before it came from the same side of the road, up to Row - 1.
+        float[][] best = [.. takes.Select(Filled)], arrive = [.. takes.Select(Filled)];
+        (int from, int take, int row)[][] back = [.. takes.Select(t => new (int, int, int)[(t.To - t.From + 1) * Row])]; (int take, int row)[][] before = [.. takes.Select(t => new (int, int)[(t.To - t.From + 1) * Row])];
+        static float[] Filled(Take t) { var a = new float[(t.To - t.From + 1) * Row]; Array.Fill(a, No); return a; }
+        for (int c = 0; c < takes.Count; c++) if (takes[c].From == 0) { arrive[c][0] = 0; before[c][0] = (-1, 0); }
         var active = Enumerable.Range(0, beats + 1).Select(_ => new List<int>()).ToArray();
         for (int c = 0; c < takes.Count; c++) for (int t = takes[c].From; t <= takes[c].To; t++) active[t].Add(c);
 
@@ -67,31 +73,37 @@ public static class Editor
         {
             foreach (int c in active[t])
             {
-                var take = takes[c]; float end = Exit(take, t);
+                var take = takes[c]; float end = Exit(take, t); int here = (t - take.From) * Row;
                 for (int len = 1; len <= Longest && t - len >= take.From; len++)
                 {
-                    int s = t - len; if (len > 1 && breaks.Contains(s + 1)) break;
-                    float so = arrive[c][s - take.From]; if (so <= No / 2) continue;
+                    int s = t - len, there = (s - take.From) * Row; if (len > 1 && breaks.Contains(s + 1)) break;
+                    var so = arrive[c].AsSpan(there, Row); if (so.IndexOfAnyExcept(No) < 0) continue;
                     bool forced = beats < 12 || breaks.Contains(t) || breaks.Contains(s);
-                    float v = so + take.Worth(s, t) + Entry(take, s, t) + end + Length(len, forced, take.Spot.Mount == Mount.Ground) - 2;
-                    if (v > best[c][t - take.From]) { best[c][t - take.From] = v; back[c][t - take.From] = (s, before[c][s - take.From]); }
+                    float v = take.Worth(s, t) + Entry(take, s, t) + end + Length(len, forced, take.Spot.Mount == Mount.Ground) - 2;
+                    for (int r = 0; r < Row; r++) if (so[r] > No / 2 && so[r] + v > best[c][here + r]) { best[c][here + r] = so[r] + v; back[c][here + r] = (s, before[c][there + r].take, before[c][there + r].row); }
                 }
             }
             if (t == beats) break;
             foreach (int c in active[t])
             {
-                if (takes[c].To == t) continue; int k = t - takes[c].From;
+                if (takes[c].To == t) continue; int k = (t - takes[c].From) * Row;
                 foreach (int p in active[t])
                 {
-                    if (p == c || best[p][t - takes[p].From] is var b && b <= No / 2) continue;
-                    float v = b + (breaks.Contains(t) ? 0 : Join(takes[p].Spot, takes[c].Spot, t)); if (v > arrive[c][k]) { arrive[c][k] = v; before[c][k] = p; }
+                    var b = best[p].AsSpan((t - takes[p].From) * Row, Row); if (p == c || b.IndexOfAnyExcept(No) < 0) continue;
+                    float join = breaks.Contains(t) ? 0 : Join(takes[p].Spot, takes[c].Spot, t); bool same = takes[p].Spot.Side == takes[c].Spot.Side;
+                    for (int r = 0; r < Row; r++)
+                    {
+                        if (b[r] <= No / 2) continue; int now = same ? Math.Min(r + 1, Row - 1) : 0;
+                        float v = b[r] + join - Tired[now]; if (v > arrive[c][k + now]) { arrive[c][k + now] = v; before[c][k + now] = (p, r); }
+                    }
                 }
             }
         }
 
         var shots = new List<(Take, int, int)>();
-        int last = active[beats].Where(c => best[c][beats - takes[c].From] > No / 2).DefaultIfEmpty(-1).MaxBy(c => c < 0 ? No : best[c][beats - takes[c].From]);
-        for (int t = beats; last >= 0 && t > 0;) { var (s, p) = back[last][t - takes[last].From]; shots.Add((takes[last], s, t)); last = p; t = s; }
+        var (last, row) = active[beats].SelectMany(c => Enumerable.Range(0, Row).Select(r => (c, r))).Where(e => Final(e) > No / 2).DefaultIfEmpty((-1, 0)).MaxBy(e => e.Item1 < 0 ? No : Final(e));
+        float Final((int c, int r) e) => best[e.c][(beats - takes[e.c].From) * Row + e.r];
+        for (int t = beats; last >= 0 && t > 0;) { var (s, p, r) = back[last][(t - takes[last].From) * Row + row]; shots.Add((takes[last], s, t)); last = p; row = r; t = s; }
         shots.Reverse();
         return shots;
 

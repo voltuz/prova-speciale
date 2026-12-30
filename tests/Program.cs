@@ -900,6 +900,17 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         var a = tv.At(37.3f, out _); tv.At(12, out _); for (float t = 12; t < 37; t += 0.0173f) tv.At(t, out _); var b = tv.At(37.3f, out _);
         return (whole && cut && a == b, $"{shots.Count} shots, {shots.Average(s => MathF.Min(s.To, tape.Length) - s.From):F1} s on average, a cut exactly where the car was put back, and the same picture whether played or skipped to");
     }),
+    ("the editor changes sides even where one side has the better places", () =>
+    {
+        // Two minutes along a hillside: on the left cameras high above the road, on the right low ones. Then nobody on the right at all.
+        var tape = new ReplayTape(); for (int i = 0; i < 120 * 60; i++) tape.Add(new CarMoment { Position = new(0, 0.5f, -20 * i / 60f), Velocity = new(0, 0, -20), Rotation = Quaternion.Identity });
+        var crew = Enumerable.Range(0, 194).Select(k => (k, side: k % 2 * 2 - 1)).Select(c => new CameraSpot(new(c.side * (6 + c.k % 5 * 3), c.side < 0 ? 7 : 1.6f, -c.k / 2 * 25), c.k / 2 % 3 == 0 ? Mount.Shoulder : Mount.Tripod, c.k, c.side, 0.3f, 46, 6, c.k)).ToArray();
+        List<Shot> Cut(IEnumerable<CameraSpot> who) => Broadcast.Make(tape, who, (s, p) => MathF.Abs(s.Eye.Z - p.Z) < 60).Shots;
+        int Row(List<Shot> shots) { int row = 0, most = 0, was = 0; foreach (var s in shots) { row = s.Take.Spot.Side == was ? row + 1 : 1; was = s.Take.Spot.Side; most = Math.Max(most, row); } return most; }
+        var both = Cut(crew); var alone = Cut(crew.Where(c => c.Side < 0)); int left = both.Count(s => s.Take.Spot.Side < 0);
+        bool whole = alone[0].From == 0 && alone[^1].To > tape.Length && alone.Zip(alone.Skip(1)).All(p => p.First.To == p.Second.From);
+        return (Row(both) <= Editor.SameSide && whole, $"{left} shots from the hillside, {both.Count - left} from below, at most {Row(both)} in a row; with cameras on one side only, their {alone.Count} shots still cover everything");
+    }),
     ("beside the road the note drops as a car goes past, and a cut makes no click", () =>
     {
         // A steady 1000 Hz note at 30 m/s: 1096 Hz coming, 920 Hz going.
