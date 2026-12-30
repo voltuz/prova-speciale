@@ -20,6 +20,8 @@ public sealed class CarInfo(string id, string name, string data)
     public Vector3[] Lamps = [];
     /// <summary>Lamps this far from the middle or further are the dipped ones. All of them burn on full beam.</summary>
     public float Dipped;
+    /// <summary>How far out the tyres are drawn at most, front and rear, so that they end flush with the fenders as on the real car. Looks only: the physics keep the track.</summary>
+    public Vector2 TyresTo = new(9, 9);
     /// <summary>The rubber behind the wheels.</summary>
     public FlapKind Flaps = null!;
     public Vector3 TailLamp;
@@ -71,7 +73,7 @@ public static class Cars
             Year = 1992, Group = "Group A", Number = "3",
             Body = "delta", Wheel = "delta_wheel", FrontWheel = "delta_wheel_front", Livery = "livery_martini", Cockpit = "delta_cockpit", SteeringWheel = "delta_steering_wheel", GearLever = "delta_gear_lever", Dials = "dials_delta", Cabin = "cockpit_delta",
             Boxes = [(new(1.72f, 0.56f, 3.85f), 0.54f, 0.09f), (new(1.22f, 0.42f, 1.9f), 1.10f, 0.66f)],
-            Lamps = [new(0.470f, 0.656f, -0.69f), new(0.608f, 0.656f, -0.68f)], TailLamp = new(0.68f, 0.71f, 3.08f), CloseEye = new(-0.345f, 1.030f, 1.215f), Dipped = 0.54f, Flaps = new(new("b01620"), 0.45f),
+            Lamps = [new(0.470f, 0.656f, -0.69f), new(0.608f, 0.656f, -0.68f)], TailLamp = new(0.68f, 0.71f, 3.08f), CloseEye = new(-0.345f, 1.030f, 1.215f), Dipped = 0.54f, TyresTo = new(0.886f, 0.872f), Flaps = new(new("b01620"), 0.45f),
             // No anti-lag: the rich mixture under full boost burns in one large orange burst as the throttle shuts, and little after that. [E]
             Pipes = [new(new(0.400f, 0.258f, 3.120f), new(0, 0, 1), 0.035f)],
             Flames = new(0.85f, 0.28f, 0.16f, new("7f86ff"), new("ffd27a"), new("ff4a10"), 1.15f),

@@ -22,13 +22,13 @@ public partial class CarModel : Node3D
     {
         var livery = GD.Load<Texture2D>($"res://models/{car.Livery}.png"); _lens = Textures.Material(Colors.White, livery); _tailLens = Textures.Material(Colors.White, livery);
         var flap = Textures.Flap(car.Flaps.Colour);
-        var body = Load(car, car.Body, new() { ["red"] = _tail, ["lamp"] = _lamp, ["lens"] = _lens, ["taillens"] = _tailLens, ["paint"] = Textures.Material(Palette["paint"], livery), ["flap"] = flap });
+        var body = Load(car, car.Body, new() { ["red"] = _tail, ["lamp"] = _lamp, ["lens"] = _lens, ["taillens"] = _tailLens, ["paint"] = Textures.Paint(Palette["paint"], livery), ["flap"] = flap });
         body.Position = Origin(spec);
         AddChild(body);
         foreach (var mi in body.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
             for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++) if (mi.Mesh.SurfaceGetMaterial(i).ResourceName == "mirror") _glass.Add((mi.Mesh, i));
         Flaps = new MudFlaps(flap, [.. Rubber(body)], spec, car.Flaps);
-        if (car.Cover != "") { _cover = Load(car, car.Cover, new() { ["paint"] = Textures.Material(Palette["paint"], livery) }); _cover.Position = body.Position; AddChild(_cover); }
+        if (car.Cover != "") { _cover = Load(car, car.Cover, new() { ["paint"] = Textures.Paint(Palette["paint"], livery) }); _cover.Position = body.Position; AddChild(_cover); }
         _lamp.SetShaderParameter("shine_until", 0.5f); _lens.SetShaderParameter("shine_until", 0.5f); // the glass of the reversing lamps is the same material
     }
 
@@ -100,6 +100,7 @@ public partial class CarModel : Node3D
         var mesh = Load(car, spec.Tyre == "Gravel" && car.GravelWheel != "" ? car.GravelWheel : front && car.FrontWheel != "" ? car.FrontWheel : car.Wheel, new() { ["tyre"] = rubber });
         mesh.Scale = new(front ? spec.WidthFront : spec.WidthRear, spec.WheelRadius, spec.WheelRadius);
         if (left) mesh.RotationDegrees = new(0, 180, 0);
+        float over = front ? (spec.TrackFront + spec.WidthFront) / 2 - car.TyresTo.X : (spec.TrackRear + spec.WidthRear) / 2 - car.TyresTo.Y; if (over > 0) mesh.Position = new(left ? over : -over, 0, 0);
         var spin = new Node3D();
         spin.AddChild(mesh);
         return spin;

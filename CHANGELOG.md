@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.0 (2026-12-30)
+- **Fenders of the Stratos:** the wide Group 4 flares are parts of their own now, as on the real car: round shoulders behind that meet the flat body in a sharp line, and a raised area with a step in front.
+- **Fenders of the Delta:** box arches with a flat shelf, a sharp edge and an upright wall. The rear one starts as a wedge in the back door, the front one ends abruptly before the door. The rear is 27 mm narrower, as in the FIA form, and the tyres sit flush. The handling is the same.
+- **Fenders of the Impreza:** a rolled lip around the wheels.
+- **Paint:** sky, road and sun show in the paint of all three cars, so their curves can be seen. It follows the time of day. White cars no longer burn out in full sun.
+- **Start line:** a new picture for the handbrake.
+
 ## 0.21.0 (2026-12-30)
 - **Mud flaps:** flexible rubber sheets that stream back and flutter in the wind, swing when you brake, accelerate and corner, lift over crests and fold on the ground. In replays too. The Stratos has them behind the rear wheels, the Delta and the Impreza behind all four. They don't change how the cars drive.
 - **Headlights:** the button now goes through off, dipped and full beam. Dipped lights only the outer lamps and ends after about 50 m. When it gets dark, full beam still comes on by itself until you press the button.

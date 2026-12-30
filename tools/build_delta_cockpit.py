@@ -104,7 +104,7 @@ def cabin():
     rail = lambda z: (.540, 1.300 - .02 * abs(z - 1.6), z); sill = lambda z: (.742, .940, z)
     for b0, t0, b1, t1 in ((1.440, 1.430, 1.545, 1.520), (2.120, 1.985, 2.150, 2.010), (2.330, 2.135, 2.560, 2.330)): inner(m, "pad", [sill(b0), rail(t0), rail(t1), sill(b1)])
     inner(m, "pad", [sill(2.560), rail(2.330), (.525, 1.255, 2.54), (.680, .890, 3.05), (.720, .900, 2.98)])
-    for z0, z1 in ((1.490, 2.330), (2.330, 2.980)): inner(m, "lining", [sill(z0), sill(z1), (.772, .74, z1), (.772, .74, z0)]); inner(m, "lining", [(.772, .74, z0), (.772, .74, z1), (.735, .24, z1), (.735, .24, z0)])
+    for z0, z1 in ((1.490, 2.330), (2.330, 2.930)): inner(m, "lining", [sill(z0), sill(z1), (.772, .74, z1), (.772, .74, z0)]); inner(m, "lining", [(.772, .74, z0), (.772, .74, z1), (.735, .24, z1), (.735, .24, z0)])
     # Front doors: black rail, striped cloth, black lower half with a long pull handle and the window winder
     for s in (-1, 1):
         k = lambda x, y, z: (s * x, y, z); away = (s * 3, .7, 1.1)

@@ -32,6 +32,20 @@ class Flank:
         q = [r(z)[1] for r in self.rows]; k = next((k for k in range(1, self.n - 1) if y >= q[k]), self.n - 1); return (z, self.h[k - 1] + (self.h[k] - self.h[k - 1]) * (y - q[k - 1]) / (q[k] - q[k - 1]))
     def at(self, z, y): return self.place(*self.flat(z, y))
 
+def away(p, path):
+    """Distance of a spot from a line in the side view, and how far along the line its nearest place is (0 to 1)."""
+    best = (9, 0); n = len(path) - 1
+    for i, (a, b) in enumerate(zip(path, path[1:])):
+        dx, dy = b[0] - a[0], b[1] - a[1]; L = dx * dx + dy * dy or 1; t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L); d = math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+        if d < best[0]: best = (d, (i + t) / n)
+    return best
+def along(path, t): f = clamp(t) * (len(path) - 1); i = min(int(f), len(path) - 2); return lerp(path[i], path[i + 1], f - i)
+def within(p, loop):
+    hit = False
+    for a, b in zip(loop, loop[1:] + loop[:1]):
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]: hit = not hit
+    return hit
+
 class Bumper:
     """path: (x, z) from the middle of the car round the corner; profile: (distance outside it, y) from top to bottom; lean: function(y) -> how
     far the corner is pulled in at this height; low: function(x) -> height of the lower edge; end: function(y) -> z where it stops."""

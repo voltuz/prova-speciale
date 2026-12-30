@@ -15,6 +15,9 @@ public static class Textures
         return m;
     }
 
+    /// <summary>Car paint: like any other surface, but sky, horizon and ground show in it, and the sun as a highlight. That is what makes curves readable.</summary>
+    public static ShaderMaterial Paint(Color tint, Texture2D? tex) { var m = Material(tint, tex); m.SetShaderParameter("gloss", 1f); return m; }
+
     // A mud flap: UV.y runs from its bolts, 0, to its lower edge, 1. Each vertex goes to its place on a sheet that bends evenly from one angle to the other.
     const string Bend = """
         uniform vec4 hinge[4]; // for each wheel: middle, height and depth of the line it hangs from, and the length below it

@@ -59,9 +59,15 @@ def body():
     shut = [lip[-1]] + shut
     corner_r = [K.side_at(3.0, y) for y in (.825, .80, .765, .73, .695, .66, .625, .590)]                 # where side and tail meet
     side_back = [K.BACK_BASE[-1]] + [K.side_edge(z) for z in (2.78, 2.85, 2.93, 3.0)] + [K.side(3.0, a) for a in (lambda a, b: [a + (b - a) * k / 5 for k in range(1, 5)])(K.side_angle(K.side_edge(3.0)), K.side_angle(corner_r[0]))] + [corner_r[0]]
+    def roll(p):
+        """The edge of the wheel openings is rolled outwards a little, and fades into the bumpers and the sill."""
+        for (z0, yc, R), low, high_ in ((FA, (.172, .518), 1), (RA, (.590, .172), -1)):
+            d = math.hypot(p[2] - z0, p[1] - yc) - R
+            if -.003 < d < .024 and p[0] > .7: behind, ahead_ = low if high_ > 0 else low; end = behind if p[2] > z0 else ahead_; return (p[0] + .006 * (1 if d < .012 else (.024 - d) / .012) * clamp((p[1] - end - .02) / .08), p[1], p[2])
+        return p
     def arch(c, y0, y1, n):
         z0, yc, R = c; a0, a1 = math.asin((y0 - yc) / R), math.pi - math.asin((y1 - yc) / R); out = []      # from the rear end over the top to the front
-        for k in range(n + 1): a = a0 + (a1 - a0) * k / n; out.append(K.side_at(z0 + R * math.cos(a), yc + R * math.sin(a)))
+        for k in range(n + 1): a = a0 + (a1 - a0) * k / n; out.append(roll(K.side_at(z0 + R * math.cos(a), yc + R * math.sin(a))))
         return out
     SILL = .172
     arch_f, arch_r = arch(FA, SILL, .518, 17), arch(RA, .590, SILL, 18)
@@ -78,8 +84,9 @@ def body():
     crease = [at(z, y) for z, y in ((.47, .516), (.80, .523), (1.10, .530), (1.45, .538), (1.79, .546), (2.02, .550))]
     q = lambda loop: [at(*p) for p in loop]
     outline = shut + belt + side_back[1:] + corner_r[1:] + bumper_r + arch_r + [K.side_at(z, SILL) for z in (2.05, 1.9, 1.7, 1.5, 1.3, 1.1, .9, .75, .6, .48)] + arch_f + bumper_f + lampedge[:3:-1]
-    made = panel(m, outline, flat_side, from_side, [Region("seam", band(q(dense(door, .10)), .0075)), Region("seam", q(handle)), Region("paint", q(paddle), flank, .012, "seam"), Region("amber", q(lamp))],
-                 [crease, [(u, v + .012) for u, v in crease], [(u, v - .012) for u, v in crease]], .085, core, flank, sink=lambda p: V((-1, 0, 0)))
+    rolled = [[at(z0 + (R + d) * math.cos(a), yc + (R + d) * math.sin(a)) for a in (a0 + (a1 - a0) * k / 22 for k in range(23))] for (z0, yc, R), a0, a1 in ((FA, .02, 2.50), (RA, .92, 3.12)) for d in (.012, .024)]
+    made = panel(m, outline, flat_side, lambda u, v: roll(from_side(u, v)), [Region("seam", band(q(dense(door, .10)), .0075)), Region("seam", q(handle)), Region("paint", q(paddle), flank, .012, "seam"), Region("amber", q(lamp))],
+                 [crease, [(u, v + .012) for u, v in crease], [(u, v - .012) for u, v in crease], *rolled], .085, core, flank, sink=lambda p: V((-1, 0, 0)))
     m.shell += [k for k in made for p in [sum((m.verts[i] for i in m.faces[k]), V((0, 0, 0))) / len(m.faces[k])] if .33 < p.z < 2.80 and p.y > .19]
     # The rib along the doors stands out a little
     for i, p in enumerate(m.verts):

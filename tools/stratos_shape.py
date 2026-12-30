@@ -4,7 +4,7 @@ a second Alitalia car from above the rear corner. Cameras and points were worked
 several photos agree to about 5 mm. Scale: wheelbase 2.18 m. All tables describe the right-hand side. The wheels' centres are at .304.
 """
 import math
-from shapekit import Flank, clamp, lerp, smooth
+from shapekit import Flank, along, away, clamp, lerp, smooth, within
 
 # --- Flank, seven rows: top edge (wing crown, then window line), three on the shoulder, crease (at the nose the edge above the green), two below ---
 SIDE = Flank({
@@ -40,6 +40,52 @@ SIDE = Flank({
 FRONT_ARCH = [(.384, .262), (.366, .320), (.350, .380), (.335, .430), (.323, .460), (.306, .489), (.282, .519), (.261, .542), (.236, .564), (.186, .602), (.128, .633), (.062, .648), (.017, .652), (-.036, .650), (-.097, .636), (-.160, .605), (-.216, .555), (-.258, .504), (-.289, .446), (-.304, .387), (-.308, .330), (-.301, .287)]
 REAR_ARCH = [(2.552, .334), (2.530, .387), (2.497, .441), (2.455, .500), (2.405, .546), (2.337, .593), (2.273, .615), (2.195, .622), (2.120, .615), (2.040, .584), (1.968, .532), (1.904, .477), (1.885, .421), (1.855, .340), (1.825, .251)]
 CORNER = [(2.820, .612), (2.813, .530), (2.796, .489), (2.748, .442), (2.680, .387), (2.612, .347)]     # (z, y) where the flank meets the tail
+
+
+# --- The wing extensions of Group 4, separate parts on the real car (FIA form 640, extension 1/1V). Their outer edges (z, y) were traced on a
+# side view of a works type car, flattened through its solved camera. Behind, the extension is a round shoulder that drops into a sharp
+# valley, and the body goes on flat beyond it; in front it is a low plateau with a step. SIDE alone would melt both into one bulge.
+REAR_EDGE = [(2.622, .345), (2.610, .375), (2.592, .420), (2.565, .470), (2.530, .528), (2.495, .572), (2.455, .614), (2.400, .656), (2.330, .692), (2.250, .712), (2.150, .718), (2.070, .712), (2.000, .692), (1.940, .650), (1.900, .605), (1.866, .558)]
+REAR_LIP = REAR_ARCH[:12]                                                       # down to (1.904, .477), where the extension ends in a point above the splash plate
+PLATE = [(1.866, .558), (1.835, .545), (1.775, .470), (1.725, .400), (1.700, .330), (1.695, .254)]     # upper edge of the plate in front of the wheel
+FRONT_EDGE = [(.300, .560), (.294, .595), (.278, .635), (.250, .668), (.210, .692), (.150, .703), (.070, .702), (0, .694), (-.070, .679), (-.135, .655), (-.190, .618), (-.232, .572), (-.265, .515), (-.289, .446)]
+FRONT_LIP = FRONT_ARCH[5:19]
+_rear_zone, _plate_zone, _front_zone = REAR_LIP + REAR_EDGE[::-1], REAR_ARCH[11:] + PLATE[::-1], FRONT_LIP + FRONT_EDGE[::-1]
+class Flared(Flank):
+    def bare(self, z, y):
+        """The body behind the door as it would be without the extension: from where it is flat before it to where it is flat behind it."""
+        t = clamp((z - 1.66) / .99); a, b = [[r(q) for r in self.rows] for q in (1.66, 2.65)]; top = self.rows[0](z); up = top[1] - lerp(a[0], b[0], t)[1]
+        pts = [top] + [(u, v + up * max(0, 1 - k / 4)) for k, (u, v) in enumerate((lerp(p, q, t) for p, q in zip(a, b))) if k]; k = next((k for k in range(1, len(pts) - 1) if y >= pts[k][1]), len(pts) - 1)
+        (x0, y0), (x1, y1) = pts[k - 1], pts[k]; return x0 + (x1 - x0) * clamp((y - y0) / (y1 - y0)) if y0 != y1 else x0
+    def place(self, z, h):
+        p = Flank.place(self, z, h); x, y, _ = p; at = (z, y)
+        if 1.66 < z < 2.65:
+            flat = self.bare(z, y)
+            def shoulder():
+                a, s = away(at, REAR_LIP); b, _ = away(at, REAR_EDGE); lz, ly = along(REAR_LIP, s); lip = Flank.place(self, *self.flat(lz, ly))[0]; return flat + (lip - flat) * (1 - (a / max(a + max(b - .0045, 0), 1e-6)) ** 4)
+            if within(at, _rear_zone) or away(at, REAR_LIP)[0] < 1e-4: x = shoulder()
+            elif within(at, _plate_zone) or away(at, REAR_ARCH[11:])[0] < 1e-4:
+                a, s = away(at, REAR_ARCH[11:]); b, _ = away(at, PLATE); lz, ly = along(REAR_ARCH[11:], s); lip = Flank.place(self, *self.flat(lz, ly))[0]; x = flat + (lip - flat) * b / max(a + b, 1e-6)
+                near = away(at, (PLATE[0], REAR_LIP[-1]))[0]; x += (shoulder() - x) * clamp(1 - near / .010)
+            else: x = min(x, flat) if away(at, REAR_EDGE)[0] > .30 else flat
+            return (x, y, z)
+        if -.36 < z < .36:
+            b, s = away(at, FRONT_EDGE); k = clamp((.80 - s) / .50); high = k * k * (3 - 2 * k) * clamp(s / .04 + .4) * clamp((self.rows[0](z)[1] - y) / .012)
+            if high <= 0: return p
+            a, _ = away(at, FRONT_LIP)
+            if within(at, _front_zone): o = .009 * (a / max(a + b, 1e-6)) ** 2
+            else: o = .009 - .021 * b / .006 if b < .006 else -.012 * (1 - clamp((b - .006) / .060)) ** 1.5
+            e = .004; u, v = [[q - r for q, r in zip(Flank.place(self, *f), Flank.place(self, *g))] for f, g in (((z + e, h), (z - e, h)), ((z, h + e), (z, h - e)))]
+            n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]); l = math.hypot(*n) * (1 if n[0] >= 0 else -1) or 1; return tuple(c + k / l * o * high for c, k in zip(p, n))
+        return p
+    def edges(self):
+        """Lines in flat coordinates that the mesh needs so that these edges are edges."""
+        across = lambda a, b, t, n=30: [lerp(along(a, k / n), along(b, k / n), t) for k in range(n + 1)]; out = [across(REAR_LIP, REAR_EDGE, t) for t in (.35, .6, .78, .91, 1)]
+        out += [PLATE, [PLATE[0], REAR_LIP[-1]], [(z - .010, y - .003) for z, y in (PLATE[0], REAR_LIP[-1])]]
+        out += [across(FRONT_LIP, FRONT_EDGE, .5), [along(FRONT_EDGE, .8 * k / 26) for k in range(27)]]; mid = [along(FRONT_EDGE, .8 * k / 26) for k in range(27)]; push = []
+        for i, q in enumerate(mid): a, b = mid[max(i - 1, 0)], mid[min(i + 1, len(mid) - 1)]; dx, dy = b[0] - a[0], b[1] - a[1]; l = math.hypot(dx, dy); push.append((q[0] - dy / l * -.0065, q[1] + dx / l * -.0065))
+        return [[self.flat(*q) for q in l] for l in out + [push]]
+SIDE = Flared({z: [f(z) for f in SIDE.rows] for z in SIDE.z})
 
 # --- Nose and bonnet ---
 LEAD = smooth([(0, -.876), (.20, -.872), (.36, -.858), (.48, -.838), (.60, -.812), (.67, -.782), (.717, -.743)])        # front edge seen from above, at y .411

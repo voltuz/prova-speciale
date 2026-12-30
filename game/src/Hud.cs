@@ -111,7 +111,7 @@ public partial class Hud : Control
             bool silent = wheel && controls.WheelSilent; Color c = ok ? Look.Good : silent ? Look.Soft : wheel ? Look.Bad : Look.Gold; var at = new Vector2(x + 32, mid);
             DrawRect(new Rect2(x, y + 14, 1, High - 26), Look.Line); DrawArc(at, 22, 0, Mathf.Tau, 40, new Color(1, 1, 1, 0.13f), 3.5f, true); float ring = wheel ? silent || ok ? 0 : Mathf.Clamp(value / 360, -1, 1) : Mathf.Clamp(value / 0.5f, 0, 1);
             if (ok) DrawArc(at, 22, 0, Mathf.Tau, 40, c, 3.5f, true); else if (Mathf.Abs(ring) > 0.02f) DrawArc(at, 22, -Mathf.Pi / 2, -Mathf.Pi / 2 + ring * Mathf.Tau, 40, c, 3.5f, true);
-            if (wheel) Rim(at, 26, value, c); else Icons.Draw(this, icon, at, 25, c);
+            if (wheel) Rim(at, 26, value, c); else Icons.Draw(this, icon, at, icon == "handbrake" ? 32 : 25, c);
             Look.Title(this, x + 62, mid - 1, name, 14, Look.White); if (ok) Icons.Draw(this, "check", new(x + 68, mid + 11), 12, c); Look.Text(this, x + (ok ? 77 : 62), mid + 15, ok ? wheel ? "straight" : "held" : todo, 11, c, HorizontalAlignment.Left, Each - 62);
             x += Each;
         }

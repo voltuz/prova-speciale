@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Prova Speciale"
-config/version="0.21.0"
+config/version="0.22.0"
 config/icon="res://branding/icon.png"
 config/windows_native_icon="res://branding/icon.ico"
 config/use_custom_user_dir=true

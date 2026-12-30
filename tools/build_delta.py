@@ -62,7 +62,7 @@ def body():
     front_grip, rear_grip = grip(1.268, 1.449, .801, .867), grip(2.217, 2.397, .818, .888)
     lamp = [(.327 + .0165 * math.cos(math.tau * k / 10), .797 + .0145 * math.sin(math.tau * k / 10)) for k in range(10)]
     slot = [(.398, .711), (.417, .713), (.411, .592), (.386, .592)]
-    lines = [[(S.z[0] + .02 + k * .09, h) for k in range(42)] for h in S.h[1:-1]] + [[(z, S.h[k] + s * .012) for z in (.45, .7, 1.0, 1.3, 1.6, 1.9, 2.1)] for k in (4,) for s in (-1, 1)]
+    lines = [[(S.z[0] + .02 + k * .09, h) for k in range(42)] for h in S.h[1:-1]] + [[(z, S.h[k] + s * .012) for z in (.45, .7, 1.0, 1.3, 1.6, 1.9, 2.1)] for k in (4,) for s in (-1, 1)] + [[(z, S.h[k] + (S.h[k + 1] - S.h[k]) * t) for k in (2, 3, 4, 5) for t in (0, .5)] + [(z, S.h[6])] for z in (.375, .395)]
     outline = shut + belt[1:] + corner[1:] + bumper_r + arch_r + sill + arch_f + bumper_f + nose_edge[::-1]
     made = panel(m, outline, flat_side, from_side, [Region("seam", band(q(dense(door, .10)), SEAM)), Region("seam", band(q(split), SEAM)), Region("seam", band(q(back), SEAM)), *front_grip, *rear_grip, Region("amber", q(lamp)), Region("well", q(slot), None, .015, "black")],
                  lines, .085, core, flank, sink=inward)

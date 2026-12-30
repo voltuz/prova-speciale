@@ -69,7 +69,8 @@ public static class Icons
         ["lamp_off"] = "<path d='M27 10h4a14 14 0 0 1 0 28h-4c-3-9-3-19 0-28z'/>",
         ["lamp_dipped"] = "<path d='M27 10h4a14 14 0 0 1 0 28h-4c-3-9-3-19 0-28z'/><path d='M19 12 6 17M17.5 20 4.500 25M17.5 28 4.500 33M19 36 6 41'/>",
         ["lamp_full"] = "<path d='M27 10h4a14 14 0 0 1 0 28h-4c-3-9-3-19 0-28z'/><path d='M19 12H6M17.5 20h-13M17.5 28h-13M19 36H6'/>",
-        ["handbrake"] = "<path d='M5 41h32M14 41l5-11'/><path d='M17 27 34 7a4.2 4.2 0 0 1 6.5 5.300L23 32z'/><path d='M36 5l3-2'/>",
+        // Solid, unlike the others: the shape the player chose. The gaps are wide enough to survive at its small size.
+        ["handbrake"] = "<g transform='translate(-6 1.1) scale(.0568)' fill='white' stroke='none'><path d='M138 683C141 655 155 631 176 616L408 451 472 470C502 480 520 505 520 535V683z'/><path d='M436 438 607 313 643 362 505 462C497 455 488 453 480 451z'/><path d='M613 288 826 132C836 125 848 127 855 135L887 178C893 188 891 200 882 207L669 364z'/><path d='M869 126 881 118C888 113 897 114 902 121L915 139C920 146 919 156 912 161L900 170z'/></g>",
         ["check"] = "<path d='M9 25l10 10 20-22'/>",
         ["clutch"] = "<path d='M18 5v13M13 18h10l3 22H10z'/><path d='M34 14v20M28.5 28.5 34 34l5.5-5.5'/>",
         ["help"] = "<path d='M24 5 7 11v12c0 11 7 17 17 21 10-4 17-10 17-21V11zM16 24l6 6 11-12'/>",

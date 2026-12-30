@@ -66,7 +66,7 @@ def body():
     side_lamp = [(-.382 + .050 * math.cos(math.tau * k / 14) * (1 if math.cos(math.tau * k / 14) > 0 else 1), .486 + .0125 * math.sin(math.tau * k / 14)) for k in range(14)]
     side_rim = [(-.382 + .057 * math.cos(math.tau * k / 14), .485 + .018 * math.sin(math.tau * k / 14)) for k in range(14)]
     crease = [(S.z[0] + .02 + k * .085, S.h[4]) for k in range(42)]
-    lines = [[(S.z[0] + .02 + k * .085, h) for k in range(42)] for h in S.h[1:-1]] + [[(z, S.h[4] + s * .010) for z in (.45, .7, 1.0, 1.3, 1.6)] for s in (-1, 1)]
+    lines = [[(S.z[0] + .02 + k * .085, h) for k in range(42)] for h in S.h[1:-1]] + [[(z, S.h[4] + s * .010) for z in (.45, .7, 1.0, 1.3, 1.6)] for s in (-1, 1)] + S.edges()
     outline = crown + belt[1:] + deckline[1:] + fin + under + corner + arch_r + sill + arch_f + chin + snout[::-1]
     made = panel(m, outline, flat_side, from_side, [Region("well", band(q(dense(door, .08)), .008)), Region("well", band(q(cover_), .010)), Region("black", q(grip)), Region("metal", q(paddle), None, .010, "black"), Region("black", q(side_rim)), Region("amber", q(side_lamp))],
                  lines, .080, core, flank, sink=inward)
