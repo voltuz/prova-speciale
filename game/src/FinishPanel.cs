@@ -17,7 +17,7 @@ public partial class FinishPanel : MenuBase
 
     readonly List<MenuRow> _rows = []; readonly VBoxContainer _list = new(); readonly Card _card = new();
     readonly PromptLabel _help = new("", 13);
-    string _tyres = "";
+    string _tyres = ""; MenuRow? _last;
     public override IReadOnlyList<MenuRow> Rows => _rows;
     public BoardCard Board { get; } = new();
 
@@ -50,10 +50,10 @@ public partial class FinishPanel : MenuBase
             Add(new ButtonRow("Watch the replay", () => Watch(), mark: "replay"));
             Add(new ButtonRow("Main menu", () => Home(), mark: "home"));
         }
-        void Add(MenuRow row) { _rows.Add(row); _list.AddChild(row); }
+        void Add(MenuRow row) { row.FocusEntered += () => _last = row; _rows.Add(row); _list.AddChild(row); }
         if (over) Board.Show("Rally", $"all {Rally!.Route.Length} stages, total time", RallyBoard!.List, RallyPlace);
         else Board.Show(Stages.Find(Run.World.Id).Title, "your ten best", Run.Board.List, Run.Place);
-        VisibilityChanged += () => { LetGo(); if (Visible) FocusFirst(); };
+        VisibilityChanged += () => { LetGo(); if (Visible) (_last ?? _rows[0]).GrabFocus(); }; // the pause menu was over it
         Arrange(); FocusFirst();
     }
 

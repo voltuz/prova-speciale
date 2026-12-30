@@ -26,6 +26,7 @@ public partial class Main : Node3D
     public Menu Menu => _menu;
     public FinishPanel? Finish => _finish;
     public Replay? Replaying => _replay;
+    public FpsMeter Fps { get; private set; } = null!;
     public StageRun? Run => _run;
     public Session? Driving => _session;
     public Rally? Rallying => _rally;
@@ -86,6 +87,8 @@ public partial class Main : Node3D
         ui.AddChild(rect);
         rect.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(new Picture(_post));
+        AddChild(Fps = new FpsMeter { Settings = _settings });
+        AddChild(new Pointer { Driving = () => _session != null && !_leaving && !GetTree().Paused && _finish is not { Visible: true } });
         if (_session == null) { BuildMenu(ui); return; }
 
         var world = new Node3D { ProcessMode = ProcessModeEnum.Pausable };

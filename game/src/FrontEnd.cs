@@ -85,11 +85,11 @@ public partial class FrontEnd : MenuBase
     /// <summary>Chooses the stage for time trials from somewhere else, such as its leaderboard.</summary>
     public void PickStage(string id) => _trial = Settings.Track = id;
 
-    /// <summary>Takes the stage or car chosen on a screen, remembers it and goes back to the mode, ready to start.</summary>
+    /// <summary>Takes the stage or car chosen on a screen, remembers it and goes back to the card the player came from.</summary>
     public void Choose()
     {
         if (Track != _before.track) Settle();
-        Settings.Track = _trial; Settings.FreeTrack = _free; Settings.Car = _car.Id; Open(Screen.Drive);
+        Settings.Track = _trial; Settings.FreeTrack = _free; Settings.Car = _car.Id; Open(Screen.Drive, true);
     }
 
     protected override void Back()

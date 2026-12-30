@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.0 (2026-12-30)
+- **Show FPS:** a new line in the picture settings shows the frame rate in the top left corner, in the menus and while driving. It is off by default.
+- **Mouse:** it disappears after two still seconds of driving, and at once when you use a controller or a steering wheel, in the menus too. Moving it brings it back. A desk shaking from force feedback or a pedal that is never quite still makes no difference.
+- **Fixed:** after choosing a stage or a car, the selection stays on that card instead of jumping to Start. It also stays where it was on the results when the pause menu closes over them.
+
 ## 0.16.1 (2026-12-30)
 - **Loading:** stages load faster, Colle della Ronda in less than half the time.
 - **Less work for the processor while driving:** the pictures of the pace notes are only drawn again when the note changes, no longer in every frame. They look the same.

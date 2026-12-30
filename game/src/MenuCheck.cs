@@ -163,6 +163,24 @@ public partial class MenuCheck : Node
         Expect(front.BoardCard.Shown == 1 && board.List.Count == 1 && board.List[0].Time == 171.25f && board.List[0].Date == day && board.List[0].Abs == null, $"the best time of 0.1.2 is on the leaderboard, {StageRun.Format(board.List[0].Time)} from {board.List[0].Date:yyyy-MM-dd}");
         await Tap(JoyButton.A); Expect(front.Now == FrontEnd.Screen.Drive && Focused?.State == "Start" && front.Choice == new Session(Mode.Trial, falco, "tarmac"), $"accept there chooses that stage, ready to start: {front.Choice}");
 
+        // Whoever goes back finds the selection where it was: out of every door of every mode, by choosing and by turning round.
+        {
+            string moved = ""; int doors = 0; var was = (front.Track, front.Car, front.Mode);
+            foreach (var mode in Enum.GetValues<Mode>())
+            {
+                front.Open(FrontEnd.Screen.Home); front.Enter(mode); if (Focused?.State != "Start") moved += $" {mode} opens on {Focused?.State};";
+                foreach (string door in ((CardRow)front.Rows[0]).Names.ToArray())
+                    foreach (bool choose in new[] { true, false })
+                    {
+                        await Pick(door); if (front.Now == FrontEnd.Screen.Drive) moved += $" {door} stays shut;"; bool settings = front.Now == FrontEnd.Screen.Ready; await Tap(choose && !settings ? JoyButton.A : JoyButton.B); doors++;
+                        if (front.Now != FrontEnd.Screen.Drive || Focused?.State != door) moved += $" {mode}, {door}, {(choose ? "chosen" : "left")}: {Focused?.State};";
+                    }
+                await Tap(JoyButton.B); if (Focused?.State != FrontEnd.ModeName(mode)) moved += $" back from {mode} to {Focused?.State};";
+            }
+            foreach (string tile in new[] { "Leaderboards", "Settings" }) { await Pick(tile); await Tap(JoyButton.B); doors++; if (front.Now != FrontEnd.Screen.Home || Focused?.State != tile) moved += $" back from {tile} to {Focused?.State};"; }
+            Expect(moved == "" && doors == 18, $"going back leads to the same card, {doors} ways tried{moved}"); front.Open(FrontEnd.Screen.Home); front.Enter(was.Mode); front.Track = was.Track; front.Car = was.Car; Prompts.Settings.Tyres.Clear();
+        }
+
         // --- Time trial ---
         // Stage and car are chosen apart from each other, and Back leaves everything as it was.
         await Pick("Car"); await Pick("Delta"); bool delta = front.Now == FrontEnd.Screen.Drive && front.Choice.Car == "delta"; await Pick("Stage"); await Pick("PS3"); delta &= front.Choice is { Car: "delta" } at3 && at3.Track == Stages.All[2].Id; await Tap(JoyButton.B); await Pick("Free drive"); await Pick("Stage"); await Pick("Test area"); delta &= front.Choice is { Car: "delta", Track: Stages.Test, Tyres: "gravel" };
@@ -199,6 +217,18 @@ public partial class MenuCheck : Node
         Expect(ghost == "Off" && wide == "" && noTyres, $"the settings menu knows that the ghost was turned off elsewhere: {ghost}; no category reaches under the panel beside it{wide}; none has tyres");
         double load = await Leave("Start");
         Expect(Current.Driving == new Session(Mode.Trial, falco, fitted, "stratos", 21) && Mathf.Abs(Current.Sky.Hour - 21) < 0.01 && fitted == "gravel" && shown == fitted && Current.Car.Setup == fitted && Current.Run is { State: StageRun.Phase.Waiting }, $"time trial starts on {Current.Driving?.Track} with {Current.Car.Setup} tyres after {load:F1} s");
+        // The mouse goes away when it is still or something else is used, but not for good.
+        {
+            string wrong = ""; var spot0 = new Vector2(300, 200); void At0(Vector2 p) => Input.ParseInputEvent(new InputEventMouseMotion { Position = p, GlobalPosition = p, Relative = new(1, 0) }); void Axis0(int device, float v) => Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = JoyAxis.RightX, AxisValue = v });
+            void Must(bool hidden, string when) { if (Pointer.Hidden != hidden) wrong += $" {(hidden ? "still there" : "gone")} {when};"; }
+            At0(spot0); await Frames(2); At0(spot0 += new Vector2(40, 0)); await Wait(1.5); Must(false, "after a moment"); await Wait(0.8); Must(true, "after two seconds");
+            for (int i = 0; i < 20; i++) { At0(spot0 + new Vector2(i % 2 * 3, 0)); await Frames(1); } Must(true, "when the desk shakes"); At0(spot0 += new Vector2(40, 0)); await Frames(2); Must(false, "after moving it");
+            foreach (float v in new[] { 0.03f, -0.03f, 0.05f }) { Axis0(9, v); await Frames(1); } Must(false, "with a pedal at rest"); Axis0(9, 0.5f); await Frames(2); Must(true, "when the wheel turns"); Axis0(9, 0);
+            await Tap(JoyButton.Start); Must(true, "in the menu opened with the gamepad"); At0(spot0 += new Vector2(40, 0)); await Wait(3); Must(false, "in a menu, however long it is still"); await Tap(JoyButton.DpadDown); Must(true, "in a menu once the gamepad is used"); await Tap(JoyButton.DpadUp); await Tap(JoyButton.B);
+            Expect(wrong == "", $"the mouse hides after two still seconds of driving, or when a gamepad or wheel is used, and comes back when it is moved{wrong}");
+            bool no = !Current.Fps.Visible; Prompts.Settings.ShowFps = true; var real = System.Diagnostics.Stopwatch.StartNew(); int drawn = 0; while (real.Elapsed.TotalSeconds < 1.2) { await Frames(1); drawn++; }
+            float rate = drawn / 1.2f; int says = Current.Fps.Shown; bool yes = Current.Fps.Visible; Prompts.Settings.ShowFps = false; await Frames(2); Expect(no && yes && !Current.Fps.Visible && says > rate * 0.6f && says < rate * 1.6f, $"the frame rate is shown when it is switched on: {says}, counted {rate:F0}");
+        }
         // On the start line, with a pretend wheel that is still turned by a full turn, and a clutch the player works.
         {
             var set = Prompts.Settings; var go = Current.Run!; var hands = Current.Car.Controls; const int rig = 9; Binding.PretendWheel = rig; set.Bindings[Controls.Wheel] = [new() { Kind = BindKind.Axis, Device = Binding.GuidOf(rig), Code = 0, From = 0, To = 1 }]; set.AutoClutch = false; Binding.Forget(rig);
@@ -219,8 +249,8 @@ public partial class MenuCheck : Node
         float rolling = _pushed.after; Expect(rolling == 0, $"the steering wheel is left alone once the car drives itself after the finish: force up to {_pushed.before:F2} before, {rolling:F2} after");
         await Pick("Watch the replay"); bool watching = Current.Replaying is { Tv: not null } && !end!.Visible && Current.Camera.View == Replay.TvView && !GetTree().Paused; await Key(Godot.Key.C); int other = Current.Camera.View; await Tap(JoyButton.A); bool waits = Current.Replaying!.Paused; await Tap(JoyButton.B);
         Expect(watching && other == 0 && waits && Current.Replaying == null && end!.Visible && Focused?.State == "Watch the replay" && Settings.Load() is { ReplayView: 0, View: 0 }, "the replay opens from the results, its camera changes and is remembered apart from the driving one, the pad pauses it, and Circle leads back to the same row");
-        await Tap(JoyButton.Start); bool paused = GetTree().Paused && Current.Menu.Visible && !end!.Visible; await Tap(JoyButton.B);
-        Expect(paused && end!.Visible && !GetTree().Paused, "the pause menu opens over the result and closes again");
+        await Tap(JoyButton.Start); bool paused = GetTree().Paused && Current.Menu.Visible && !end!.Visible; await Tap(JoyButton.B); string held = Focused?.State ?? ""; await Pick("Main menu", false); await Tap(JoyButton.Start); await Tap(JoyButton.B);
+        Expect(paused && end!.Visible && !GetTree().Paused && held == "Watch the replay" && Focused?.State == "Main menu", $"the pause menu opens over the result and closes again, and the selection stays: {held}, {Focused?.State}");
         Current.Sky.Set(23); await Pick("Drive it again"); await Frames(4); bool ownAgain = Current.Car.Controls.Takeover == null;
         Expect(Mathf.Abs(Current.Sky.Hour - 21) < 0.01, "a new start goes back to the chosen hour");
         // The run just driven has a ghost now, but it was turned off before the start. The car stands still, so a ghost would soon be seen.
