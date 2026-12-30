@@ -950,6 +950,36 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         Vector3 Go() { var r = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel), 15); r.Run(6, q => new CarInput { Throttle = 0.8f, Steer = 0.2f * MathF.Sin(q.Time * 2) }); return r.S.Position; }
         return (Go() == Go(), "identical");
     }),
+    ("GitHub's answer about a release is understood, and versions compare as numbers", () =>
+    {
+        string Answer(string tag, string digest) => $$"""{"tag_name":"{{tag}}","body":"- **Fast:** {x}\r\n- slow","assets":[{"id":5,"name":"notes.txt","size":3,"digest":null},{"id":972018608,"name":"game.zip","size":91630440,"digest":{{digest}}}]}""";
+        bool Refuses(string json) { try { GameRelease.Parse(json); return false; } catch (FormatException) { return true; } }
+        var r = GameRelease.Parse(Answer("v0.14.0", "\"sha256:ab\"")); bool order = GameRelease.Number("0.14.0") > GameRelease.Number("0.9.12") && GameRelease.Number("v0.13.2") == GameRelease.Number("0.13.2") && GameRelease.Number("1.0.0") > r.Version;
+        bool strict = Refuses(Answer("v0.14.0", "null")) && Refuses(Answer("latest", "\"sha256:ab\"")) && Refuses("{}") && Refuses("<html>") && Refuses("""{"tag_name":"v1.0.0","body":null,"assets":[]}""");
+        return (r is { Name: "0.14.0", Asset: "972018608", Size: 91630440, Sha256: "ab" } && r.News(99) == "- Fast: (x)\n- slow" && r.News(9) == "- Fast ..." && order && strict, $"{r.Name}, asset {r.Asset}; order {order}, refuses nonsense {strict}");
+    }),
+    ("an update replaces the game only when the download is right, and puts the old one back if it can't", () =>
+    {
+        string dir = Path.Combine(Path.GetTempPath(), $"ps_update_{Guid.NewGuid():N}"), exe = Path.Combine(dir, "Prova Speciale.exe"), readme = Path.Combine(dir, "README.txt"); Directory.CreateDirectory(dir);
+        try
+        {
+            void Old(string text) { File.WriteAllText(exe, "old"); File.WriteAllText(readme, text); }
+            var files = new UpdateFiles(exe);
+            GameRelease Fetch(params string[] names)
+            {
+                files.Prepare(); using (var z = System.IO.Compression.ZipFile.Open(files.Zip, System.IO.Compression.ZipArchiveMode.Create)) foreach (string n in names) { using var w = new StreamWriter(z.CreateEntry(n).Open()); w.Write("new"); }
+                byte[] b = File.ReadAllBytes(files.Zip); return new(new(9, 0, 0), "", "1", b.Length, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(b)).ToLowerInvariant());
+            }
+            bool Fails(Action a) { try { a(); return false; } catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { return File.ReadAllText(exe) == "old"; } }
+            Old("Prova Speciale 1\r\n"); var good = Fetch("Prova Speciale.exe", "README.txt"); bool sum = Fails(() => files.Unpack(good with { Sha256 = new string('0', 64) })), size = Fails(() => files.Unpack(good with { Size = 5 }));
+            bool empty = Fails(() => files.Unpack(Fetch("README.txt"))), outside = Fails(() => files.Unpack(Fetch("../stray.exe", "Prova Speciale.exe"))) && !File.Exists(Path.Combine(dir, "stray.exe"));
+            files.Unpack(Fetch("Prova Speciale.exe", "README.txt")); files.Swap(); bool swapped = File.ReadAllText(exe) == "new" && File.ReadAllText(exe + ".old") == "old" && File.ReadAllText(readme) == "new" && files.Clean() && Directory.GetFileSystemEntries(dir).Length == 2;
+            Old("my own notes"); files.Unpack(Fetch("Prova Speciale.exe", "README.txt")); files.Swap(); bool spared = File.ReadAllText(readme) == "my own notes" && files.Clean();
+            Old(""); files.Unpack(Fetch("Prova Speciale.exe")); bool back; using (File.Open(Path.Combine(exe + ".update", "new", "Prova Speciale.exe"), FileMode.Open, FileAccess.Read, FileShare.Read)) back = Fails(files.Swap) && !File.Exists(exe + ".old");
+            return (sum && size && empty && outside && swapped && spared && back, $"wrong checksum {sum}, wrong size {size}, no game inside {empty}, paths outside {outside}, swapped {swapped}, other texts spared {spared}, put back {back}");
+        }
+        finally { Directory.Delete(dir, true); }
+    }),
 };
 
 var clock = Stopwatch.StartNew();

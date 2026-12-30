@@ -15,6 +15,7 @@ public partial class FrontEnd : MenuBase
     public Showroom Room = null!;
     public Action<Session> Go = _ => { };
     public Action OpenSettings = () => { };
+    public Action OpenUpdates = () => { };
     public Action Quit = () => { };
 
     /// <summary>The pictures behind the screens.</summary>
@@ -61,12 +62,15 @@ public partial class FrontEnd : MenuBase
         Room.View = screen switch { Screen.Car => Showroom.Shot.Car, Screen.Home or Screen.Drive => Showroom.Shot.Home, _ => Showroom.Shot.Far };
         _screen = screen switch { Screen.Home => new HomeScreen { From = from }, Screen.Drive => new DriveScreen { From = returning ? from : Screen.Home }, Screen.Stages => new StageScreen(), Screen.Car => new CarScreen(), Screen.Ready => new ReadyScreen(), _ => new BoardScreen() };
         _screen.F = this; _hold.AddChild(_screen);
-        foreach (var row in Rows) row.FocusEntered += () => _last = row;
+        foreach (var row in Rows) Remember(row);
         string mode = ModeName(Mode), stage = Mode == Mode.Rally ? $"{Stages.All.Length} stages" : Stages.Find(Track).Name;
         _frame.Show(screen switch { Screen.Drive => mode.ToUpperInvariant(), Screen.Stages => "STAGE", Screen.Car => "CAR", Screen.Ready => "TYRES AND TIME", Screen.Boards => "LEADERBOARDS", _ => "" },
             screen switch { Screen.Stages => $"{mode}, {_car.Name}", Screen.Car or Screen.Ready => $"{mode}, {stage}", _ => "" });
         if (Visible) Rows[_screen.First].GrabFocus(); else _last = Rows[_screen.First];
     }
+
+    /// <summary>The menu comes back to the row that had the focus last.</summary>
+    public void Remember(MenuRow row) => row.FocusEntered += () => _last = row;
 
     public static string ModeName(Mode m) => m switch { Mode.Trial => "Time trial", Mode.Rally => "Rally", _ => "Free drive" };
     string Key => Mode == Mode.Rally ? "rally" : Track;

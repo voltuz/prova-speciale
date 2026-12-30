@@ -19,7 +19,17 @@ public partial class HomeScreen : MenuScreen
         Add(new CardRow([.. Modes.Select(m => FrontEnd.ModeName(m.mode))], Array.FindIndex(Modes, m => m.mode == F.Mode), Card, null, i => F.Enter(Modes[i].mode)) { Grow = 0.22f, Dim = 0.4f, Gap = 12, Quiet = true }, () => new(X0, 230, Wide, 128));
         Add(new CardRow([.. Tiles.Select(t => t.name)], 0, Tile, null, i => { switch (i) { case 0: F.Open(FrontEnd.Screen.Boards); break; case 1: F.OpenSettings(); break; default: F.Quit(); break; } }) { Dim = 0.2f, Grow = 0.08f, Gap = 12, Quiet = true }, () => new(X0, 370, Wide, 70));
         First = From == FrontEnd.Screen.Boards ? 1 : 0;
+        Tell();
     }
+
+    bool _told;
+    /// <summary>A newer version was found, perhaps while this screen was already up. What has the focus keeps it.</summary>
+    void Tell()
+    {
+        if (_told || Updater.Shared.Now is not { Step: Updater.Step.Available or Updater.Step.Loading or Updater.Step.Ready, Found: { } found }) return;
+        _told = true; var sign = Add(new UpdateSign(found.Name, F.OpenUpdates), () => new(X0, 180, 236, 28)); Rows.Remove(sign); Rows.Insert(0, sign); First++;
+    }
+    public override void _Process(double delta) { base._Process(delta); if (!_told && F.Visible) { Tell(); if (_told) { Arrange(); F.Remember(Rows[0]); } } }
 
     static void Card(CardRow c, int i, Rect2 r, float on)
     {

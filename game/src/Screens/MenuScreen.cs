@@ -33,7 +33,7 @@ public abstract partial class MenuScreen : Control
 
     protected T Add<T>(T row, Func<Rect2> place) where T : MenuRow { Rows.Add(row); Put(row, place); return row; }
     protected void Put(Control what, Func<Rect2> place) { _placed.Add((what, place)); AddChild(what); }
-    void Arrange() { foreach (var (what, place) in _placed) { var r = place(); what.Position = r.Position; what.Size = r.Size; } QueueRedraw(); }
+    protected void Arrange() { foreach (var (what, place) in _placed) { var r = place(); what.Position = r.Position; what.Size = r.Size; } QueueRedraw(); }
     /// <summary>Something else was chosen: draw it, fading in.</summary>
     protected void Renew() { _since = 0; QueueRedraw(); }
 

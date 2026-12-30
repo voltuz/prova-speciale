@@ -32,7 +32,7 @@ public partial class Menu : MenuBase
     PromptLabel _help = null!;
     Label _ffbStatus = null!;
     readonly Side _side = new(); readonly TabList _list = new();
-    static readonly Dictionary<string, string> TabIcons = new() { ["Stage"] = "flag", ["Driving"] = "helmet", ["Setup"] = "wrench", ["Controls"] = "pad", ["Wheel"] = "drive", ["Picture"] = "picture", ["Sound"] = "sound" };
+    static readonly Dictionary<string, string> TabIcons = new() { ["Stage"] = "flag", ["Driving"] = "helmet", ["Setup"] = "wrench", ["Controls"] = "pad", ["Wheel"] = "drive", ["Picture"] = "picture", ["Sound"] = "sound", ["Updates"] = "update" };
     string TabName(int i) => _tabs.GetTabTitle(i);
     bool Driven => Stage.Length > 0;
 
@@ -106,6 +106,12 @@ public partial class Menu : MenuBase
         Slider(sound, "Exhaust pops", 0, 1, Settings.Pops, v => Settings.Pops = v, 0.05f, "flame", "Burble and bangs from the exhaust when you lift off.");
         Slider(sound, "Co-driver", 0, 1, Settings.CoDriver, v => Settings.CoDriver = v, 0.05f, "voice", "How loud he reads the pace notes. All the way down turns him off.");
         Row(sound, new ChoiceRow("Pace notes", ["Late", "Normal", "Early"], Settings.CallEarly, i => { Settings.CallEarly = i; Changed(); }) { Icon = "note", About = "How long before a bend he calls it. He follows your speed in any case." });
+
+        if (!Driven) // never during a drive: the game restarts
+        {
+            var updates = Page("Updates");
+            Row(updates, new UpdateRow(() => { Settings.Save(); GetTree().Quit(); })); updates.AddChild(new UpdateNews());
+        }
 
         foreach (var (text, action) in Driven ? new (string, Action)[] { ("Drive", () => Resume()), ("Quit", () => { Settings.Save(); GetTree().Quit(); }) } : [("Back", () => Resume())])
         {

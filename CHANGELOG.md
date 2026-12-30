@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0 (2026-12-30)
+- **The game updates itself.** At every start it looks on GitHub for a newer version, in the background. If there is one, the first screen says so.
+- **Settings, Updates:** shows what is new and fetches it with one press. The game then closes and starts again as the new version. Settings, best times and ghosts stay. If anything goes wrong, the version you have stays as it is.
+- It uses the GitHub login of this PC (`gh auth login`), since the repository is private.
+
 ## 0.13.2 (2026-12-30)
 - **The Delta and the Stratos look like the real cars.** Both bodies are new, measured from photos like the Impreza's: Auriol's number 3 Delta at Goodwood and the works Alitalia Stratos at Villa d'Este. Seen from the same place, their outlines lie on the photos.
 - **Delta:** wide grille and lamps, flat doors between flared arches, lower window line, longer rear doors, the real rear wing, tail lamps, mirrors and roof flap, a bonnet without vents, slotted wheels.

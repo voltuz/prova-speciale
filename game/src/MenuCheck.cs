@@ -107,11 +107,12 @@ public partial class MenuCheck : Node
 
         Prompts.Settings.Tyres.Clear(); front.Open(FrontEnd.Screen.Home); // forget what was tried on the way
         int clicks = MenuSound.Count; await Pick("Settings");
-        Expect(Current.Menu.Visible && !front.Visible && Current.Menu.Tabs == 6, $"Settings opens the {Current.Menu.Tabs} settings tabs"); string gears = Focused!.State;
+        Expect(Current.Menu.Visible && !front.Visible && Current.Menu.Tabs == 7, $"Settings opens the {Current.Menu.Tabs} settings tabs"); string gears = Focused!.State;
         await Tap(JoyButton.A); await Tap(JoyButton.B);
         Expect(front.Visible && !Current.Menu.Visible && Focused?.State == "Settings" && Settings.Load().AutoGears != (gears == "On"), "a change there is saved, and Circle returns to the same row");
         Expect(MenuSound.Count >= clicks + 4, "moving, accepting and going back click");
         await Tap(JoyButton.B); Expect(Focused?.State == "Quit", "Circle on the first screen only points at Quit");
+        await TryUpdate(front, folder);
 
         front.Open(FrontEnd.Screen.Home); await Frames(3); var tiles = (CardRow)front.Rows[^1]; var target = GetViewport().GetScreenTransform() * (tiles.GlobalPosition + tiles.Place(0).GetCenter());
         Input.ParseInputEvent(new InputEventMouseMotion { Position = target, GlobalPosition = target, Relative = new(5, 5) }); await Frames(3); bool pointed = Focused == tiles && tiles.Index == 0;
@@ -247,6 +248,42 @@ public partial class MenuCheck : Node
         GetTree().Quit(_failed == 0 ? 0 : 1);
     }
 
+    /// <summary>A newer version from a pretend GitHub: seen on the first screen, fetched and put in place. Then what happens when that fails.</summary>
+    async Task TryUpdate(FrontEnd front, string folder)
+    {
+        string home = Path.Combine(folder, "game"), exe = Path.Combine(home, "Prova Speciale.exe"), started = ""; Directory.CreateDirectory(home); File.WriteAllText(exe, "old");
+        var u = Updater.Shared; var (ask, start, own) = (u.Ask, u.StartLater, u.Exe); u.Exe = exe; u.StartLater = (e, _) => started = e;
+        PretendRelease(u, broken: true);
+        Task Until(Updater.Step s) => Reach(u, s);
+
+        front.Open(FrontEnd.Screen.Home); await Frames(2); var kept = Focused; int before = front.Rows.Count;
+        u.Look(); await Until(Updater.Step.Available); await Frames(3);
+        bool sign = front.Rows.Count == before + 1 && Focused == kept && front.Rows[0].State == "Version 99.1.0 is available" && new Rect2(Vector2.Zero, front.Size).Encloses(front.Rows[0].GetGlobalRect()) && !front.Rows.Skip(1).Any(r => r.GetGlobalRect().Intersects(front.Rows[0].GetGlobalRect()));
+        await Pick("Version 99"); Expect(sign && Current!.Menu.Visible && Focused is UpdateRow { State: "Update to version 99.1.0" }, $"a newer version shows on the first screen without taking the focus, and leads to its settings: {Focused?.State}");
+        await Tap(JoyButton.A); await Until(Updater.Step.Failed); string damaged = u.Now.Problem; bool safe = File.ReadAllText(exe) == "old" && started == "" && Focused?.State == "Try again";
+        Expect(safe && damaged.Contains("damaged"), $"a damaged download changes nothing: {damaged}");
+
+        PretendRelease(u, broken: false); await Tap(JoyButton.A); await Until(Updater.Step.Available); await Tap(JoyButton.A); await Tap(JoyButton.B); await Until(Updater.Step.Ready); await Wait(0.2);
+        Expect(File.ReadAllText(exe) == "old" && started == "" && front.Visible, "whoever leaves the settings while it loads is not interrupted");
+        // Pressing the row would end this check too, so the last step is done by hand.
+        await Pick("Version 99"); string ready = Focused?.State ?? ""; bool done = u.Install();
+        Expect(done && ready == "Restart with version 99.1.0" && File.ReadAllText(exe) == "new" && File.ReadAllText(exe + ".old") == "old" && started == exe && new UpdateFiles(exe).Clean() && Directory.GetFileSystemEntries(home).Length == 1, $"then the new version takes the place of the old one and is started: {ready}");
+        await Tap(JoyButton.B); (u.Ask, u.StartLater, u.Exe) = (ask, start, own); u.Forget(); front.Open(FrontEnd.Screen.Home); await Frames(2);
+    }
+
+    /// <summary>The updater works in real time, while a check runs faster.</summary>
+    async Task Reach(Updater u, Updater.Step s) { var watch = System.Diagnostics.Stopwatch.StartNew(); while (u.Now.Step != s && watch.Elapsed.TotalSeconds < 8) await Frames(1); await Frames(4); }
+
+    /// <summary>Lets the updater find a version 99.1.0 that holds a small file instead of the game.</summary>
+    static void PretendRelease(Updater u, bool broken)
+    {
+        var made = new MemoryStream(); using (var z = new System.IO.Compression.ZipArchive(made, System.IO.Compression.ZipArchiveMode.Create, true)) using (var w = new StreamWriter(z.CreateEntry("Prova Speciale.exe").Open())) w.Write("new");
+        byte[] zip = made.ToArray(); string sum = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(zip)).ToLowerInvariant(); if (broken) zip[^1] ^= 1;
+        string notes = "- **New stage: Bosco Vecchio**, six kilometres of narrow road through a beech forest, with two bridges.\n- **Delta:** the turbo whistles.\n- **Replays:** a camera on the roof, and one beside the front wheel.\n- **Costa dei Corvi:** new guard rails above the sea, a second tunnel and more people at the hairpins, who leave the road earlier than before.\n- **Sound:** gravel in the wheel arches, the wind at speed and the gearbox of the Impreza, each louder or softer with the settings for sound.\n- **Wheel:** softer end stops, and the force no longer drops for a moment when the car lands after a jump. The driver of the wheel itself needs no change.";
+        string answer = JsonSerializer.Serialize(new { tag_name = "v99.1.0", body = notes, assets = new[] { new { id = 7, name = "game.zip", size = zip.Length, digest = "sha256:" + sum } } });
+        u.Ask = async (address, file, take, end) => { await Task.Delay(60, end); byte[] b = file ? zip : System.Text.Encoding.UTF8.GetBytes(answer); take(b, b.Length); };
+    }
+
     async Task Photograph(string to)
     {
         async Task Shot(string name)
@@ -267,6 +304,7 @@ public partial class MenuCheck : Node
             await Shot($"{style}_1home"); if (style == PadStyle.Xbox) continue; await Pick("Time trial"); await Shot($"{style}_2drive"); foreach (var (screen, name) in new[] { (FrontEnd.Screen.Stages, "3stages"), (FrontEnd.Screen.Car, "4car"), (FrontEnd.Screen.Ready, "5ready") }) { front.Open(screen); await Shot($"{style}_{name}"); await Off(); }
             front.Open(FrontEnd.Screen.Boards); await Shot($"{style}_6boards"); front.Open(FrontEnd.Screen.Home); await Pick("Settings"); await Shot($"{style}_7settings"); await Off();
             if (style != PadStyle.PlayStation) continue; // the rest once
+            PretendRelease(Updater.Shared, false); Updater.Shared.Look(); await Reach(Updater.Shared, Updater.Step.Available); await Shot("update_home"); await Pick("Version 99", false); await Shot("update_sign"); await Tap(JoyButton.A); await Shot("update_found"); await Off(); Updater.Shared.Forget(); front.Open(FrontEnd.Screen.Home);
             await Pick("Rally"); await Pick("Car"); await Pick("Delta"); await Shot("rally_drive"); await Pick("Tyres and time"); await Pick("11:00", false); for (int i = 0; i < 16; i++) await Tap(JoyButton.DpadRight); await Shot("rally_ready"); front.Open(FrontEnd.Screen.Home); await Shot("rally_home");
             await Pick("Leaderboards"); await Pick("Rally", false); await Shot("rally_boards"); await Off(); await Pick("Free drive"); await Pick("Stage"); foreach (string p in new[] { "PS2", "PS3", "Test area" }) { await Pick(p, false); await Shot($"free_{p}"); } await Yes(); await Shot("free_drive"); await Pick("Tyres and time"); await Shot("free_ready"); await Off();
         }

@@ -16,6 +16,7 @@ public static class Icons
         ["settings"] = "<path d='M8 13h12M29 13h11M8 24h20M37 24h3M8 35h5M22 35h18'/><circle cx='24.5' cy='13' r='4.5'/><circle cx='32.5' cy='24' r='4.5'/><circle cx='17.5' cy='35' r='4.5'/>",
         ["quit"] = "<path d='M28 8H10v32h18M20 24h22M34 16l8 8-8 8'/>",
         ["continue"] = "<path d='M10 9l15 15-15 15M24 9l15 15-15 15'/>",
+        ["update"] = "<path d='M24 6v23M14 20l10 10 10-10M7 33v8h34v-8'/>",
         ["back"] = "<path d='M30 9 15 24l15 15'/>",
         ["next"] = "<path d='M18 9l15 15-15 15'/>",
         ["home"] = "<path d='M6 24 24 8l18 16M11 21v19h26V21M20 40V29h8v11'/>",

@@ -53,7 +53,7 @@ public partial class Main : Node3D
         bool switching = args.Contains("--check-switch");
         bool pad = args.Contains("--check-pad");
         bool ghost = args.Contains("--check-ghost"); lap |= ghost;
-        _checking = lap || keys || switching || pad || args.Contains("--tour") || args.Contains("--photo") || args.Contains("--photo-cars"); // checks never read or change the player's settings
+        _checking = lap || keys || switching || pad || args.Contains("--tour") || args.Contains("--photo") || args.Contains("--photo-cars") || args.Contains("--check-update"); // checks never read or change the player's settings
         if (Array.IndexOf(args, "--check-remember") is var file and >= 0) { Settings.FileOverride = args[file + 1]; AddChild(new RememberCheck(this)); }
         int folder = Array.IndexOf(args, "--check-menu"); bool menus = folder >= 0;
         if (menus) Settings.FolderOverride = args[folder + 1]; // plays like a person, but with its own saved files
@@ -62,9 +62,14 @@ public partial class Main : Node3D
         if (!_started)
         {
             // The game starts in the main menu; the checks and "--track" go straight to a place.
-            string? track = Array.IndexOf(args, "--track") is var t and >= 0 ? args[t + 1] : _checking && !args.Contains("--photo-cars") ? Stages.Test : Settings.FileOverride != null ? _settings.Track : null;
+            string? track = Array.IndexOf(args, "--track") is var t and >= 0 ? args[t + 1] : _checking && !args.Contains("--photo-cars") && !args.Contains("--check-update") ? Stages.Test : Settings.FileOverride != null ? _settings.Track : null;
             if (track != null) _next = new(track == Stages.Test ? Mode.Free : Mode.Trial, track, null, Array.IndexOf(args, "--car") is var c and >= 0 ? args[c + 1] : _checking ? Cars.All[0].Id : _settings.Car, Array.IndexOf(args, "--hour") is var o and >= 0 ? float.Parse(args[o + 1]) : _settings.StartHour);
             _started = true;
+        }
+        if (Updater.Shared == null)
+        {
+            GetTree().Root.CallDeferred(Node.MethodName.AddChild, new Updater());
+            if (Updater.Shared!.Exe != null && !_checking && !menus && Settings.FileOverride == null) Updater.Shared.Look(); // once per start, in the background
         }
         _session = _next;
         _controls = new Controls(_settings);
@@ -151,11 +156,12 @@ public partial class Main : Node3D
         _front = new FrontEnd
         {
             Settings = _settings, Room = room, Go = Drive, OpenSettings = () => { _front!.Visible = false; _menu.Visible = true; },
-            Quit = () => { _settings.Save(); GetTree().Quit(); },
+            Quit = () => { _settings.Save(); GetTree().Quit(); }, OpenUpdates = () => { _menu.Tab = _menu.Tabs - 1; _front!.OpenSettings(); },
         };
         _menu.Resume = () => { _menu.Visible = false; _front.Visible = true; _settings.Save(); };
         ui.AddChild(_front); ui.AddChild(_menu);
         var args = OS.GetCmdlineUserArgs(); if (Array.IndexOf(args, "--photo-cars") is var p and >= 0) AddChild(new CarPhoto(args[p + 1]));
+        if (Array.IndexOf(args, "--check-update") is var u and >= 0) AddChild(new UpdateCheck(this, args[u + 1]));
         Apply();
     }
 
