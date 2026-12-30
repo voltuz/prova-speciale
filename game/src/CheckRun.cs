@@ -201,6 +201,23 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
             var f = car.Fire; float share = f.Burning / _time; bool fine = f.Count.All(c => c >= 3) && f.Longest <= car.Info.Flames.Reach * 1.16f && share is > 0.002f and < 0.15f; ok &= fine;
             GD.Print($"CHECK {(fine ? "PASS" : "FAIL")}: flames, {string.Join(" and ", f.Count)} from the {(f.Count.Length > 1 ? "left and right pipe" : "pipe")}, up to {f.Longest * 100:F0} cm long, burning {share:P1} of the lap");
         }
+        if (_audio != null && lap)
+        {
+            // The mirrors from both seats: the road behind, on its own side of the car, and a bit of the car itself.
+            controls.AutoDriver = _ => new CarInput { Brake = 1 }; string wrong = ""; int drawn = 0; for (int i = 0; i < 600 && car.LinearVelocity.Length() > 0.2f; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            car.Mirrors.Always = true; // without a window the picture is too narrow for most of them
+            foreach (int v in new[] { CarCamera.Driver, CarCamera.Close })
+            {
+                camera.View = v; for (int i = 0; i < 20; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); drawn = Math.Max(drawn, car.Mirrors.Drawn);
+                foreach (var (at, eye) in car.Mirrors.All)
+                {
+                    int side = Mathf.Sign(at.X); var tail = CarModel.Origin(car.Sim.Spec) + car.Info.TailLamp; bool Sees(Vector3 p) => eye.IsPositionInFrustum(car.GlobalTransform * p);
+                    string which = $" {(side < 0 ? "left" : "right")} in view {v}"; if (!Sees(new(side * 2.2f, 0.4f, 25))) wrong += which + " misses the road behind;"; if (Sees(new(-side * 3.5f, 0.4f, 25))) wrong += which + " sees through the car;"; if (!Sees(new(side * (tail.X + 0.1f), tail.Y, tail.Z))) wrong += which + " misses the car's own side;"; if ((eye.CullMask & 4) != 0) wrong += which + " can see itself;";
+                }
+            }
+            camera.View = 0; for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); int want = car.Info.Id == "stratos" ? 1 : 2; bool fine = wrong == "" && drawn == want && car.Mirrors.Count == want && car.Mirrors.Drawn == 0; ok &= fine;
+            GD.Print($"CHECK {(fine ? "PASS" : "FAIL")}: {car.Mirrors.Count} side mirror{(want > 1 ? "s" : "")}, {(wrong == "" ? "each showing the road behind and a strip of the car from both seats, " : "")}{car.Mirrors.Drawn} drawn from outside{wrong}");
+        }
         if (main.Voice is { } voice && !OS.GetCmdlineUserArgs().Contains("--portraits") && lap)
         {
             var calls = voice.Calls; int notes = ((StageWorld)area).Route.Calls.Count, late = calls.Count(q => q.Missed); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

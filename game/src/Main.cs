@@ -102,7 +102,7 @@ public partial class Main : Node3D
         _car.GlobalTransform = _world.StartPose;
         AddChild(_sky = new SkyLight { Day = Stages.Find(_session.Track).Sky, Hour = _session.Hour, World = _world, Here = () => _car.GlobalPosition });
         _env = _sky.Env;
-        _camera = new CarCamera { Car = _car, Controls = _controls, View = Math.Clamp(_settings.View, 0, 2), ViewChanged = v => { if (_replay != null) _settings.ReplayView = v; else _settings.View = v; if (!_checking) _settings.Save(); } };
+        _camera = new CarCamera { Car = _car, Controls = _controls, View = CarCamera.Usable(_settings.View), ViewChanged = v => { if (_replay != null) _settings.ReplayView = v; else _settings.View = v; if (!_checking) _settings.Save(); } };
         world.AddChild(_camera);
         _camera.MakeCurrent();
         AddChild(_audio = new CarAudio { Car = _car, Camera = _camera, Settings = _settings, Name = "CarAudio" }); _car.Fire.Sound = _audio;
@@ -316,7 +316,7 @@ public partial class Main : Node3D
     void Watch()
     {
         if (_replay != null || _leaving || _run is not { Tape.Count: > 30 } run || _finish == null) return;
-        _finish.Visible = false; _ffb.Force = 0; int view = _camera.View; _camera.View = Math.Clamp(_settings.ReplayView, 0, Replay.TvView);
+        _finish.Visible = false; _ffb.Force = 0; int view = _camera.View; _camera.View = _settings.ReplayView == Replay.TvView ? Replay.TvView : CarCamera.Usable(_settings.ReplayView);
         run.ProcessMode = ProcessModeEnum.Disabled; _hud.Replaying = _hud.Visible = true;
         _replay = new Replay { Run = run, Car = _car, World = run.World, Camera = _camera, Audio = _audio, Sky = _sky, Close = End };
         _hud.GetParent().AddChild(_replay); _hud.GetParent().MoveChild(_replay, _hud.GetIndex() + 1);

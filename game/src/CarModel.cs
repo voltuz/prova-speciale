@@ -9,7 +9,7 @@ public partial class CarModel : Node3D
     static readonly Dictionary<string, Color> Palette = new()
     {
         ["paint"] = Colors.White, ["black"] = new("1b1b1f"), ["glass"] = new("26323e"), ["lamp"] = new("fff6cf"),
-        ["red"] = new("8c1810"), ["amber"] = new("f08a1c"), ["metal"] = new("85858c"), ["well"] = new("0b0b0d"),
+        ["red"] = new("8c1810"), ["amber"] = new("f08a1c"), ["metal"] = new("85858c"), ["mirror"] = new("85858c"), ["well"] = new("0b0b0d"),
         ["lining"] = new("5a5856"), ["dash"] = new("77746f"), ["pad"] = new("413f3e"), ["cloth"] = new("4d4b52"), ["belt"] = new("ff3226"),
         ["alu"] = new("e4e2dc"), ["white"] = new("fff9e8"), ["tape"] = new("8f979c"), ["tube"] = new("66645f"), ["floor"] = new("3b3937"), ["switch"] = new("26252a"),
         ["rim"] = new("f2c21e"), ["flap"] = new("b5b5aa"), ["seam"] = new("4a4a4a"), ["tyre"] = new("1d1d20"), ["fan"] = new("131316"), ["gold"] = new("d8ac3a"),
@@ -24,11 +24,23 @@ public partial class CarModel : Node3D
         var body = Load(car, car.Body, new() { ["red"] = _tail, ["lamp"] = _lamp, ["lens"] = _lens, ["taillens"] = _tailLens, ["paint"] = Textures.Material(Palette["paint"], livery) });
         body.Position = Origin(spec);
         AddChild(body);
+        foreach (var mi in body.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+            for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++) if (mi.Mesh.SurfaceGetMaterial(i).ResourceName == "mirror") _glass.Add((mi.Mesh, i));
         if (car.Cover != "") { _cover = Load(car, car.Cover, new() { ["paint"] = Textures.Material(Palette["paint"], livery) }); _cover.Position = body.Position; AddChild(_cover); }
         _lamp.SetShaderParameter("shine_until", 0.5f); _lens.SetShaderParameter("shine_until", 0.5f); // the glass of the reversing lamps is the same material
     }
 
     readonly Node3D? _cover;
+    readonly List<(Mesh mesh, int surface)> _glass = [];
+    /// <summary>The glass of the side mirrors as triangles, in the coordinates of the model: left ones with negative x.</summary>
+    public IEnumerable<Vector3[]> MirrorGlass()
+    {
+        foreach (var (mesh, surface) in _glass)
+        {
+            var arrays = mesh.SurfaceGetArrays(surface); var p = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var n = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            for (int i = 0; i + 2 < n.Length; i += 3) yield return [p[n[i]], p[n[i + 1]], p[n[i + 2]]];
+        }
+    }
 
     /// <summary>The models have the front axle at z = 0 and the ground at y = 0; the car node is the centre of gravity.</summary>
     public static Vector3 Origin(CarSpec spec) => new(0, -(spec.CgHeight - spec.RideHeight), -spec.Wheelbase * (1 - spec.FrontWeight));

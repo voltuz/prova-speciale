@@ -339,7 +339,7 @@ def body():
     rows = [[clear(cx_ + rx * math.cos(math.tau * i / N_), cy_ + ry * math.sin(math.tau * i / N_) + rx * .25 * math.cos(math.tau * i / N_), z) for i in range(N_)] for z, cx_, cy_, rx, ry in ((q_[0] + dz_, *q_[1:]) for q_ in shells)]
     for a, b in zip(rows, rows[1:]):
         for i in range(N_): j = (i + 1) % N_; both(m, "black", [a[i], a[j], b[j], b[i]], lambda p: (.752, .92, p[2] + .02))
-    both(m, "black", rows[0], lambda p: (p[0], p[1], 0)); both(m, "metal", [(.768 + (x - .768) * .84, .940 + (y - .940) * .84, z + .002) for x, y, z in rows[0]], lambda p: (p[0], p[1], 0)); m.box("black", (.742, .855, .60), (.775, .885, .74), True, .6)
+    both(m, "black", rows[0], lambda p: (p[0], p[1], 0)); both(m, "mirror", [(.768 + (x - .768) * .84, .940 + (y - .940) * .84, z + .002) for x, y, z in rows[0]], lambda p: (p[0], p[1], 0)); m.box("black", (.742, .855, .60), (.775, .885, .74), True, .6)
 
     # --- Exhaust, mud flaps, wipers ---
     for a, b, ra, rb in (((.300, .262, 3.02), (.318, .258, 3.30), .044, .044), ((.318, .258, 3.30), (.345, .252, 3.475), .044, .041)): m.tube("alu", a, b, ra, rb, 14)

@@ -221,7 +221,7 @@ def body():
     root = [(.735, .910), (.722, .965), (.712, .985)]; off = lambda x, y, z: max(x, K.cabin_x(z, y) + .007); tail_ = [(off(0, .930, .728) - .010, .930), (off(0, 1.046, .728) - .010, 1.046), (.752, 1.044), (.790, .985), (.796, .930)]; nose_ = (off(0, .914, .540) + .004, .914, .540)
     c = [(x + .010, y, .728) for x, y in tail_]; pod = lambda p: (.73, .97, .68)
     for a, b in zip(c, c[1:] + c[:1]): both(m, "white", [a, b, nose_], pod, None)
-    both(m, "black", c, lambda p: (p[0], p[1], 0)); mx, my = sum(p[0] for p in c) / 5, sum(p[1] for p in c) / 5; both(m, "metal", [(mx + (p[0] - mx) * .84, my + (p[1] - my) * .84, .7295) for p in c], lambda p: (p[0], p[1], 0))
+    both(m, "black", c, lambda p: (p[0], p[1], 0)); mx, my = sum(p[0] for p in c) / 5, sum(p[1] for p in c) / 5; both(m, "mirror", [(mx + (p[0] - mx) * .84, my + (p[1] - my) * .84, .7295) for p in c], lambda p: (p[0], p[1], 0))
 
     # --- Sill skirts ---
     for za, zb, fa, fb in ((.354, .50, 1, 1), (.50, 1.3, 1, 1), (1.3, 2.128, 1, 1)):

@@ -10,7 +10,7 @@ namespace RallyGame;
 public partial class Replay : Control
 {
     public const int TvView = 3;
-    static readonly string[] Views = ["Near camera", "Far camera", "Driver's seat", "TV cameras"];
+    static readonly string[] Views = ["Near camera", "Far camera", "Driver's seat", "TV cameras", "Cockpit"];
 
     public StageRun Run = null!;
     public PlayerCar Car = null!;

@@ -41,7 +41,7 @@ public partial class Hud : Control
         var car = Car.Sim; Vector2 size = Size;
         float x = size.X - 176, y = size.Y - 24;
         if (Replaying && Camera.View == Replay.TvView) return;
-        if (!Waiting && (Camera.View != 2 || Settings.CockpitReadout)) DrawReadout(car, x, y);
+        if (!Waiting && (!Camera.Inside || Settings.CockpitReadout)) DrawReadout(car, x, y);
         if (Replaying) return;
 
         if (_messageTime > 0)

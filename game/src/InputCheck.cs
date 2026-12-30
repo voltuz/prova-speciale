@@ -68,7 +68,7 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         Key(Godot.Key.Space, false);
         int view = camera.View;
         await Tap(Godot.Key.C);
-        Expect(camera.View == (view + 1) % 3, "C changes the camera once");
+        Expect(camera.View == view + 1, "C changes the camera once");
 
         await Tap(Godot.Key.C);
         Key(Godot.Key.Up, true);
@@ -88,7 +88,26 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         await Wait(1); Key(Godot.Key.Up, false); Key(Godot.Key.Down, true); await Wait(1);
         Key(Godot.Key.Down, false); _eachFrame = null;
         Expect(moved is > 0.003f and < 0.008f && nod is > 0.1f and < 1 && wide - narrow < 0.5f && pull > 0.2f && brake < -0.5f, $"the driver's view moves just a touch: {moved * 100:F1} cm, nods {nod:F1} deg, zooms {wide - narrow:F1} deg, with the car between {brake:F1} and {pull:F1}");
-        await Tap(Godot.Key.C);
+        // Once more: close to the instruments, without the steering wheel. Then outside again.
+        await Tap(Godot.Key.C); car.Teleport(area.StartPose); await Wait(1.5); var near = car.GetGlobalTransformInterpolated().AffineInverse() * camera.GlobalPosition;
+        Expect(camera.View == CarCamera.Close && camera.Inside && car.Cockpit.Visible && !car.Cockpit.WheelShown && near.Z < car.Cockpit.Eye.Z - 0.12f && near.DistanceTo(car.Cockpit.Close) < 0.06f && Mathf.Abs(car.Cockpit.ShownRpm - car.Sim.Rpm) < 900, $"the cockpit view is {(car.Cockpit.Eye.Z - near.Z) * 100:F0} cm closer to the instruments, which work, and has no steering wheel");
+        await Tap(Godot.Key.C); await Wait(0.3); Expect(camera.View == 0 && !car.Cockpit.Visible, "and then the camera is outside again");
+
+        // Looking around from outside. The keys stand in for the right stick.
+        car.Teleport(area.StartPose); foreach (var (action, key) in new[] { ("Look right", Godot.Key.F5), ("Look left", Godot.Key.F6), ("Look up", Godot.Key.F7), ("Look down", Godot.Key.F8) }) settings.Bindings[action].Add(new() { Kind = BindKind.Key, Code = (int)key });
+        await Wait(1.5); string astray = "", round = ""; Vector3 Seen() => camera.GlobalPosition - car.GlobalPosition; float Ground(Vector3 p) => car.GetWorld3D().DirectSpaceState.IntersectRay(new PhysicsRayQueryParameters3D { From = p + Vector3.Up * 4, To = p + Vector3.Down * 20, Exclude = [car.GetRid()] }) is { Count: > 0 } hit ? ((Vector3)hit["position"]).Y : -99; var usual = Seen();
+        foreach (int v in new[] { 0, 1 })
+        {
+            camera.View = v; await Wait(0.8); usual = Seen(); float flat = Mathf.Atan2(usual.X, usual.Z);
+            foreach (var (key, name) in new[] { (Godot.Key.F5, "right"), (Godot.Key.F6, "left"), (Godot.Key.F7, "up"), (Godot.Key.F8, "down") })
+            {
+                Key(key, true); await Wait(1); var there = Seen(); float turned = Mathf.RadToDeg(Mathf.AngleDifference(flat, Mathf.Atan2(there.X, there.Z))), rise = there.Y - usual.Y; bool sees = camera.IsPositionInFrustum(car.GlobalPosition), above = Ground(camera.GlobalPosition) < camera.GlobalPosition.Y - 0.12f;
+                bool went = name switch { "right" => turned < -120, "left" => turned > 120, "up" => rise < -0.5f, _ => rise > 1 }; if (!went || !sees || !above || there.Length() > usual.Length() * 1.25f) astray += $" {name} in view {v}: turned {turned:F0}, {rise:F1} m up, {(sees ? "" : "car lost, ")}{(above ? "" : "in the ground, ")}{there.Length():F1} m away;";
+                if (v == 0) round += $" {name} {(name is "up" or "down" ? $"{rise:F1} m" : $"{turned:F0} deg")}"; Key(key, false); await Wait(1.2); if (Seen().DistanceTo(usual) > 0.05f) astray += $" {name} in view {v} doesn't swing back;";
+            }
+        }
+        camera.View = 0; Expect(astray == "", $"from outside the right stick turns the camera round the car, and it swings back:{round}{astray}");
+        foreach (string action in new[] { "Look right", "Look left", "Look up", "Look down" }) settings.Bindings[action].RemoveAt(settings.Bindings[action].Count - 1);
         string tyres = car.Setup;
         var from = car.Sim.Wheels[2].Surface; await Tap(Godot.Key.F); await Wait(0.5); bool kept = car.Setup == tyres; await Tap(Godot.Key.N);
         await Wait(1.5);

@@ -88,13 +88,14 @@ public sealed class ReplayCheck(Main main, string? shots, bool trace)
         await Tap(Key.Right); await Tap(Key.Right); bool skipped = r.Time is > 9.5f and < 11.5f; await Tap(Key.Space); float held = r.Time; await Frames(20); bool still = r.Paused && r.Time == held;
         Expect(waits && again && skipped && still, $"it stops at the end and plays again; skipping and pausing work ({waits} {again} {skipped} {still})");
         await Tap(Key.Space); string views = ""; bool fine = true;
-        for (int k = 0; k < 4; k++)
+        int[] order = [0, 1, CarCamera.Driver, CarCamera.Close, Replay.TvView];
+        for (int k = 0; k < order.Length; k++)
         {
             await Tap(Key.C); await Frames(40); int v = main.Camera.View; views += $" {v}"; float away = main.Camera.GlobalPosition.DistanceTo(car.GlobalPosition);
-            fine &= v == k % 4 && (v == 3 || away < (v == 2 ? 2 : 10)) && car.Cockpit.Visible == (v == 2) && main.Camera.Fov is > 3 and < 90 && (v != 2 || Mathf.Abs(car.Cockpit.ShownRpm - car.Sim.Rpm) < 900);
+            bool seated = v is CarCamera.Driver or CarCamera.Close; fine &= v == order[k] && (v == Replay.TvView || away < (seated ? 2 : 10)) && car.Cockpit.Visible == seated && main.Camera.Fov is > 3 and < 90 && (!seated || Mathf.Abs(car.Cockpit.ShownRpm - car.Sim.Rpm) < 900);
             if (shots != null) await Photo($"view{v}");
         }
-        Expect(fine, $"the camera button goes round all four views:{views}");
+        Expect(fine, $"the camera button goes round all five views:{views}");
         await Tap(Key.C); await Tap(Key.Escape); await Frames(60);
         Expect(main.Replaying == null && main.Finish.Visible && main.Camera.View == 0 && car.GlobalPosition.DistanceTo(tape.Count > 0 ? V(tape[tape.Count - 1].Position) : stood) < 0.5f && car.LinearVelocity.Length() < 0.5f && main.Run.Clock == clock && !main.GetTree().Paused, "Esc leads back to the results, with the car where it stopped and the old camera");
         main.Finish.Pick("Drive"); await Tap(Key.Enter); await Frames(30);

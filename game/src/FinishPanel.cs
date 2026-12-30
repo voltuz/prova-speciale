@@ -107,6 +107,10 @@ public partial class FinishPanel : MenuBase
     /// <summary>Puts the focus on the row that starts with this text.</summary>
     public void Pick(string text) => _rows.FirstOrDefault(r => r.State.StartsWith(text))?.GrabFocus();
 
-    protected override void Back() => Pause();
+    // Nothing to go back to. The menu opens with Options, or Esc on the keyboard.
+    protected override bool HasBack => false;
+    protected override void Back() { }
+    protected override void Start() => Pause();
+    protected override void Escape() => Start();
     public override void _Process(double delta) { base._Process(delta); _help.Content = (Focused?.Help ?? "{Accept} select") + "   {Menu} menu"; }
 }

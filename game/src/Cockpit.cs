@@ -25,6 +25,11 @@ public partial class Cockpit : Node3D
 
     /// <summary>The driver's eye, relative to the car's centre of gravity.</summary>
     public Vector3 Eye => _origin + V(_layout.Eye);
+    /// <summary>The eye of the view close to the instruments.</summary>
+    public Vector3 Close => _origin + _car.CloseEye;
+    /// <summary>That view has no steering wheel, or there would be nothing but the wheel to see.</summary>
+    public bool WheelOff { set => _wheel.Visible = !value; }
+    public bool WheelShown => _wheel.Visible;
     static Vector3 V(float[] a) => new(a[0], a[1], a[2]);
 
     public Cockpit(CarInfo car, CarSpec spec)

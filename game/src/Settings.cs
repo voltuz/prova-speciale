@@ -29,7 +29,7 @@ public sealed class Settings
     public const float Clock = -1;
     [System.Text.Json.Serialization.JsonIgnore] public float StartHour => Hour < 0 ? (float)DateTime.Now.TimeOfDay.TotalHours : Hour % 24;
 
-    /// <summary>Camera used last: 0 near, 1 far, 2 driver's seat.</summary>
+    /// <summary>Camera used last: 0 near, 1 far, 2 driver's seat, 4 close to the instruments.</summary>
     public int View { get; set; }
     /// <summary>The same for replays, where 3 is television.</summary>
     public int ReplayView { get; set; } = 3;

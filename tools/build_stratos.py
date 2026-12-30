@@ -252,7 +252,7 @@ def body():
         cx, cy, cz = x * .828, .819, .710; rows_ = [[(cx + .064 * math.cos(math.tau * i / 12) * s, cy + .046 * math.sin(math.tau * i / 12) * s, cz + dz_) for i in range(12)] for dz_, s in ((-.085, .25), (-.065, .62), (-.03, .90), (.02, 1.0), (.055, .97))]
         for a, b in zip(rows_, rows_[1:]):
             for i in range(12): j = (i + 1) % 12; m.face("black", [a[i], a[j], b[j], b[i]], (cx, cy, cz))
-        m.face("black", rows_[0], (cx, cy, 3)); m.face("metal", rows_[-1], (cx, cy, 0)); m.tube("black", (x * .735, .757, .572), (x * .812, .806, .672), .013, .011, 7)
+        m.face("black", rows_[0], (cx, cy, 3)); m.face("mirror", rows_[-1], (cx, cy, 0)); m.tube("black", (x * .735, .757, .572), (x * .812, .806, .672), .013, .011, 7)
     for x, z in ((.604, .528),): p = S.row(0, z); m.tube("metal", (x - .012, p[1] - .004, z), (x - .012, p[1] + .012, z), .011, .009, 7, True, cap="metal"); m.tube("metal", (x - .035, p[1] + .010, z + .004), (x + .012, p[1] + .008, z - .004), .003, .003, 5, True)
 
     # --- Wheel wells, floor, exhausts, mud flaps ---

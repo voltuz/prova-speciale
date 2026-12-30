@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0 (2026-12-30)
+- **Side mirrors:** they show what is really behind you, with the side of your own car, slightly wide like real mirror glass. They work in the views from inside.
+- **Cockpit view:** a new step of the camera button after the driver's view, close to the instruments and without the steering wheel. In replays too.
+- **Looking around from outside:** the right stick, or the mouse with its right button held, turns the camera round the car. It swings back by itself and stays out of walls and the ground.
+- **Results:** Circle does nothing there any more. The menu opens with Options, or Esc on the keyboard.
+
 ## 0.19.0 (2026-12-30)
 - **Flames from the exhausts:** every bang you hear can now be seen, in replays too. At night each flame lights the road and the back of the car for a moment.
 - **Stratos:** soft yellow and orange flames from the left and the right pipe in turn, after lifting off and when changing gear.

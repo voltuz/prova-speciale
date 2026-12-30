@@ -12,6 +12,10 @@ public abstract partial class MenuBase : PanelContainer
     /// <summary>Buttons side by side below the rows.</summary>
     protected virtual IReadOnlyList<MenuRow> Bottom => [];
     protected abstract void Back();
+    /// <summary>False for a screen that leads back to nowhere: then the button does nothing, without a click.</summary>
+    protected virtual bool HasBack => true;
+    /// <summary>The key is back and the menu button in one.</summary>
+    protected virtual void Escape() => GoBack();
     /// <summary>L1 and R1, or Q and E.</summary>
     protected virtual void Turn(int by) { }
     protected virtual void Start() => Back();
@@ -53,7 +57,7 @@ public abstract partial class MenuBase : PanelContainer
     protected virtual void Accept() { if (Focused is not { } at) return; MenuSound.Play(MenuSound.Kind.Accept); at.Accept(); }
     /// <summary>Puts a setting back to how the game came.</summary>
     void Reset() { if (Focused is not { AtDefault: false } at) return; MenuSound.Play(MenuSound.Kind.Back); at.Reset(); }
-    void GoBack() { MenuSound.Play(MenuSound.Kind.Back); Back(); }
+    void GoBack() { if (!HasBack) return; MenuSound.Play(MenuSound.Kind.Back); Back(); }
 
     readonly HashSet<JoyButton> _dpad = [];
     readonly HashSet<Key> _keys = [];
@@ -117,7 +121,7 @@ public abstract partial class MenuBase : PanelContainer
                     case Key.Left: Sideways(-1); break;
                     case Key.Right: Sideways(1); break;
                     case Key.Enter or Key.KpEnter or Key.Space when !k.Echo: Accept(); break;
-                    case Key.Escape when !k.Echo: GoBack(); break;
+                    case Key.Escape when !k.Echo: Escape(); break;
                     case Key.Delete when !k.Echo: Focused?.Clear(); break;
                     case Key.Backspace when !k.Echo: Reset(); break;
                     case Key.Q or Key.Pageup when !k.Echo: Turn(-1); break;

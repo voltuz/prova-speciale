@@ -96,7 +96,7 @@ public partial class CarAudio : AudioStreamPlayer
         VolumeDb = Settings.Volume > 0.01f ? Mathf.LinearToDb(Settings.Volume) : -80;
         if (Roadside != null) _track.Hear(Roadside);
         _away = Roadside != null; _sound.Away = _away ? 1 : 0; _sound.Behind = Behind;
-        Car.Sim.Feed(_sound, Car.Motion.Length(), Camera.View == 2 ? 1 : 0);
+        Car.Sim.Feed(_sound, Car.Motion.Length(), Camera.Inside ? 1 : 0);
 
         // A thump when the car lands or bottoms out.
         float load = 0;
