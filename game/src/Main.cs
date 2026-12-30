@@ -123,7 +123,7 @@ public partial class Main : Node3D
             ? [new ButtonRow("Continue", () => Pause(false), mark: "drive"), new ButtonRow("Abandon the rally", Home, confirm: "Really abandon the rally? Press again", mark: "home")]
             : [new ButtonRow("Continue", () => Pause(false), mark: "drive"), new ButtonRow(_run != null ? "Restart the stage" : "Back to the start", () => { Pause(false); Restart(); }, mark: "restart"), new ButtonRow("Main menu", Home, mark: "home")];
         _menu.StageNote = rally ? "{Reset car} puts you back on the road; the clock keeps running. Stages can't be restarted during a rally."
-            : _run != null ? "Hold handbrake and clutch on the start line, and the five second countdown begins. {Reset car} puts you back on the road; the clock keeps running. Your best run is saved and drives along as a blue ghost."
+            : _run != null ? "Hold handbrake and clutch on the start line, and the five second countdown begins. {Reset car} puts you back on the road; the clock keeps running. Your best run is saved and can drive along as a blue ghost."
             : "No clock here. {Reset car} puts you back on the road.";
         _menu.Place = Whereabouts;
         ui.AddChild(_menu);

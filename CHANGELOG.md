@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.0 (2026-12-30)
+- **Drive without a ghost:** "Tyres and time" now offers Off, This car or Any car for the ghost, in time trials and rallies. The pause menu has the same choice under Driving, and it counts at once, even in the middle of a stage.
+- Your best runs are saved all the same, and the results still show the gaps to your best run with the car you drive.
+- **Fixed:** the settings menu kept showing the old choice after the ghost was changed on "Tyres and time".
+
 ## 0.14.1 (2026-12-30)
 - **Replay, TV cameras on both sides:** at most three shots in a row now come from the same side of the road, usually one or two. Before, the end of Costa dei Corvi was filmed from the hillside for up to 15 shots, and the end of Colle della Ronda from the right for 11.
 - **More from the sea side:** cameras high above the road no longer win almost every time over those standing lower.

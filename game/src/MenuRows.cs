@@ -106,7 +106,10 @@ public partial class ChoiceRow : MenuRow
             return b;
         }).ToArray();
         Show(_index);
+        VisibilityChanged += () => { if (Read != null && IsVisibleInTree()) Show(_index = Read()); };
     }
+    /// <summary>For a setting that can also be changed on another screen: looks it up again whenever the menu opens.</summary>
+    public Func<int>? Read { get; init; }
     void Show(int index) { for (int i = 0; i < _buttons.Length; i++) _buttons[i].SetPressedNoSignal(i == index); }
     void Choose(int i) { _index = i; Show(i); _set(i); }
     public override string State => _buttons[_index].Text;

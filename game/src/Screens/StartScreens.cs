@@ -93,7 +93,7 @@ public partial class DriveScreen : MenuScreen
         else
         {
             float hour = F.Settings.StartHour; var light = SkyRow.Light(rally ? Stages.All[0].Sky : stage.Sky, hour); icon = "wrench"; head = "TYRES AND TIME"; title = $"{F.Tyres.Capitalize()}, {Daylight.Clock(hour)}";
-            about = light.word + (F.Mode == Mode.Free ? "" : F.Settings.GhostEver ? ", ghost of any car" : ", ghost of this car"); Icons.Draw(c, light.icon, new(r.End.X - 34, r.Position.Y + r.Size.Y / 2), 48, Look.White with { A = 0.13f });
+            about = light.word + (F.Mode == Mode.Free ? "" : F.Settings.Ghost switch { 0 => ", no ghost", 1 => ", ghost of this car", _ => ", ghost of any car" }); Icons.Draw(c, light.icon, new(r.End.X - 34, r.Position.Y + r.Size.Y / 2), 48, Look.White with { A = 0.13f });
         }
         if (on > 0) Look.Blend(c, r, Look.Gold with { A = 0 }, Look.Gold with { A = 0.13f * on });
         Icons.Draw(c, icon, new(x + 8, r.Position.Y + 20), 16, Look.Gold); Look.Text(c, x + 22, r.Position.Y + 24, head, 11, Look.Gold);

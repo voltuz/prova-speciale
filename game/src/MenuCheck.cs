@@ -177,8 +177,14 @@ public partial class MenuCheck : Node
         await Pick("11:00", false); await Tap(JoyButton.DpadLeft); bool earlier = front.Choice.Hour == 10.5f; await Tap(JoyButton.DpadRight); for (int i = 0; i < 25; i++) await Tap(JoyButton.DpadRight);
         bool late = front.Choice.Hour == 23.5f; await Tap(JoyButton.DpadRight); bool clock = Focused?.State == "Now" && Mathf.Abs(front.Choice.Hour - (float)DateTime.Now.TimeOfDay.TotalHours) < 0.05f; for (int i = 0; i < 6; i++) await Tap(JoyButton.DpadLeft);
         Expect(earlier && late && clock && front.Choice.Hour == 21, $"the start time goes in half hours round the clock and can follow the PC's: {front.Choice.Hour}");
+        await Pick("This car", false); await Tap(JoyButton.DpadLeft); bool off0 = Focused?.State == "Off" && Prompts.Settings.GhostOff;
         string fitted = front.Choice.Tyres!, shown = front.Room.Setup;
         await Tap(JoyButton.B); Expect(front.Now == FrontEnd.Screen.Drive && front.Choice is { Tyres: "gravel", Hour: 21 }, "going back from there keeps tyres and time");
+        // The settings menu was built before that choice. Its rows must also end before the panel beside them, on a 16:9 screen too.
+        await Tap(JoyButton.B); await Pick("Settings"); var tabs = Current.Menu; int tab = tabs.Tab; tabs.Tab = 0; await Frames(3); string ghost = tabs.Rows.First(r => r.Icon == "ghost").State, wide = "";
+        tabs.SetAnchorsPreset(Control.LayoutPreset.TopLeft); tabs.Size = new(854, 480); for (int i = 0; i < tabs.Tabs; i++) { tabs.Tab = i; await Frames(3); float edge = tabs.Rows[^1].GetGlobalRect().End.X; foreach (var r in tabs.Rows) if (r.GetGlobalRect().End.X > edge + 1) wide += $" {r.Title} by {r.GetGlobalRect().End.X - edge:F0};"; }
+        tabs.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); tabs.Tab = tab; await Tap(JoyButton.B); await Pick("Time trial");
+        Expect(ghost == "Off" && wide == "", $"the settings menu knows that the ghost was turned off elsewhere: {ghost}; no row is too wide{wide}");
         double load = await Leave("Start");
         Expect(Current.Driving == new Session(Mode.Trial, falco, fitted, "stratos", 21) && Mathf.Abs(Current.Sky.Hour - 21) < 0.01 && fitted == "gravel" && shown == fitted && Current.Car.Setup == fitted && Current.Run is { State: StageRun.Phase.Waiting }, $"time trial starts on {Current.Driving?.Track} with {Current.Car.Setup} tyres after {load:F1} s");
         // On the start line, with a pretend wheel that is still turned by a full turn, and a clutch the player works.
@@ -205,6 +211,12 @@ public partial class MenuCheck : Node
         Expect(paused && end!.Visible && !GetTree().Paused, "the pause menu opens over the result and closes again");
         Current.Sky.Set(23); await Pick("Drive it again"); await Frames(4); bool ownAgain = Current.Car.Controls.Takeover == null;
         Expect(Mathf.Abs(Current.Sky.Hour - 21) < 0.01, "a new start goes back to the chosen hour");
+        // The run just driven has a ghost now, but it was turned off before the start. The car stands still, so a ghost would soon be seen.
+        bool compared = run.PreviousBest == 171.25f; await Begin(); for (int i = 0; i < 160 && run.State == StageRun.Phase.Countdown; i++) await Wait(0.05);
+        float unseen = 0, seen = 0, gone = 0; for (int i = 0; i < 8; i++) { await Wait(0.05); unseen = Mathf.Max(unseen, run.GhostShown); }
+        async Task Switch(double wait) { await Tap(JoyButton.Start); await Tap(JoyButton.RightShoulder); for (int i = 0; i < 12 && Focused?.Icon != "ghost"; i++) await Tap(JoyButton.DpadDown); await Tap(JoyButton.A); await Tap(JoyButton.LeftShoulder); await Tap(JoyButton.B); await Wait(wait); }
+        bool ready = run.Best is { Ghost.Length: > 14 }; await Switch(0.4); seen = run.GhostShown; bool saved = !Settings.Load().GhostOff; await Switch(0); await Switch(0.4); gone = run.GhostShown; bool underWay = run.Clock < run.Best!.Ghost.Length / 7 * 0.1f - 0.2f; saved &= Settings.Load().GhostOff; await Switch(0); run.Restart(); await Frames(4);
+        Expect(off0 && compared && ready && underWay && unseen == 0 && seen > 0.1f && gone == 0 && saved && !Prompts.Settings.GhostOff, $"the ghost can be turned off before the start, while the result still compares with the best run; the pause menu turns it on and off at once: {unseen:F2}, {seen:F2}, {gone:F2}");
         Expect(Current.Finish == null && ownAgain && run is { State: StageRun.Phase.Waiting } && Current.Car.GlobalPosition.DistanceTo(run.World.StartPose.Origin) < 2, "Drive it again goes back to the start line");
         await Tap(JoyButton.Start); await Leave("Main menu");
         Expect(Current.Front is { Now: FrontEnd.Screen.Home } && !GetTree().Paused, "the pause menu leads back to the main menu"); front = Current.Front!;
@@ -215,7 +227,7 @@ public partial class MenuCheck : Node
         Expect(front.Choice.Car == "delta" && front.Room.Car == Cars.Find("delta"), "the Delta can be chosen and stands in the garage"); await Tap(JoyButton.A); await Leave("Start");
         Expect(Current.Rallying is { Done.Count: 0 } && Current.Driving is { Mode: Mode.Rally } && Current.Driving.Track == falco && Current.Driving.Hour == 21, "the rally starts on the first stage, at the chosen hour");
         // The Stratos has a time here, the Delta has none yet.
-        bool none = Current.Run!.Best == null; await Tap(JoyButton.Start); await Tap(JoyButton.RightShoulder); await Pick("With this car"); await Tap(JoyButton.LeftShoulder); await Tap(JoyButton.B); Current.Run.Restart(); await Frames(3);
+        bool none = Current.Run!.Best == null; await Tap(JoyButton.Start); await Tap(JoyButton.RightShoulder); await Pick("This car"); await Tap(JoyButton.LeftShoulder); await Tap(JoyButton.B); Current.Run.Restart(); await Frames(3);
         Expect(Current.Car.Info.Id == "delta" && Current.Car.Sim.Spec.AllWheelDrive && none && Current.Run is { Best: not null, BestCar.Id: "stratos" }, "a new car has no ghost of its own; with the setting on any car it chases the Stratos");
         await Begin(); for (int i = 0; i < 160 && Current.Run!.State == StageRun.Phase.Countdown; i++) await Wait(0.05);
         await Wait(1); await Key(Godot.Key.F); await Key(Godot.Key.R); await Wait(0.3);

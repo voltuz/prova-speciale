@@ -210,7 +210,7 @@ public partial class StageRun : Node
         // Draw it for the same moment as the car, which is shown between two physics ticks. Otherwise the two shake against each other.
         float tick = 1f / Engine.PhysicsTicksPerSecond, now = Mathf.Max(0, Clock - tick * (1 - (float)Engine.GetPhysicsInterpolationFraction()));
         int n = Best.Ghost.Length / 7; float at = now / GhostStep; int i = (int)at;
-        if (State != Phase.Running || i + 1 >= n) { _ghost.Visible = false; _ghostStrength = 0; return; }
+        if (State != Phase.Running || i + 1 >= n || Settings.GhostOff) { _ghost.Visible = false; _ghostStrength = 0; return; }
         float t = at - i; var where = Pos(i).Lerp(Pos(i + 1), t);
         _ghost.GlobalTransform = new Transform3D(new Basis(Rot(i).Normalized().Slerp(Rot(i + 1).Normalized(), t)), where);
         // Fades away smoothly as you drive through it, instead of switching on and off at one distance.

@@ -19,6 +19,10 @@ public sealed class Settings
     public string Car { get; set; } = "stratos";
     /// <summary>The ghost and split gaps: false for your fastest run with the current car, true for your fastest ever.</summary>
     public bool GhostEver { get; set; }
+    /// <summary>No ghost drives along. Best runs are saved and compared all the same.</summary>
+    public bool GhostOff { get; set; }
+    /// <summary>Both as one choice: 0 off, 1 this car, 2 any car. Off compares with this car.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public int Ghost { get => GhostOff ? 0 : GhostEver ? 2 : 1; set { GhostOff = value == 0; GhostEver = value == 2; } }
 
     /// <summary>Local time at the start in hours, or Clock for the time on this PC.</summary>
     public float Hour { get; set; } = RallySim.Daylight.DefaultHour;

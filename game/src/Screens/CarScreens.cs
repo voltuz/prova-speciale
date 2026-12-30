@@ -93,7 +93,7 @@ public partial class ReadyScreen : MenuScreen
         F.Back0.Show(rally ? Stages.All[0] : stage);
         Add(new CardRow([.. setups.Select(s => s.Capitalize())], Array.IndexOf(setups, F.Tyres), (c, i, r, on) => Tyre(c, setups[i], r, on), i => { F.Tyres = setups[i]; Renew(); }, _ => { }, "{Change} change tyres") { Setting = true, Grow = 0.12f, Dim = 0.3f }, () => new(Rx, 70, Rw, free ? 108 : 92));
         Add(new SkyRow(rally ? Stages.All[0].Sky : stage.Sky, F.Settings.Hour < 0 ? 0 : 1 + Mathf.RoundToInt(F.Settings.Hour * 2) % 48, () => F.Settings.StartHour, i => { F.Settings.Hour = i == 0 ? Settings.Clock : (i - 1) / 2f; Renew(); }, rally ? [.. Stages.All.Select((_, i) => i * Rally.Apart)] : null), () => new(Rx, free ? 192 : 172, Rw, free ? 136 : 118));
-        if (!free) Add(new ChoiceRow("Ghost", ["This car", "Any car"], F.Settings.GhostEver ? 1 : 0, i => { F.Settings.GhostEver = i == 1; Renew(); }, 90), () => new(Rx, 302, Rw, 34));
+        if (!free) Add(new ChoiceRow("Ghost", Menu.GhostNames, F.Settings.Ghost, i => { F.Settings.Ghost = i; Renew(); }, 90), () => new(Rx, 302, Rw, 34));
         Add(new BigRow("Start", "flag", () => F.Go(F.Choice), "{Accept} start the engine"), () => new(Rx, 352, Rw, 86));
     }
 

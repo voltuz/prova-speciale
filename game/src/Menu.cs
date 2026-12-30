@@ -21,7 +21,7 @@ public partial class Menu : MenuBase
 
     public static readonly string[] LevelNames = ["Off", "Low", "Medium", "Full"];
     static readonly string[] OnOff = ["Off", "On"];
-    public static readonly string[] GhostNames = ["With this car", "With any car"];
+    public static readonly string[] GhostNames = ["Off", "This car", "Any car"];
 
     /// <summary>Draws where the player is on the stage, for the first tab.</summary>
     public Action<CanvasItem, Rect2>? Place;
@@ -67,7 +67,7 @@ public partial class Menu : MenuBase
         Levels(driving, "ABS", Settings.Abs, v => Settings.Abs = v, "abs", "Keeps the wheels turning under braking, so you can still steer. The real cars had none.");
         Levels(driving, "Traction control", Settings.Traction, v => Settings.Traction = v, "traction", "Takes power away when the driven wheels spin. The real cars had none.");
         Levels(driving, "Stability", Settings.Stability, v => Settings.Stability = v, "stability", "Brakes single wheels to catch slides and spins. It also stops you from swinging the tail on purpose.");
-        Row(driving, new ChoiceRow("Ghost", GhostNames, Settings.GhostEver ? 1 : 0, i => { Settings.GhostEver = i == 1; Changed(); }) { Icon = "ghost", About = "Which best run the blue ghost and the gaps in the results come from: your fastest with this car, or with any car." });
+        Row(driving, new ChoiceRow("Ghost", GhostNames, Settings.Ghost, i => { Settings.Ghost = i; Changed(); }) { Read = () => Settings.Ghost, Icon = "ghost", About = "Which best run the blue ghost and the gaps in the results come from: your fastest with this car, or with any car. Off, no ghost drives along, and the gaps are to your best with this car." });
         Note(driving, "Turn everything off for the full simulation. In the corner of the screen, ABS, TC and STAB show what is on and light up orange while it steps in.");
 
         var setup = Page("Setup");
