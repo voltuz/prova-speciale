@@ -41,7 +41,10 @@ public partial class CardRow : MenuRow
         Index = i; _changed?.Invoke(i); QueueRedraw();
     }
 
-    float Unit => Mathf.Max(Least, (Size.X - Gap * (_names.Length - 1)) / _on.Select((on, i) => Share(i) * (1 + Grow * on)).Sum());
+    float Even => (Size.X - Gap * (_names.Length - 1)) / _on.Select((on, i) => Share(i) * (1 + Grow * on)).Sum();
+    float Unit => Mathf.Max(Least, Even);
+    /// <summary>The card nearest to a place on the screen, from left to right.</summary>
+    public int Below(float x) => Enumerable.Range(0, _names.Length).MinBy(i => Mathf.Abs(GlobalPosition.X + Place(i).GetCenter().X - x));
     public Rect2 Place(int i)
     {
         float unit = Unit, x = -_scroll; for (int k = 0; k < i; k++) x += unit * Share(k) * (1 + Grow * _on[k]) + Gap;
@@ -69,7 +72,7 @@ public partial class CardRow : MenuRow
         for (int i = 0; i < _on.Length; i++) { float want = i == Index && (!Quiet || HasFocus()) ? 1 : 0; if (_on[i] != want) { _on[i] = Mathf.MoveToward(_on[i], want, step); moving = true; } }
         float focus = HasFocus() ? 1 : 0; if (_focus != focus) { _focus = Mathf.MoveToward(_focus, focus, step); moving = true; }
         // More cards than fit: the chosen one stays in view.
-        float unit = Unit, all = unit * (_names.Length + Grow) + Gap * (_names.Length - 1), at = Index * (unit + Gap), scroll = all <= Size.X + 1 ? 0 : Mathf.Clamp(at - (Size.X - unit) / 2, 0, all - Size.X);
+        float unit = Unit, all = unit * (_names.Length + Grow) + Gap * (_names.Length - 1), at = Index * (unit + Gap), scroll = Even >= Least || all <= Size.X + 1 ? 0 : Mathf.Clamp(at - (Size.X - unit) / 2, 0, all - Size.X);
         if (Mathf.Abs(scroll - _scroll) > 0.3f) { _scroll = Mathf.Lerp(_scroll, scroll, 1 - Mathf.Exp((float)delta * -12)); moving = true; } else _scroll = scroll;
         if (moving) QueueRedraw();
     }

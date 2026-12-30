@@ -86,6 +86,7 @@ public partial class Prompts : Node
             case "Menu": return [pad ? Glyph.Pad(JoyButton.Start) : Glyph.Key(Key.Escape)];
             case "Accept": return [pad ? Glyph.Pad(JoyButton.A) : Glyph.Key(Key.Enter)];
             case "Back": return [pad ? Glyph.Pad(JoyButton.B) : Glyph.Key(Key.Escape)];
+            case "Reset": return [pad ? Glyph.Pad(JoyButton.X) : Glyph.Key(Key.Backspace)];
             case "Clear": return [pad ? Glyph.Pad(JoyButton.Y) : Glyph.Key(Key.Delete)];
             case "Tabs": return pad ? [Glyph.Pad(JoyButton.LeftShoulder), Glyph.Pad(JoyButton.RightShoulder)] : [Glyph.Key(Key.Q), Glyph.Key(Key.E)];
             case "Change": return pad ? [Glyph.Pad(JoyButton.DpadLeft), Glyph.Pad(JoyButton.DpadRight)] : [Glyph.Key(Key.Left), Glyph.Key(Key.Right)];
@@ -106,7 +107,7 @@ public partial class Prompts : Node
     {
         var key = (Key)code;
         if (DisplayServer.GetName() != "headless" && DisplayServer.KeyboardGetLabelFromPhysical(key) is var l and not Key.None) key = l; // follows the keyboard's language
-        return key switch { Key.Escape => "Esc", Key.Delete => "Del", Key.Shift => "Shift", Key.Ctrl => "Ctrl", Key.Pageup => "PgUp", Key.Pagedown => "PgDn", Key.Space => "Space", Key.Enter => "Enter", _ => OS.GetKeycodeString(key) };
+        return key switch { Key.Escape => "Esc", Key.Delete => "Del", Key.Backspace => "Bksp", Key.Shift => "Shift", Key.Ctrl => "Ctrl", Key.Pageup => "PgUp", Key.Pagedown => "PgDn", Key.Space => "Space", Key.Enter => "Enter", _ => OS.GetKeycodeString(key) };
     }
 
     static string Shoulder(Glyph g, PadStyle s)

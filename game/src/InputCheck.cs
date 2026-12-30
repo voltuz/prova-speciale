@@ -90,12 +90,9 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         Expect(moved is > 0.003f and < 0.008f && nod is > 0.1f and < 1 && wide - narrow < 0.5f && pull > 0.2f && brake < -0.5f, $"the driver's view moves just a touch: {moved * 100:F1} cm, nods {nod:F1} deg, zooms {wide - narrow:F1} deg, with the car between {brake:F1} and {pull:F1}");
         await Tap(Godot.Key.C);
         string tyres = car.Setup;
-        await Tap(Godot.Key.F);
+        var from = car.Sim.Wheels[2].Surface; await Tap(Godot.Key.F); await Wait(0.5); bool kept = car.Setup == tyres; await Tap(Godot.Key.N);
         await Wait(1.5);
-        Expect(car.Setup != tyres && car.Sim.GroundedWheels == 4 && Mathf.Abs(car.Sim.ForwardSpeed) < 1, $"F changes {tyres} tyres to {car.Setup}");
-        await Tap(Godot.Key.N);
-        await Wait(1.5);
-        Expect(car.Sim.Wheels[2].Surface.ToString().ToLowerInvariant() == car.Setup, $"N moves to {car.Sim.Wheels[2].Surface} with {car.Setup} tyres");
+        Expect(kept && car.Setup == tyres && car.Sim.Wheels[2].Surface != from && car.Sim.GroundedWheels == 4 && !settings.Bindings.ContainsKey("Change tyres"), $"N moves from {from} to {car.Sim.Wheels[2].Surface}, and no key changes the {car.Setup} tyres");
 
         // Brake while turning, on gravel: the nose must dive, load must move forward and the tail must step out.
         car.Teleport(area.PoseAt(area.Road.Points.Length * 42 / 100), 21);
@@ -150,6 +147,7 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         menu.Tab = 3;
         await Wait(0.1);
         menu.Rows.OfType<BindingRow>().First(r => r.Action == "Handbrake").GrabFocus();
+        await Tap(Godot.Key.Enter);
         await Tap(Godot.Key.Left);
         await Tap(Godot.Key.Enter);
         await Tap(Godot.Key.H);
@@ -174,7 +172,7 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         foreach (var (rest, end, wakes) in new[] { (1f, -1f, 0.02f), (-1f, 1f, 0.02f), (0f, 1f, 0.02f), (0f, -1f, 0.02f), (-1f, 1f, 0.45f) })
         {
             float On(float part) => Mathf.Lerp(rest, end, part);
-            menu.Rows.OfType<BindingRow>().First(r => r.Action == "Throttle").GrabFocus();
+            menu.Rows.OfType<BindingRow>().First(r => r.Action == "Throttle").GrabFocus(); if (!menu.Focused!.Editing) await Tap(Godot.Key.Enter);
             await Tap(Godot.Key.Right); await Tap(Godot.Key.Right); await Tap(Godot.Key.Enter);
             float pulled = wakes > 0.1f ? 0.7f : 1;
             await Axis(pedal, 0, On(wakes), On(Mathf.Lerp(wakes, pulled, 0.5f)), On(pulled)); await Wait(0.5);
@@ -189,8 +187,8 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         }
         settings.Bindings["Throttle"].RemoveAll(b => b.Device == "pretend"); Binding.PretendWheel = null;
         Expect(wrong == "", $"wheel pedals work whichever way they report{wrong}");
-        await Tap(Godot.Key.Escape);
-        Expect(!menu.Visible && !GetTree().Paused, "Esc closes the menu");
+        int outs = 0; while (menu.Visible && outs < 9) { await Tap(Godot.Key.Escape); outs++; }
+        Expect(outs == 3 && !GetTree().Paused, $"Esc leaves the setting, the category and the menu: {outs} presses");
         await Wait(0.1);
         var help = car.Sim.Assists;
         Expect(help.Abs == 1 && help.Traction == 1 && help.Stability == 1, "the car uses the new settings straight away");

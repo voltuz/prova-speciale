@@ -118,7 +118,7 @@ public partial class Main : Node3D
         }
 
         bool rally = _rally != null;
-        _menu = new Menu { Settings = _settings, Ffb = _ffb, Changed = Apply, Resume = () => Pause(false), Fit = Fit, Setups = rally ? [] : _car.Setups, Visible = false };
+        _menu = new Menu { Settings = _settings, Ffb = _ffb, Changed = Apply, Resume = () => Pause(false), Visible = false };
         _menu.Stage = rally
             ? [new ButtonRow("Continue", () => Pause(false), mark: "drive"), new ButtonRow("Abandon the rally", Home, confirm: "Really abandon the rally? Press again", mark: "home")]
             : [new ButtonRow("Continue", () => Pause(false), mark: "drive"), new ButtonRow(_run != null ? "Restart the stage" : "Back to the start", () => { Pause(false); Restart(); }, mark: "restart"), new ButtonRow("Main menu", Home, mark: "home")];
@@ -156,7 +156,7 @@ public partial class Main : Node3D
         _front = new FrontEnd
         {
             Settings = _settings, Room = room, Go = Drive, OpenSettings = () => { _front!.Visible = false; _menu.Visible = true; },
-            Quit = () => { _settings.Save(); GetTree().Quit(); }, OpenUpdates = () => { _menu.Tab = _menu.Tabs - 1; _front!.OpenSettings(); },
+            Quit = () => { _settings.Save(); GetTree().Quit(); }, OpenUpdates = () => { _menu.Tab = _menu.Tabs - 1; _menu.Inside = true; _front!.OpenSettings(); },
         };
         _menu.Resume = () => { _menu.Visible = false; _front.Visible = true; _settings.Save(); };
         ui.AddChild(_front); ui.AddChild(_menu);
@@ -221,14 +221,12 @@ public partial class Main : Node3D
         if (GetTree().Paused || _session == null || _replay != null || _leaving) return;
         if (_controls.Pressed("Telemetry")) _hud.Telemetry = !_hud.Telemetry;
         if (_controls.Pressed("Reset car") || _car.GlobalPosition.Y < -60) ResetToRoad();
-        if (_controls.Pressed("Change tyres"))
-            Fit(_car.Setups[(Array.IndexOf(_car.Setups, _car.Setup) + 1) % _car.Setups.Length]);
         if (_controls.Pressed("Next surface") && _world is TestArea area)
         {
-            // Jump to the next stretch of the loop with the right tyres for it.
+            // Jump to the next stretch of the loop. The tyres stay as chosen before the start.
             var p = _car.GlobalPosition;
             var next = (Surface)(((int)area.SurfaceAt(area.Road.Nearest(new(p.X, p.Z)).index) + 1) % 2);
-            Fit(next.ToString().ToLowerInvariant(), area.PoseAt(area.SectionStart(next)));
+            _car.Teleport(area.PoseAt(area.SectionStart(next))); _camera.CallDeferred(CarCamera.MethodName.Snap);
         }
     }
 
@@ -310,22 +308,6 @@ public partial class Main : Node3D
         if (_run != null) _run.Restart(); else _car.Teleport(_world.StartPose);
         _controls.Settle();
         _camera.CallDeferred(CarCamera.MethodName.Snap);
-    }
-
-    void Fit(string setup)
-    {
-        if (_rally != null) { _hud.Say("In a rally, tyres can only be changed between stages"); return; }
-        // New tyres mean a new start on a stage.
-        if (_run != null) { _car.Fit(setup); Restart(); _hud.Say($"{setup.Capitalize()} tyres fitted"); }
-        else Fit(setup, _world.ResetPose(_car.GlobalPosition));
-    }
-
-    void Fit(string setup, Transform3D pose)
-    {
-        _car.Fit(setup);
-        _car.Teleport(pose);
-        _camera.CallDeferred(CarCamera.MethodName.Snap);
-        _hud.Say($"{setup.Capitalize()} tyres fitted");
     }
 
     void ResetToRoad()

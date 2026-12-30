@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0 (2026-12-30)
+- **Settings with the controller:** Cross opens a category, then a setting, and left and right change it, with the arrows or the stick. Circle goes back one step at a time. Nothing changes before you have entered a setting. The pause menu works the same way; Circle or Options there leads straight back to the car.
+- **Defaults:** a small triangle marks the default of every setting, and every setting has a button that goes back to it: click it, or press Square or Backspace.
+- **Tyres** are chosen before the start only, on "Tyres and time", and between the stages of a rally. The key for them and the lines in the settings are gone. In the test area, N still jumps to the next surface but leaves the tyres alone.
+- **Main menu:** up and down go straight to the card above or below, and the lower row no longer slides to the left.
+- **Fixed:** the picture settings ran under the panel beside them on 16:9 monitors.
+
 ## 0.15.0 (2026-12-30)
 - **Drive without a ghost:** "Tyres and time" now offers Off, This car or Any car for the ghost, in time trials and rallies. The pause menu has the same choice under Driving, and it counts at once, even in the middle of a stage.
 - Your best runs are saved all the same, and the results still show the gaps to your best run with the car you drive.

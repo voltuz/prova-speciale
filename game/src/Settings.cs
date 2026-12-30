@@ -120,6 +120,7 @@ public sealed class Settings
         if (s.CrowdOnRoad == false) s.InTheRoad = 0;
         s.CrowdOnRoad = null;
         foreach (var (name, list) in Controls.Defaults()) s.Bindings.TryAdd(name, list);
+        foreach (string gone in s.Bindings.Keys.Except(Controls.Actions).ToArray()) s.Bindings.Remove(gone); // actions of older versions
         return s;
     }
 

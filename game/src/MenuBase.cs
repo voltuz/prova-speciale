@@ -23,17 +23,20 @@ public abstract partial class MenuBase : PanelContainer
     public MenuRow? Focused => GetViewport().GuiGetFocusOwner() as MenuRow;
     protected virtual void FocusFirst() => Rows[0].GrabFocus();
 
-    void Move(int by)
+    protected virtual void Move(int by)
     {
         // The rows from top to bottom, then the buttons below, and round again.
         var at = Focused; var rows = Rows.ToList(); int n = rows.Count + (Bottom.Count > 0 ? 1 : 0);
         int i = at == null ? 0 : Bottom.Contains(at) ? rows.Count : Math.Max(0, rows.IndexOf(at));
         i = at == null ? 0 : Mathf.PosMod(i + by, n);
-        (i == rows.Count ? Bottom[0] : rows[i]).GrabFocus();
+        var to = i == rows.Count ? Bottom[0] : rows[i];
+        // From one line of cards to another it goes straight up or down, not to the card chosen there last.
+        if (at is CardRow { Quiet: true } from && to is CardRow { Quiet: true } line && from != line) line.Choose(line.Below(from.GlobalPosition.X + from.Place(from.Index).GetCenter().X));
+        to.GrabFocus();
         MenuSound.Play(MenuSound.Kind.Move);
     }
 
-    void Sideways(int by)
+    protected virtual void Sideways(int by)
     {
         if (Focused is not { } at) { FocusFirst(); return; }
         string before = at.State;
@@ -42,7 +45,9 @@ public abstract partial class MenuBase : PanelContainer
         if (Focused != at || at.State != before) MenuSound.Play(MenuSound.Kind.Move);
     }
 
-    void Accept() { if (Focused is not { } at) return; MenuSound.Play(MenuSound.Kind.Accept); at.Accept(); }
+    protected virtual void Accept() { if (Focused is not { } at) return; MenuSound.Play(MenuSound.Kind.Accept); at.Accept(); }
+    /// <summary>Puts a setting back to how the game came.</summary>
+    void Reset() { if (Focused is not { AtDefault: false } at) return; MenuSound.Play(MenuSound.Kind.Back); at.Reset(); }
     void GoBack() { MenuSound.Play(MenuSound.Kind.Back); Back(); }
 
     readonly HashSet<JoyButton> _dpad = [];
@@ -103,6 +108,7 @@ public abstract partial class MenuBase : PanelContainer
                     case Key.Enter or Key.KpEnter or Key.Space when !k.Echo: Accept(); break;
                     case Key.Escape when !k.Echo: GoBack(); break;
                     case Key.Delete when !k.Echo: Focused?.Clear(); break;
+                    case Key.Backspace when !k.Echo: Reset(); break;
                     case Key.Q or Key.Pageup when !k.Echo: Turn(-1); break;
                     case Key.E or Key.Pagedown when !k.Echo: Turn(1); break;
                     case Key.Tab when !k.Echo: Turn(k.ShiftPressed ? -1 : 1); break;
@@ -118,6 +124,7 @@ public abstract partial class MenuBase : PanelContainer
                         case JoyButton.B: GoBack(); break;
                         case JoyButton.Start: MenuSound.Play(MenuSound.Kind.Back); Start(); break;
                         case JoyButton.Y: Focused?.Clear(); break;
+                        case JoyButton.X: Reset(); break;
                         case JoyButton.LeftShoulder: Turn(-1); break;
                         case JoyButton.RightShoulder: Turn(1); break;
                     }

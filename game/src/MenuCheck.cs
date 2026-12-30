@@ -24,6 +24,7 @@ public partial class MenuCheck : Node
     /// <summary>Moves to the row or card that starts with this text, like a player would, and presses accept.</summary>
     async Task Pick(string text, bool accept = true)
     {
+        if (Current?.Menu is { Visible: true } menu && Focused is { } on && !menu.Rows.Contains(on) && !on.State.StartsWith(text)) await Tap(JoyButton.A); // into the category
         for (int i = 0; i < 12; i++)
         {
             if (Focused is CardRow cards && cards.Names.ToList().FindIndex(n => n.StartsWith(text)) is var to and >= 0)
@@ -107,11 +108,22 @@ public partial class MenuCheck : Node
 
         Prompts.Settings.Tyres.Clear(); front.Open(FrontEnd.Screen.Home); // forget what was tried on the way
         int clicks = MenuSound.Count; await Pick("Settings");
-        Expect(Current.Menu.Visible && !front.Visible && Current.Menu.Tabs == 7, $"Settings opens the {Current.Menu.Tabs} settings tabs"); string gears = Focused!.State;
-        await Tap(JoyButton.A); await Tap(JoyButton.B);
+        Expect(Current.Menu.Visible && !front.Visible && Current.Menu.Tabs == 7, $"Settings opens the {Current.Menu.Tabs} settings tabs"); bool list = Focused?.State == "Driving"; await Tap(JoyButton.A); string gears = Focused!.State;
+        await Tap(JoyButton.A); await Tap(gears == "On" ? JoyButton.DpadLeft : JoyButton.DpadRight); await Tap(JoyButton.B); await Tap(JoyButton.B); list &= Current.Menu.Visible && Focused?.State == "Driving"; await Tap(JoyButton.B); Expect(list, "Cross opens a category and then a setting, Circle leads back out of both");
         Expect(front.Visible && !Current.Menu.Visible && Focused?.State == "Settings" && Settings.Load().AutoGears != (gears == "On"), "a change there is saved, and Circle returns to the same row");
         Expect(MenuSound.Count >= clicks + 4, "moving, accepting and going back click");
         await Tap(JoyButton.B); Expect(Focused?.State == "Quit", "Circle on the first screen only points at Quit");
+        // The first screen is a grid: up and down stay in the column, and the row below doesn't slide away.
+        {
+            var modes = (CardRow)front.Rows[^2]; var below = (CardRow)front.Rows[^1]; string column = "", slid = "";
+            for (int i = 0; i < 3; i++)
+            {
+                below.GrabFocus(); below.Choose((i + 1) % 3); modes.GrabFocus(); modes.Choose(i); await Wait(0.6); await Tap(JoyButton.DpadDown); if (Focused != below || below.Index != i) column += $" down from {modes.State} to {below.State};";
+                await Wait(1); if (Mathf.Abs(below.Place(0).Position.X) > 0.5f || Mathf.Abs(below.Place(2).End.X - below.Size.X) > 0.5f) slid += $" by {below.Place(0).Position.X:F0} at {below.State};"; await Tap(JoyButton.DpadUp); if (Focused != modes || modes.Index != i) column += $" up from {below.State} to {modes.State};";
+                await Wait(1); if (Mathf.Abs(below.Place(0).Position.X) > 0.5f || Mathf.Abs(modes.Place(0).Position.X) > 0.5f) slid += $" by {below.Place(0).Position.X:F0} after {below.State};";
+            }
+            Expect(column == "" && slid == "", $"up and down go straight from card to card, and the rows stay in place{column}{slid}"); front.Open(FrontEnd.Screen.Home);
+        }
         await TryUpdate(front, folder);
 
         front.Open(FrontEnd.Screen.Home); await Frames(3); var tiles = (CardRow)front.Rows[^1]; var target = GetViewport().GetScreenTransform() * (tiles.GlobalPosition + tiles.Place(0).GetCenter());
@@ -181,10 +193,10 @@ public partial class MenuCheck : Node
         string fitted = front.Choice.Tyres!, shown = front.Room.Setup;
         await Tap(JoyButton.B); Expect(front.Now == FrontEnd.Screen.Drive && front.Choice is { Tyres: "gravel", Hour: 21 }, "going back from there keeps tyres and time");
         // The settings menu was built before that choice. Its rows must also end before the panel beside them, on a 16:9 screen too.
-        await Tap(JoyButton.B); await Pick("Settings"); var tabs = Current.Menu; int tab = tabs.Tab; tabs.Tab = 0; await Frames(3); string ghost = tabs.Rows.First(r => r.Icon == "ghost").State, wide = "";
-        tabs.SetAnchorsPreset(Control.LayoutPreset.TopLeft); tabs.Size = new(854, 480); for (int i = 0; i < tabs.Tabs; i++) { tabs.Tab = i; await Frames(3); float edge = tabs.Rows[^1].GetGlobalRect().End.X; foreach (var r in tabs.Rows) if (r.GetGlobalRect().End.X > edge + 1) wide += $" {r.Title} by {r.GetGlobalRect().End.X - edge:F0};"; }
+        await Tap(JoyButton.B); await Pick("Settings"); var tabs = Current.Menu; int tab = tabs.Tab; tabs.Tab = 0; await Frames(3); string ghost = tabs.Rows.First(r => r.Icon == "ghost").State, wide = ""; bool noTyres = true;
+        tabs.SetAnchorsPreset(Control.LayoutPreset.TopLeft); tabs.Size = new(854, 480); for (int i = 0; i < tabs.Tabs; i++) { tabs.Tab = i; await Frames(3); if (tabs.Overlap > 0) wide += $" category {i + 1} by {tabs.Overlap:F0};"; noTyres &= !tabs.Rows.Any(r => r.State.Contains("tyres")); }
         tabs.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); tabs.Tab = tab; await Tap(JoyButton.B); await Pick("Time trial");
-        Expect(ghost == "Off" && wide == "", $"the settings menu knows that the ghost was turned off elsewhere: {ghost}; no row is too wide{wide}");
+        Expect(ghost == "Off" && wide == "" && noTyres, $"the settings menu knows that the ghost was turned off elsewhere: {ghost}; no category reaches under the panel beside it{wide}; none has tyres");
         double load = await Leave("Start");
         Expect(Current.Driving == new Session(Mode.Trial, falco, fitted, "stratos", 21) && Mathf.Abs(Current.Sky.Hour - 21) < 0.01 && fitted == "gravel" && shown == fitted && Current.Car.Setup == fitted && Current.Run is { State: StageRun.Phase.Waiting }, $"time trial starts on {Current.Driving?.Track} with {Current.Car.Setup} tyres after {load:F1} s");
         // On the start line, with a pretend wheel that is still turned by a full turn, and a clutch the player works.
@@ -214,8 +226,8 @@ public partial class MenuCheck : Node
         // The run just driven has a ghost now, but it was turned off before the start. The car stands still, so a ghost would soon be seen.
         bool compared = run.PreviousBest == 171.25f; await Begin(); for (int i = 0; i < 160 && run.State == StageRun.Phase.Countdown; i++) await Wait(0.05);
         float unseen = 0, seen = 0, gone = 0; for (int i = 0; i < 8; i++) { await Wait(0.05); unseen = Mathf.Max(unseen, run.GhostShown); }
-        async Task Switch(double wait) { await Tap(JoyButton.Start); await Tap(JoyButton.RightShoulder); for (int i = 0; i < 12 && Focused?.Icon != "ghost"; i++) await Tap(JoyButton.DpadDown); await Tap(JoyButton.A); await Tap(JoyButton.LeftShoulder); await Tap(JoyButton.B); await Wait(wait); }
-        bool ready = run.Best is { Ghost.Length: > 14 }; await Switch(0.4); seen = run.GhostShown; bool saved = !Settings.Load().GhostOff; await Switch(0); await Switch(0.4); gone = run.GhostShown; bool underWay = run.Clock < run.Best!.Ghost.Length / 7 * 0.1f - 0.2f; saved &= Settings.Load().GhostOff; await Switch(0); run.Restart(); await Frames(4);
+        async Task Switch(string want, double wait) { await Tap(JoyButton.Start); await Tap(JoyButton.RightShoulder); await Tap(JoyButton.A); for (int i = 0; i < 12 && Focused?.Icon != "ghost"; i++) await Tap(JoyButton.DpadDown); await Tap(JoyButton.A); for (int i = 0; i < 2; i++) await Tap(JoyButton.DpadLeft); for (int i = 0; i < 2 && Focused?.State != want; i++) await Tap(JoyButton.DpadRight); await Tap(JoyButton.B); await Tap(JoyButton.B); await Tap(JoyButton.LeftShoulder); await Tap(JoyButton.B); await Wait(wait); }
+        bool ready = run.Best is { Ghost.Length: > 14 }; await Switch("This car", 0.4); seen = run.GhostShown; bool saved = !Settings.Load().GhostOff; await Switch("Any car", 0); await Switch("Off", 0.4); gone = run.GhostShown; bool underWay = run.Clock < run.Best!.Ghost.Length / 7 * 0.1f - 0.2f; saved &= Settings.Load().GhostOff; await Switch("This car", 0); run.Restart(); await Frames(4);
         Expect(off0 && compared && ready && underWay && unseen == 0 && seen > 0.1f && gone == 0 && saved && !Prompts.Settings.GhostOff, $"the ghost can be turned off before the start, while the result still compares with the best run; the pause menu turns it on and off at once: {unseen:F2}, {seen:F2}, {gone:F2}");
         Expect(Current.Finish == null && ownAgain && run is { State: StageRun.Phase.Waiting } && Current.Car.GlobalPosition.DistanceTo(run.World.StartPose.Origin) < 2, "Drive it again goes back to the start line");
         await Tap(JoyButton.Start); await Leave("Main menu");
@@ -227,13 +239,13 @@ public partial class MenuCheck : Node
         Expect(front.Choice.Car == "delta" && front.Room.Car == Cars.Find("delta"), "the Delta can be chosen and stands in the garage"); await Tap(JoyButton.A); await Leave("Start");
         Expect(Current.Rallying is { Done.Count: 0 } && Current.Driving is { Mode: Mode.Rally } && Current.Driving.Track == falco && Current.Driving.Hour == 21, "the rally starts on the first stage, at the chosen hour");
         // The Stratos has a time here, the Delta has none yet.
-        bool none = Current.Run!.Best == null; await Tap(JoyButton.Start); await Tap(JoyButton.RightShoulder); await Pick("This car"); await Tap(JoyButton.LeftShoulder); await Tap(JoyButton.B); Current.Run.Restart(); await Frames(3);
+        bool none = Current.Run!.Best == null; await Switch("Any car", 0); Current.Run.Restart(); await Frames(3);
         Expect(Current.Car.Info.Id == "delta" && Current.Car.Sim.Spec.AllWheelDrive && none && Current.Run is { Best: not null, BestCar.Id: "stratos" }, "a new car has no ghost of its own; with the setting on any car it chases the Stratos");
         await Begin(); for (int i = 0; i < 160 && Current.Run!.State == StageRun.Phase.Countdown; i++) await Wait(0.05);
         await Wait(1); await Key(Godot.Key.F); await Key(Godot.Key.R); await Wait(0.3);
         Expect(Current.Run!.State == StageRun.Phase.Running && Current.Run.Clock > 1 && Current.Car.Setup == "tarmac", "the tyre and reset buttons don't stop the rally clock");
         await Tap(JoyButton.Start); bool restart = Current.Menu.Rows.Any(r => r.State.StartsWith("Restart")); await Pick("Abandon"); var asked = Current;
-        Expect(!restart && Current.Rallying != null && Focused!.State.StartsWith("Really") && Current.Menu.Visible, "no restart in a rally, and abandoning asks first"); await Tap(JoyButton.B); await Frames(5);
+        Expect(!restart && Current.Rallying != null && Focused!.State.StartsWith("Really") && Current.Menu.Visible, "no restart in a rally, and abandoning asks first"); await Tap(JoyButton.B); await Tap(JoyButton.B); await Frames(5);
         await DriveToFinish(); bool half = Current.Finish != null && Current.Rallying is { Done.Count: 1 } && Boards.Rally().List.Count == 0;
         await Pick("Watch the replay"); half &= Current.Replaying != null; await Tap(JoyButton.B); await Leave("Next stage");
         Expect(half && Current.Driving?.Track == Stages.All[1].Id && Current.Rallying is { Done.Count: 1 } && Current.Run != null, $"the next stage follows: {Current.Driving?.Track}");
@@ -275,12 +287,12 @@ public partial class MenuCheck : Node
         await Tap(JoyButton.A); await Until(Updater.Step.Failed); string damaged = u.Now.Problem; bool safe = File.ReadAllText(exe) == "old" && started == "" && Focused?.State == "Try again";
         Expect(safe && damaged.Contains("damaged"), $"a damaged download changes nothing: {damaged}");
 
-        PretendRelease(u, broken: false); await Tap(JoyButton.A); await Until(Updater.Step.Available); await Tap(JoyButton.A); await Tap(JoyButton.B); await Until(Updater.Step.Ready); await Wait(0.2);
+        PretendRelease(u, broken: false); await Tap(JoyButton.A); await Until(Updater.Step.Available); await Tap(JoyButton.A); await Tap(JoyButton.B); await Tap(JoyButton.B); await Until(Updater.Step.Ready); await Wait(0.2);
         Expect(File.ReadAllText(exe) == "old" && started == "" && front.Visible, "whoever leaves the settings while it loads is not interrupted");
         // Pressing the row would end this check too, so the last step is done by hand.
         await Pick("Version 99"); string ready = Focused?.State ?? ""; bool done = u.Install();
         Expect(done && ready == "Restart with version 99.1.0" && File.ReadAllText(exe) == "new" && File.ReadAllText(exe + ".old") == "old" && started == exe && new UpdateFiles(exe).Clean() && Directory.GetFileSystemEntries(home).Length == 1, $"then the new version takes the place of the old one and is started: {ready}");
-        await Tap(JoyButton.B); (u.Ask, u.StartLater, u.Exe) = (ask, start, own); u.Forget(); front.Open(FrontEnd.Screen.Home); await Frames(2);
+        await Tap(JoyButton.B); await Tap(JoyButton.B); (u.Ask, u.StartLater, u.Exe) = (ask, start, own); u.Forget(); front.Open(FrontEnd.Screen.Home); await Frames(2);
     }
 
     /// <summary>The updater works in real time, while a check runs faster.</summary>
@@ -316,7 +328,7 @@ public partial class MenuCheck : Node
             await Shot($"{style}_1home"); if (style == PadStyle.Xbox) continue; await Pick("Time trial"); await Shot($"{style}_2drive"); foreach (var (screen, name) in new[] { (FrontEnd.Screen.Stages, "3stages"), (FrontEnd.Screen.Car, "4car"), (FrontEnd.Screen.Ready, "5ready") }) { front.Open(screen); await Shot($"{style}_{name}"); await Off(); }
             front.Open(FrontEnd.Screen.Boards); await Shot($"{style}_6boards"); front.Open(FrontEnd.Screen.Home); await Pick("Settings"); await Shot($"{style}_7settings"); await Off();
             if (style != PadStyle.PlayStation) continue; // the rest once
-            PretendRelease(Updater.Shared, false); Updater.Shared.Look(); await Reach(Updater.Shared, Updater.Step.Available); await Shot("update_home"); await Pick("Version 99", false); await Shot("update_sign"); await Tap(JoyButton.A); await Shot("update_found"); await Off(); Updater.Shared.Forget(); front.Open(FrontEnd.Screen.Home);
+            PretendRelease(Updater.Shared, false); Updater.Shared.Look(); await Reach(Updater.Shared, Updater.Step.Available); await Shot("update_home"); await Pick("Version 99", false); await Shot("update_sign"); await Tap(JoyButton.A); await Shot("update_found"); await Off(); await Off(); Updater.Shared.Forget(); front.Open(FrontEnd.Screen.Home);
             await Pick("Rally"); await Pick("Car"); await Pick("Delta"); await Shot("rally_drive"); await Pick("Tyres and time"); await Pick("11:00", false); for (int i = 0; i < 16; i++) await Tap(JoyButton.DpadRight); await Shot("rally_ready"); front.Open(FrontEnd.Screen.Home); await Shot("rally_home");
             await Pick("Leaderboards"); await Pick("Rally", false); await Shot("rally_boards"); await Off(); await Pick("Free drive"); await Pick("Stage"); foreach (string p in new[] { "PS2", "PS3", "Test area" }) { await Pick(p, false); await Shot($"free_{p}"); } await Yes(); await Shot("free_drive"); await Pick("Tyres and time"); await Shot("free_ready"); await Off();
         }
@@ -334,7 +346,7 @@ public partial class MenuCheck : Node
             Current!.Camera.View = 2; await Wait(0.5); await Shot("start_silent"); Current.Camera.View = 0; Turn(-0.8f); await Shot("start_turned"); Current.Camera.View = 2; Hold(Godot.Key.Space, true); Turn(0.01f); await Shot("start_half"); Turn(0.75f); Hold(Godot.Key.Shift, true); await Wait(0.6); Hold(Godot.Key.Shift, false); Hold(Godot.Key.Space, false); await Shot("start_count"); Turn(0); await Wait(4.6); await Shot("start_go"); await Wait(2.5); await Shot("start_after"); Current.Camera.View = 0; Turn(0); await Frames(3); set.AutoClutch = true; set.Bindings[Controls.Wheel] = []; Binding.PretendWheel = null; Current!.Run!.Restart();
         }
         await Shot("delta_start"); await DriveToFinish(); await Shot("finish_stage");
-        await Tap(JoyButton.Start); await Shot("pause_rally"); await Tap(JoyButton.B); await Leave("Next stage"); await DriveToFinish(); await Leave("Next stage"); await DriveToFinish(); await Shot("finish_rally"); await Leave("Main menu"); await Shot("home_continue"); await Pick("Settings"); foreach (string tab in new[] { "driving", "setup", "controls", "wheel", "picture", "sound" }) { await Shot("settings_" + tab); await Tap(JoyButton.RightShoulder); }
+        await Tap(JoyButton.Start); await Shot("pause_rally"); await Tap(JoyButton.B); await Leave("Next stage"); await DriveToFinish(); await Leave("Next stage"); await DriveToFinish(); await Shot("finish_rally"); await Leave("Main menu"); await Shot("home_continue"); await Pick("Settings"); foreach (string tab in new[] { "driving", "setup", "controls", "wheel", "picture", "sound" }) { await Shot("settings_" + tab); await Tap(JoyButton.A); await Tap(JoyButton.DpadDown); await Tap(JoyButton.A); await Tap(JoyButton.DpadRight); await Shot("settings_" + tab + "_in"); await Tap(JoyButton.B); await Tap(JoyButton.B); await Tap(JoyButton.RightShoulder); }
     }
 }
 

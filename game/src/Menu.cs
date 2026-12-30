@@ -4,7 +4,8 @@ namespace RallyGame;
 
 /// <summary>
 /// Pause menu, and the settings of the main menu: driving help, control bindings, wheel, picture and sound. See MenuRows.cs
-/// for its lines and MenuBase.cs for moving around.
+/// for its lines and MenuBase.cs for moving around. It has three levels: the categories on the left, the rows of one, and one
+/// setting being changed. Accept goes in, Back goes out.
 /// </summary>
 public partial class Menu : MenuBase
 {
@@ -12,9 +13,6 @@ public partial class Menu : MenuBase
     public ForceFeedback Ffb = null!;
     public Action Changed = () => { };
     public Action Resume = () => { };
-    public Action<string> Fit = _ => { };
-    /// <summary>Tyres that can be fitted now. None in the main menu and during a rally.</summary>
-    public string[] Setups = [];
     /// <summary>First tab: what to do with the drive that is going on. Empty in the main menu.</summary>
     public MenuRow[] Stage = [];
     public string StageNote = "";
@@ -31,9 +29,15 @@ public partial class Menu : MenuBase
     readonly List<MenuRow> _bottom = [];
     PromptLabel _help = null!;
     Label _ffbStatus = null!;
-    readonly Side _side = new(); readonly TabList _list = new();
-    static readonly Dictionary<string, string> TabIcons = new() { ["Stage"] = "flag", ["Driving"] = "helmet", ["Setup"] = "wrench", ["Controls"] = "pad", ["Wheel"] = "drive", ["Picture"] = "picture", ["Sound"] = "sound", ["Updates"] = "update" };
-    string TabName(int i) => _tabs.GetTabTitle(i);
+    readonly Side _side = new(); readonly List<Category> _list = [];
+    static readonly Dictionary<string, (string icon, string about)> Kinds = new()
+    {
+        ["Stage"] = ("flag", "Go on, start again or leave."), ["Driving"] = ("helmet", "Gears, clutch, driving helps and the ghost."), ["Setup"] = ("wrench", "How the car is set up."), ["Controls"] = ("pad", "Keys, buttons, pedals and levers for every action."),
+        ["Wheel"] = ("drive", "How a steering wheel turns and how strongly it pulls."), ["Picture"] = ("picture", "Hints, spectators, and how much it looks like a PlayStation."), ["Sound"] = ("sound", "How loud everything is, and when the co-driver speaks."), ["Updates"] = ("update", "Looks for a newer version of the game."),
+    };
+    const float NameWide = 128;
+    /// <summary>How the game came.</summary>
+    static readonly Settings Standard = new();
     bool Driven => Stage.Length > 0;
 
     public override void _Ready()
@@ -43,13 +47,13 @@ public partial class Menu : MenuBase
         AddThemeStyleboxOverride("panel", new StyleBoxEmpty()); Theme = new Theme { DefaultFontSize = 14 };
         var back = new Backdrop { Menu = this }; AddChild(back);
         _tabs = new TabContainer { TabFocusMode = FocusModeEnum.None, TabsVisible = false }; _tabs.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
-        _list.Menu = this; _side.Menu = this; var bottom = new HBoxContainer(); bottom.AddThemeConstantOverride("separation", 10); _help = new PromptLabel("", 13);
-        foreach (var part in new Control[] { _tabs, _list, _side, bottom, _help }) back.AddChild(part);
+        _side.Menu = this; var bottom = new HBoxContainer(); bottom.AddThemeConstantOverride("separation", 10); _help = new PromptLabel("", 13);
+        foreach (var part in new Control[] { _tabs, _side, bottom, _help }) back.AddChild(part);
         void Arrange()
         {
             float w = Size.X, h = Size.Y, x0 = Mathf.Max(28, (w - 1240) / 2), x1 = w - x0, tabs = Mathf.Clamp(w * 0.17f, 138, 190), side = Mathf.Clamp(w * 0.25f, 204, 300);
             void Put(Control c, float x, float y, float wide, float high) { c.Position = new(x, y); c.Size = new(wide, high); }
-            Put(_list, x0, 68, tabs, 370); Put(_tabs, x0 + tabs + 14, 68, x1 - x0 - tabs - side - 28, 326); Put(bottom, x0 + tabs + 14, 404, x1 - x0 - tabs - side - 28, 34); Put(_side, x1 - side, 68, side, 370); Put(_help, 28, h - 31, w - 56, 24);
+            for (int i = 0; i < _list.Count; i++) Put(_list[i], x0, 68 + i * 44, tabs, 38); Put(_tabs, x0 + tabs + 14, 68, x1 - x0 - tabs - side - 28, 326); Put(bottom, x0 + tabs + 14, 404, x1 - x0 - tabs - side - 28, 34); Put(_side, x1 - side, 68, side, 370); Put(_help, 28, h - 31, w - 56, 24);
         }
         Resized += () => { Arrange(); back.QueueRedraw(); };
 
@@ -61,51 +65,51 @@ public partial class Menu : MenuBase
         }
 
         var driving = Page("Driving");
-        Toggle(driving, "Automatic gears", Settings.AutoGears, v => Settings.AutoGears = v, "auto", "The car changes gear by itself. Off, you change with the buttons, the paddles or an H-shifter.");
-        Toggle(driving, "Automatic clutch", Settings.AutoClutch, v => Settings.AutoClutch = v, "clutch", "The clutch works by itself at the start and when changing gear. Off, you need a clutch pedal or button.");
-        Slider(driving, "Steering help", 0, 1, Settings.SteeringHelp, v => Settings.SteeringHelp = v, 0.05f, "drive", "For keyboard and gamepad: turns the wheels only as far as the tyres can use, and steers a little against a slide. A real steering wheel is never touched.");
-        Levels(driving, "ABS", Settings.Abs, v => Settings.Abs = v, "abs", "Keeps the wheels turning under braking, so you can still steer. The real cars had none.");
-        Levels(driving, "Traction control", Settings.Traction, v => Settings.Traction = v, "traction", "Takes power away when the driven wheels spin. The real cars had none.");
-        Levels(driving, "Stability", Settings.Stability, v => Settings.Stability = v, "stability", "Brakes single wheels to catch slides and spins. It also stops you from swinging the tail on purpose.");
-        Row(driving, new ChoiceRow("Ghost", GhostNames, Settings.Ghost, i => { Settings.Ghost = i; Changed(); }) { Read = () => Settings.Ghost, Icon = "ghost", About = "Which best run the blue ghost and the gaps in the results come from: your fastest with this car, or with any car. Off, no ghost drives along, and the gaps are to your best with this car." });
+        Toggle(driving, "Automatic gears", s => s.AutoGears, v => Settings.AutoGears = v, "auto", "The car changes gear by itself. Off, you change with the buttons, the paddles or an H-shifter.");
+        Toggle(driving, "Automatic clutch", s => s.AutoClutch, v => Settings.AutoClutch = v, "clutch", "The clutch works by itself at the start and when changing gear. Off, you need a clutch pedal or button.");
+        Slider(driving, "Steering help", 0, 1, s => s.SteeringHelp, v => Settings.SteeringHelp = v, 0.05f, "drive", "For keyboard and gamepad: turns the wheels only as far as the tyres can use, and steers a little against a slide. A real steering wheel is never touched.");
+        Levels(driving, "ABS", s => s.Abs, v => Settings.Abs = v, "abs", "Keeps the wheels turning under braking, so you can still steer. The real cars had none.");
+        Levels(driving, "Traction control", s => s.Traction, v => Settings.Traction = v, "traction", "Takes power away when the driven wheels spin. The real cars had none.");
+        Levels(driving, "Stability", s => s.Stability, v => Settings.Stability = v, "stability", "Brakes single wheels to catch slides and spins. It also stops you from swinging the tail on purpose.");
+        Choice(driving, "Ghost", GhostNames, s => s.Ghost, i => Settings.Ghost = i, "ghost", "Which best run the blue ghost and the gaps in the results come from: your fastest with this car, or with any car. Off, no ghost drives along, and the gaps are to your best with this car.");
         Note(driving, "Turn everything off for the full simulation. In the corner of the screen, ABS, TC and STAB show what is on and light up orange while it steps in.");
 
         var setup = Page("Setup");
-        foreach (string name in Setups) Row(setup, new ButtonRow($"Fit {name} tyres", () => { Fit(name); Resume(); }) { Icon = name, About = "Tyres also change springs, ride height and brakes, and put the car back on the road." });
-        Slider(setup, "Brake balance", -0.15f, 0.15f, Settings.BrakeShift, v => Settings.BrakeShift = v, 0.01f, "balance", "In the middle is the balance of the real car, where both axles work equally hard when you brake into a bend. Left moves brake to the rear, which swings the tail; right is safer.");
-        if (Driven && Setups.Length == 0) Note(setup, "During a rally, tyres can only be changed between stages.");
+        Slider(setup, "Brake balance", -0.15f, 0.15f, s => s.BrakeShift, v => Settings.BrakeShift = v, 0.01f, "balance", "In the middle is the balance of the real car, where both axles work equally hard when you brake into a bend. Left moves brake to the rear, which swings the tail; right is safer.");
+        Note(setup, "Tyres are chosen before the start, on the screen \"Tyres and time\".");
 
         var controls = Page("Controls");
         var head = new HBoxContainer(); controls.AddChild(head);
         foreach (var (t, w) in new[] { ("Action", 129), ("Keyboard", 0), ("Gamepad", 0), ("Wheel", 0) })
             head.AddChild(new Label { Text = t, Modulate = Look.Gold, CustomMinimumSize = new(w, 0), SizeFlagsHorizontal = w > 0 ? SizeFlags.Fill : SizeFlags.ExpandFill, HorizontalAlignment = w > 0 ? HorizontalAlignment.Left : HorizontalAlignment.Center, ClipText = w == 0 });
+        head.AddChild(new Control { CustomMinimumSize = new(ResetButton.Wide + 9, 0) }); // above the reset buttons
         foreach (string action in Controls.Actions) Row(controls, new BindingRow(action, Settings, StartCapture, Changed0) { Icon = action is Controls.MenuAccept or Controls.MenuBack ? "drive" : "pad", About = action is Controls.MenuAccept or Controls.MenuBack ? "A button on your steering wheel for the menus. Its D-pad moves the selection by itself. Keyboard and gamepad have theirs built in." : "Every action can have a key, a button and something on your wheel, pedals, shifter or handbrake.\n\nPedals and levers: press them fully and let go again." });
         Row(controls, new ButtonRow("Restore all default keys and buttons", () => { Settings.Bindings = Controls.Defaults(); Changed0(); }) { Icon = "restart", About = "Sets keyboard, gamepad and wheel back to how the game came. Your own settings are lost." });
 
         var wheel = Page("Wheel");
-        Slider(wheel, "Wheel rotation", 180, 1080, Settings.WheelRotation, v => Settings.WheelRotation = v, 10, "drive", "Degrees from one end to the other. Set the same number as in your wheel's own driver.");
-        Slider(wheel, "Steering quickness", 0.7f, 3, Settings.WheelQuickness, v => Settings.WheelQuickness = v, 0.05f, "torque", "How far the front wheels turn for the same hand movement. 1 is the real car's 3.3 turns.");
-        Slider(wheel, "Force feedback", 0, 1.5f, Settings.ForceFeedback, v => Settings.ForceFeedback = v, 0.05f, "force", "How strongly the wheel pulls. If you no longer feel the tyres in fast bends, it is too strong. 0 turns it off.");
-        Toggle(wheel, "Reverse the force", Settings.InvertForce, v => Settings.InvertForce = v, "restart", "Only if your wheel pulls away from the centre instead of towards it.");
+        Slider(wheel, "Wheel rotation", 180, 1080, s => s.WheelRotation, v => Settings.WheelRotation = v, 10, "drive", "Degrees from one end to the other. Set the same number as in your wheel's own driver.");
+        Slider(wheel, "Steering quickness", 0.7f, 3, s => s.WheelQuickness, v => Settings.WheelQuickness = v, 0.05f, "torque", "How far the front wheels turn for the same hand movement. 1 is the real car's 3.3 turns.");
+        Slider(wheel, "Force feedback", 0, 1.5f, s => s.ForceFeedback, v => Settings.ForceFeedback = v, 0.05f, "force", "How strongly the wheel pulls. If you no longer feel the tyres in fast bends, it is too strong. 0 turns it off.");
+        Toggle(wheel, "Reverse the force", s => s.InvertForce, v => Settings.InvertForce = v, "restart", "Only if your wheel pulls away from the centre instead of towards it.");
         Note(wheel, "First set \"Wheel steering\" and your pedals in the Controls tab, wheel column.");
         wheel.AddChild(_ffbStatus = new Label { Modulate = Look.Soft, AutowrapMode = TextServer.AutowrapMode.WordSmart });
 
         var picture = Page("Picture");
         string[] icons = ["Auto", "PlayStation", "Xbox"];
-        Row(picture, new ChoiceRow("Button icons", icons, Array.IndexOf(icons, Settings.Icons), i => { Settings.Icons = icons[i]; Changed0(); }) { Icon = "pad", About = "Which buttons the hints show. Auto follows the gamepad you use." });
-        Toggle(picture, "Speed on screen", Settings.CockpitReadout, v => Settings.CockpitReadout = v, "revs", "Shows speed, gear and revs in the driver's view too. Off, only the real dials tell you.");
-        Row(picture, new ChoiceRow("Spectators", StageWorld.CrowdLevels, Settings.Crowd, i => { Settings.Crowd = i; Changed(); }) { Icon = "crowd", About = "How many people stand beside the road." });
-        Row(picture, new ChoiceRow("In the road", RoadCrowd.Levels, Settings.InTheRoad, i => { Settings.InTheRoad = i; Changed(); }) { Icon = "crowd", About = "How many spectators stand on the road itself and run aside at the last moment. Nobody can be hit." });
-        Slider(picture, "Vertex wobble", 0, 1, Settings.Wobble, v => Settings.Wobble = v, 0.05f, "grid", "Corners jump from point to point, as on the first PlayStation. 0 keeps them still.");
-        Slider(picture, "Texture warping", 0, 1, Settings.Warp, v => Settings.Warp = v, 0.05f, "picture", "Surfaces bend near the camera, as on the first PlayStation. 0 keeps them straight.");
-        Slider(picture, "Dithering", 0, 1, Settings.Dither, v => Settings.Dither = v, 0.05f, "grid", "Fewer colours with a fine pattern between them. 0 shows all colours.");
-        Slider(picture, "Fog", 0, 1, Settings.Fog, v => Settings.Fog = v, 0.05f, "fog", "How soon the distance fades into haze.");
+        Choice(picture, "Button icons", icons, s => Array.IndexOf(icons, s.Icons), i => { Settings.Icons = icons[i]; Prompts.Refresh(); }, "pad", "Which buttons the hints show. Auto follows the gamepad you use.");
+        Toggle(picture, "Speed on screen", s => s.CockpitReadout, v => Settings.CockpitReadout = v, "revs", "Shows speed, gear and revs in the driver's view too. Off, only the real dials tell you.");
+        Choice(picture, "Spectators", StageWorld.CrowdLevels, s => s.Crowd, i => Settings.Crowd = i, "crowd", "How many people stand beside the road.");
+        Choice(picture, "In the road", RoadCrowd.Levels, s => s.InTheRoad, i => Settings.InTheRoad = i, "crowd", "How many spectators stand on the road itself and run aside at the last moment. Nobody can be hit.");
+        Slider(picture, "Vertex wobble", 0, 1, s => s.Wobble, v => Settings.Wobble = v, 0.05f, "grid", "Corners jump from point to point, as on the first PlayStation. 0 keeps them still.");
+        Slider(picture, "Texture warping", 0, 1, s => s.Warp, v => Settings.Warp = v, 0.05f, "picture", "Surfaces bend near the camera, as on the first PlayStation. 0 keeps them straight.");
+        Slider(picture, "Dithering", 0, 1, s => s.Dither, v => Settings.Dither = v, 0.05f, "grid", "Fewer colours with a fine pattern between them. 0 shows all colours.");
+        Slider(picture, "Fog", 0, 1, s => s.Fog, v => Settings.Fog = v, 0.05f, "fog", "How soon the distance fades into haze.");
 
         var sound = Page("Sound");
-        Slider(sound, "Volume", 0, 1, Settings.Volume, v => Settings.Volume = v, 0.05f, "sound", "How loud the whole game is.");
-        Slider(sound, "Exhaust pops", 0, 1, Settings.Pops, v => Settings.Pops = v, 0.05f, "flame", "Burble and bangs from the exhaust when you lift off.");
-        Slider(sound, "Co-driver", 0, 1, Settings.CoDriver, v => Settings.CoDriver = v, 0.05f, "voice", "How loud he reads the pace notes. All the way down turns him off.");
-        Row(sound, new ChoiceRow("Pace notes", ["Late", "Normal", "Early"], Settings.CallEarly, i => { Settings.CallEarly = i; Changed(); }) { Icon = "note", About = "How long before a bend he calls it. He follows your speed in any case." });
+        Slider(sound, "Volume", 0, 1, s => s.Volume, v => Settings.Volume = v, 0.05f, "sound", "How loud the whole game is.");
+        Slider(sound, "Exhaust pops", 0, 1, s => s.Pops, v => Settings.Pops = v, 0.05f, "flame", "Burble and bangs from the exhaust when you lift off.");
+        Slider(sound, "Co-driver", 0, 1, s => s.CoDriver, v => Settings.CoDriver = v, 0.05f, "voice", "How loud he reads the pace notes. All the way down turns him off.");
+        Choice(sound, "Pace notes", ["Late", "Normal", "Early"], s => s.CallEarly, i => Settings.CallEarly = i, "note", "How long before a bend he calls it. He follows your speed in any case.");
 
         if (!Driven) // never during a drive: the game restarts
         {
@@ -119,13 +123,16 @@ public partial class Menu : MenuBase
             _bottom.Add(r); bottom.AddChild(r);
         }
 
+        for (int i = 0; i < Tabs; i++) { var c = new Category(this, i, _tabs.GetTabTitle(i)); _list.Add(c); back.AddChild(c); }
+
         VisibilityChanged += () =>
         {
             StopCapture();
             LetGo();
-            if (Visible) FocusFirst();
+            if (!Visible) return;
+            (Inside ? Rows[0] : _list[Tab]).GrabFocus(); Inside = false;
         };
-        _tabs.TabChanged += _ => { if (Visible) FocusFirst(); _list.QueueRedraw(); };
+        _tabs.TabChanged += _ => { foreach (var c in _list) c.QueueRedraw(); };
         Arrange();
     }
 
@@ -144,24 +151,27 @@ public partial class Menu : MenuBase
         }
     }
 
-    /// <summary>The tabs, one below the other.</summary>
-    sealed partial class TabList : Control
+    /// <summary>One category on the left. Gold while the player is choosing one, only outlined while they are inside it.</summary>
+    sealed partial class Category : MenuRow
     {
-        public Menu Menu = null!; const float High = 38, Step = 44; int _over = -1;
-        public override void _Ready() { Resized += QueueRedraw; MouseExited += () => { _over = -1; QueueRedraw(); }; }
+        public readonly int Number; readonly Menu _menu; bool _over;
+        public Category(Menu menu, int number, string name) : base(name, bare: true)
+        {
+            _menu = menu; Number = number; (Icon, About) = Kinds[name];
+            FocusEntered += QueueRedraw; FocusExited += QueueRedraw; Resized += QueueRedraw; MouseEntered += () => { _over = true; QueueRedraw(); }; MouseExited += () => { _over = false; QueueRedraw(); };
+        }
+        public override string State => Title;
+        public override void Accept() => _menu.Rows[0].GrabFocus();
         public override void _GuiInput(InputEvent e)
         {
-            if (e is not InputEventMouse m) return; int at = (int)(m.Position.Y / Step); if (at < 0 || at >= Menu.Tabs || m.Position.Y % Step > High) at = -1;
-            if (at != _over) { _over = at; QueueRedraw(); }
-            if (at >= 0 && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { Menu.StopCapture(); Menu.Tab = at; MenuSound.Play(MenuSound.Kind.Move); AcceptEvent(); }
+            if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+            _menu.StopCapture(); _menu.Tab = Number; GrabFocus(); MenuSound.Play(MenuSound.Kind.Move); AcceptEvent();
         }
         public override void _Draw()
         {
-            for (int i = 0; i < Menu.Tabs; i++)
-            {
-                bool on = i == Menu.Tab; string name = Menu.TabName(i); var r = new Rect2(0, i * Step, Size.X, High); DrawRect(r, on ? Look.Gold : i == _over ? new Color(0.16f, 0.19f, 0.25f, 0.95f) : Look.Panel); if (!on) DrawRect(r.Grow(-0.5f), Look.Line, false, 1);
-                Icons.Draw(this, TabIcons[name], new(24, r.GetCenter().Y), 22, on ? Look.Ink : Look.White); Look.Title(this, 44, r.GetCenter().Y + 6, name, 17, on ? Look.Ink : Look.White);
-            }
+            bool open = Number == _menu.Tab, on = HasFocus(); var r = new Rect2(Vector2.Zero, Size); Color ink = on ? Look.Ink : open ? Look.Gold : Look.White;
+            DrawRect(r, on ? Look.Gold : _over ? new Color(0.16f, 0.19f, 0.25f, 0.95f) : Look.Panel); if (!on) DrawRect(r.Grow(-0.75f), open ? Look.Gold : Look.Line, false, open ? 1.5f : 1);
+            Icons.Draw(this, Icon, new(24, r.GetCenter().Y), 22, ink); Look.Title(this, 44, r.GetCenter().Y + 6, Title, 17, ink);
         }
     }
 
@@ -178,7 +188,14 @@ public partial class Menu : MenuBase
             if (_shown is not { } row || row.Icon == "") return;
             string name = row switch { BindingRow b => b.Action, ButtonRow b => b.State, _ => row.Title }; Look.Slant(this, new Rect2(16, 20, 84, 60), Look.Gold); Icons.Draw(this, row.Icon, new(58, 50), 42, Look.Ink);
             Look.Lines(this, 16, 108, name, Look.Fit(Look.Body, name, 17, Size.X * 1.7f), Look.White, Size.X - 32); float used = Look.Body.GetMultilineStringSize(name, HorizontalAlignment.Left, Size.X - 32, 17).Y;
-            Look.Lines(this, 16, 112 + used, row.About, 13, Look.White with { A = 0.82f }, Size.X - 32);
+            float y = 112 + used; y += Look.Lines(this, 16, y, row.About, 13, Look.White with { A = 0.82f }, Size.X - 32) + 12;
+            if (row.Standard is { } standard) { Notch.Mark(this, new(21, y), Look.Gold); Look.Text(this, 32, y, $"Default: {standard}", 13, Look.Gold); }
+            else if (row is BindingRow bound)
+            {
+                Notch.Mark(this, new(21, y), Look.Gold); Look.Text(this, 32, y, "Default:", 13, Look.Gold); float x = 90; const float h = 17;
+                foreach (var b in Controls.Standard[bound.Action]) { var style = b.IsKey ? PadStyle.Keyboard : Prompts.Pad; Prompts.Draw(this, new(x, y - 13), h, b, style); x += Prompts.Width(b, h, style) + 5; }
+                if (x == 90) Look.Text(this, x, y, "nothing", 13, Look.Gold);
+            }
         }
     }
 
@@ -197,9 +214,11 @@ public partial class Menu : MenuBase
 
     void Row(VBoxContainer page, MenuRow row) { page.AddChild(row); _pages[^1].Add(row); }
     static void Note(Control page, string text) { page.AddChild(new Control { CustomMinimumSize = new(0, 4) }); page.AddChild(new PromptLabel(text)); }
-    void Toggle(VBoxContainer page, string text, bool value, Action<bool> set, string icon, string about) => Row(page, new ChoiceRow(text, OnOff, value ? 1 : 0, i => { set(i == 1); Changed(); }) { Icon = icon, About = about });
-    void Levels(VBoxContainer page, string text, float value, Action<float> set, string icon, string about) => Row(page, new ChoiceRow(text, LevelNames, Mathf.RoundToInt(value * 3), i => { set(i / 3f); Changed(); }) { Icon = icon, About = about });
-    void Slider(VBoxContainer page, string text, float min, float max, float value, Action<float> set, float step, string icon, string about) => Row(page, new SliderRow(text, min, max, value, v => { set(v); Changed(); }, step) { Icon = icon, About = about });
+    // Every setting is read the same way from the player's settings and from the defaults, so the marks always fit.
+    void Choice(VBoxContainer page, string text, string[] options, Func<Settings, int> get, Action<int> set, string icon, string about) => Row(page, new ChoiceRow(text, options, get(Settings), i => { set(i); Changed(); }, NameWide, get(Standard)) { Read = () => get(Settings), Icon = icon, About = about });
+    void Toggle(VBoxContainer page, string text, Func<Settings, bool> get, Action<bool> set, string icon, string about) => Choice(page, text, OnOff, s => get(s) ? 1 : 0, i => set(i == 1), icon, about);
+    void Levels(VBoxContainer page, string text, Func<Settings, float> get, Action<float> set, string icon, string about) => Choice(page, text, LevelNames, s => Mathf.RoundToInt(get(s) * 3), i => set(i / 3f), icon, about);
+    void Slider(VBoxContainer page, string text, float min, float max, Func<Settings, float> get, Action<float> set, float step, string icon, string about) => Row(page, new SliderRow(text, min, max, get(Settings), v => { set(v); Changed(); }, step, get(Standard), NameWide) { Read = () => get(Settings), Icon = icon, About = about });
     void Changed0() { Changed(); Prompts.Refresh(); }
 
     // --- Moving around ---
@@ -208,14 +227,66 @@ public partial class Menu : MenuBase
     public int Tabs => _pages.Count;
     public override IReadOnlyList<MenuRow> Rows => _pages[Tab];
     protected override IReadOnlyList<MenuRow> Bottom => _bottom;
-    protected override void Turn(int by) { Tab = Mathf.PosMod(Tab + by, Tabs); MenuSound.Play(MenuSound.Kind.Move); }
-    protected override void Back() => Resume();
+    /// <summary>Set before showing the menu to open it inside the category instead of on it.</summary>
+    public bool Inside;
+    /// <summary>By how much the rows run under the panel beside them. For the automatic check; it must never be above 0.</summary>
+    public float Overlap => _tabs.GetGlobalRect().End.X - _side.GetGlobalRect().Position.X;
+    bool Within(MenuRow row) => Rows.Contains(row);
+    protected override void FocusFirst() => _list[Tab].GrabFocus();
+
+    protected override void Turn(int by) { bool within = Focused is { } at && Within(at); Tab = Mathf.PosMod(Tab + by, Tabs); (within ? Rows[0] : _list[Tab]).GrabFocus(); MenuSound.Play(MenuSound.Kind.Move); }
+
+    protected override void Move(int by)
+    {
+        if (Focused is not { } at) { FocusFirst(); return; }
+        if (at.Editing) return; // first out of the setting
+        if (Within(at)) Rows[Mathf.PosMod(Rows.ToList().IndexOf(at) + by, Rows.Count)].GrabFocus();
+        else
+        {
+            // The categories from top to bottom, then the buttons below, and round again.
+            int i = Mathf.PosMod((at is Category c ? c.Number : Tabs) + by, Tabs + 1);
+            if (i < Tabs) { Tab = i; _list[i].GrabFocus(); } else _bottom[0].GrabFocus();
+        }
+        MenuSound.Play(MenuSound.Kind.Move);
+    }
+
+    protected override void Sideways(int by) { if (Focused is not { } at || at.Editing || _bottom.Contains(at)) base.Sideways(by); }
+
+    protected override void Accept()
+    {
+        if (Focused is not { Edits: true } at || at is BindingRow { Editing: true }) { base.Accept(); return; }
+        at.Editing = !at.Editing; MenuSound.Play(MenuSound.Kind.Accept);
+    }
+
+    protected override void Back()
+    {
+        if (Focused is { Editing: true } at) at.Editing = false;
+        else if (Focused is { } row && Within(row)) _list[Tab].GrabFocus();
+        else Resume();
+    }
+    protected override void Start() => Resume();
+
+    /// <summary>The bottom line: what the buttons do here.</summary>
+    string Hints()
+    {
+        if (_capture != null) return Focused?.Help ?? "";
+        string leave = Driven ? "drive" : "back";
+        return Focused switch
+        {
+            Category => $"{{Accept}} open   {{Tabs}} categories   {{Back}} {leave}",
+            { Editing: true } r => (r is BindingRow ? r.Help : "{Change} change   {Reset} default") + "   {Back} done",
+            { Edits: true } => "{Accept} change   {Reset} default   {Tabs} categories   {Back} back",
+            { } r when Within(r) => r.Help + "   {Tabs} categories   {Back} back",
+            { } r => r.Help + $"   {{Back}} {leave}",
+            _ => "{Accept} select",
+        };
+    }
 
     public override void _Process(double delta)
     {
         if (!Visible) return;
         _ffbStatus.Text = $"Force feedback: {Ffb.Status}";
-        _help.Content = (_capture != null ? "" : "{Tabs} tabs   ") + (Focused?.Help ?? "{Accept} select") + (_capture != null ? "" : Stage.Length > 0 ? "   {Back} drive" : "   {Back} back");
+        _help.Content = Hints();
         if (_capture is { } cap)
         {
             _timeLeft -= delta;

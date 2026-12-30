@@ -14,6 +14,7 @@ public sealed class Binding
     public float From { get; set; }           // axis value at rest
     public float To { get; set; } = 1;        // axis value when fully applied
     public bool IsKey => Kind == BindKind.Key;
+    public bool Same(Binding b) => Kind == b.Kind && Device == b.Device && Code == b.Code && (Kind != BindKind.Axis || From == b.From && To == b.To);
 
     public float Read()
     {
@@ -97,9 +98,11 @@ public sealed class Controls(Settings settings)
     public static readonly string[] Actions =
     [
         "Throttle", "Brake", "Steer left", "Steer right", Wheel, "Handbrake", "Clutch", "Shift up", "Shift down",
-        "Gear 1", "Gear 2", "Gear 3", "Gear 4", "Gear 5", "Gear 6", "Gear R", "Camera", "Look back", "Look left", "Look right", "Look up", "Look down", "Headlights", "Reset car", "Change tyres", "Next surface", "Telemetry", MenuAccept, MenuBack,
+        "Gear 1", "Gear 2", "Gear 3", "Gear 4", "Gear 5", "Gear 6", "Gear R", "Camera", "Look back", "Look left", "Look right", "Look up", "Look down", "Headlights", "Reset car", "Next surface", "Telemetry", MenuAccept, MenuBack,
     ];
 
+    /// <summary>To compare with. Defaults() makes new ones for the player to change.</summary>
+    public static readonly Dictionary<string, List<Binding>> Standard = Defaults();
     public static Dictionary<string, List<Binding>> Defaults()
     {
         static Binding K(Key k) => new() { Kind = BindKind.Key, Code = (int)k };
@@ -120,7 +123,6 @@ public sealed class Controls(Settings settings)
             ["Look back"] = [K(Key.B), B(JoyButton.X)],
             ["Headlights"] = [K(Key.L), B(JoyButton.DpadDown)],
             ["Reset car"] = [K(Key.R), B(JoyButton.Back)],
-            ["Change tyres"] = [K(Key.F), B(JoyButton.DpadRight)],
             ["Next surface"] = [K(Key.N), B(JoyButton.DpadUp)],
             ["Telemetry"] = [K(Key.T)],
         };
