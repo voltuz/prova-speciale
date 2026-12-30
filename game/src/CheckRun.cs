@@ -44,6 +44,11 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
         if (DisplayServer.GetName() == "headless") Engine.TimeScale = 1;
     }
 
+    float _flapLow = 9, _flapHigh = -9; readonly double[] _flapSum = new double[2]; readonly int[] _flapCount = new int[2]; bool _flapsWrong;
+    void WatchFlaps()
+    {
+        for (int k = 0; k < 4; k++) if (car.Model.Flaps.All[k] is { } f) { float away = f.Lower - car.Model.Flaps.Rests[k]; _flapLow = Mathf.Min(_flapLow, away); _flapHigh = Mathf.Max(_flapHigh, away); float speed = car.Motion.Length(); int pace = speed < 8 ? 0 : speed > 20 ? 1 : -1; if (pace >= 0) { _flapSum[pace] += away; _flapCount[pace]++; } _flapsWrong |= !float.IsFinite(f.Upper + f.Lower + f.Sway + f.Twist); }
+    }
     CarAudio? _audio; readonly Vector2[] _heard = new Vector2[44100 / 60]; bool _shotsOnly => DisplayServer.GetName() != "headless";
 
     string _plants = "";
@@ -169,7 +174,7 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
 
     public override void _Process(double delta)
     {
-        _audio?.Render(_heard);
+        _audio?.Render(_heard); WatchFlaps();
         if (_shots != null && area is not StageWorld && _shot < 9 && _time > 3 + _shot * 7) { camera.View = _shot % 3; Capture($"drive{_shot++}"); }
         int n = _start < 0 ? int.MaxValue : Goal;
         // Pictures of people running, two of each: just starting and nearly clear.
@@ -196,6 +201,11 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
         string tops = string.Join(", ", _top.Select(t => $"{t.Key} {t.Value:F0}"));
         bool ok = lap && !_plantsBad && _worstTilt > 0.8f && _maxOff < 6 && (run != null || _maxAir > 0.1f) && _maxAir < 1.5f && (run == null || run.State == StageRun.Phase.Finished && run.Splits.Count == run.World.Route.File.Splits.Length);
         if (!OS.GetCmdlineUserArgs().Contains("--portraits")) GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: {car.Info.Name}, {car.Setup} tyres, lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / Goal}%")}, length {Goal * area.Spacing:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps{_plants}");
+        if (_audio != null && lap)
+        {
+            int have = car.Model.Flaps.All.Count(f => f != null), should = car.Info.Id == "stratos" ? 2 : 4; float Mean(int pace) => Mathf.RadToDeg((float)(_flapSum[pace] / Math.Max(1, _flapCount[pace]))); float blown = Mean(1) - Mean(0), low = Mathf.RadToDeg(_flapLow), high = Mathf.RadToDeg(_flapHigh); bool fine = have == should && !_flapsWrong && _flapCount[0] > 0 && _flapCount[1] > 0 && blown is > 8 and < 60 && low < -5 && high is > 30 and < 98; ok &= fine;
+            GD.Print($"CHECK {(fine ? "PASS" : "FAIL")}: {have} mud flaps, trailing {blown:F0} deg further back above 72 km/h than below 29, and moving between {low:F0} and {high:F0} deg from where they were built");
+        }
         if (_audio != null && lap)
         {
             var f = car.Fire; float share = f.Burning / _time; bool fine = f.Count.All(c => c >= 3) && f.Longest <= car.Info.Flames.Reach * 1.16f && share is > 0.002f and < 0.15f; ok &= fine;

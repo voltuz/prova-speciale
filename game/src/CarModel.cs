@@ -21,16 +21,28 @@ public partial class CarModel : Node3D
     public CarModel(CarInfo car, CarSpec spec)
     {
         var livery = GD.Load<Texture2D>($"res://models/{car.Livery}.png"); _lens = Textures.Material(Colors.White, livery); _tailLens = Textures.Material(Colors.White, livery);
-        var body = Load(car, car.Body, new() { ["red"] = _tail, ["lamp"] = _lamp, ["lens"] = _lens, ["taillens"] = _tailLens, ["paint"] = Textures.Material(Palette["paint"], livery) });
+        var flap = Textures.Flap(car.Flaps.Colour);
+        var body = Load(car, car.Body, new() { ["red"] = _tail, ["lamp"] = _lamp, ["lens"] = _lens, ["taillens"] = _tailLens, ["paint"] = Textures.Material(Palette["paint"], livery), ["flap"] = flap });
         body.Position = Origin(spec);
         AddChild(body);
         foreach (var mi in body.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
             for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++) if (mi.Mesh.SurfaceGetMaterial(i).ResourceName == "mirror") _glass.Add((mi.Mesh, i));
+        Flaps = new MudFlaps(flap, [.. Rubber(body)], spec, car.Flaps);
         if (car.Cover != "") { _cover = Load(car, car.Cover, new() { ["paint"] = Textures.Material(Palette["paint"], livery) }); _cover.Position = body.Position; AddChild(_cover); }
         _lamp.SetShaderParameter("shine_until", 0.5f); _lens.SetShaderParameter("shine_until", 0.5f); // the glass of the reversing lamps is the same material
     }
 
     readonly Node3D? _cover;
+    public readonly MudFlaps Flaps;
+    static IEnumerable<(Vector3, float)> Rubber(Node body)
+    {
+        foreach (var mi in body.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+            for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
+            {
+                if (mi.Mesh.SurfaceGetMaterial(i).ResourceName != "flap") continue; var a = mi.Mesh.SurfaceGetArrays(i); var p = a[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var uv = a[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+                for (int k = 0; k < p.Length; k++) yield return (p[k], uv[k].Y);
+            }
+    }
     readonly List<(Mesh mesh, int surface)> _glass = [];
     /// <summary>The glass of the side mirrors as triangles, in the coordinates of the model: left ones with negative x.</summary>
     public IEnumerable<Vector3[]> MirrorGlass()
@@ -45,8 +57,11 @@ public partial class CarModel : Node3D
     /// <summary>The models have the front axle at z = 0 and the ground at y = 0; the car node is the centre of gravity.</summary>
     public static Vector3 Origin(CarSpec spec) => new(0, -(spec.CgHeight - spec.RideHeight), -spec.Wheelbase * (1 - spec.FrontWeight));
 
-    public void Lamps(bool on, bool brake)
+    /// <param name="mode">0 off, 1 dipped: only the outer lamps, 2 full beam.</param>
+    /// <param name="dipped">How far from the middle those begin.</param>
+    public void Lamps(int mode, float dipped, bool brake)
     {
+        bool on = mode > 0; foreach (var m in new[] { _lamp, _lens }) m.SetShaderParameter("shine_x", mode == 1 ? dipped : 0);
         if (_cover != null) _cover.Visible = !on; // crews took it off for the night stages
         _tail.SetShaderParameter("tint", brake ? new Color(2.6f, 0.35f, 0.2f) : on ? new Color(1.3f, 0.16f, 0.1f) : Palette["red"]); _tail.SetShaderParameter("shine", !on ? 0 : brake ? 0.8f : 0.35f);
         _lamp.SetShaderParameter("shine", on ? 2.5f : 0);

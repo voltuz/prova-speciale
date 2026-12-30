@@ -244,7 +244,7 @@ def body():
 
     # --- Exhaust, mud flaps, wipers ---
     m.tube("metal", (.400, .262, 2.80), (.400, .258, 3.130), .040, .040, 12); m.mouth("metal", (.400, .262, 2.80), (.400, .258, 3.130), .036, .040, 12)
-    m.sym("belt", [(.63, .38, .392), (.850, .38, .392), (.872, .140, .430), (.63, .140, .430)], both=True); m.sym("belt", [(.60, .42, 2.870), (.835, .42, 2.870), (.868, .140, 2.950), (.60, .140, 2.950)], both=True)
+    m.mudflap((.630, .380, .392), (.850, .380, .392), (.872, .110, .430), (.625, .110, .430), free=.225); m.mudflap((.600, .400, 2.875), (.835, .400, 2.875), (.868, .115, 2.950), (.595, .115, 2.950), free=.335)
     def screen(x, y):
         """The spot on the windscreen at this width and height, a finger's breadth in front of it."""
         t = clamp((y - .950) / .386); r = K.screen(t); k = min(abs(x), r[-1][0]); a, b = next((a, b) for a, b in zip(r, r[1:]) if k <= b[0] + 1e-9); f = (k - a[0]) / (b[0] - a[0]); return (x, y, a[2] + (b[2] - a[2]) * f - .036)

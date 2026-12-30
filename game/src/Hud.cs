@@ -150,6 +150,9 @@ public partial class Hud : Control
         Look.Title(this, x, y - 25, gear, 42, Look.Gold);
         Look.Digits(this, x + 124, y - 25, $"{Car.Motion.Length() * 3.6f:F0}", 42, Colors.White);
         Look.Text(this, x + 130, y - 25, "km/h", 13, Look.Soft);
+        // Headlights, with the signs and colours every dashboard has: green and slanting for dipped, blue and straight for full beam.
+        var (lamp, shade) = Car.Lights.Mode switch { CarLights.Full => ("lamp_full", new Color("4f9dff")), CarLights.Dipped => ("lamp_dipped", Look.Good), _ => ("lamp_off", Look.White with { A = 0.28f }) };
+        Icons.Draw(this, lamp, new(x + 146, y - 50), 24, shade);
 
         // Driving helps: hidden when off, white when on, orange while stepping in.
         float lx = x;

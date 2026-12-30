@@ -15,6 +15,29 @@ public static class Textures
         return m;
     }
 
+    // A mud flap: UV.y runs from its bolts, 0, to its lower edge, 1. Each vertex goes to its place on a sheet that bends evenly from one angle to the other.
+    const string Bend = """
+        uniform vec4 hinge[4]; // for each wheel: middle, height and depth of the line it hangs from, and the length below it
+        uniform vec4 swing[4]; // angle at the bolts, angle at the lower edge, to the right, twist
+        uniform vec4 rests;    // angle at which each was built
+        uniform float halfway; // between front and rear, along the car
+
+        void bend(inout vec3 p, inout vec3 n, float s) {
+            int k = (p.x > 0.0 ? 1 : 0) + (p.z > halfway ? 2 : 0); vec4 h = hinge[k], g = swing[k]; if (s <= 0.0 || h.w <= 0.0) return;
+            float off = p.z - (h.z + h.w * s * tan(rests[k])), a = g.x, d = g.y - g.x + g.w * (p.x - h.x) * 6.0; if (abs(d) < 0.001) d = 0.001; float e = a + d * s, len = h.w / cos(rests[k]);
+            p.y = h.y - len * (sin(e) - sin(a)) / d + off * sin(e); p.z = h.z + len * (cos(a) - cos(e)) / d + off * cos(e); p.x += len * s * sin(g.z);
+            float t = e - rests[k]; n = vec3(n.x, n.y * cos(t) - n.z * sin(-t), n.y * sin(-t) + n.z * cos(t));
+        }
+
+        void vertex() {
+            bend(VERTEX, NORMAL, UV.y);
+        """;
+    static Shader? _flap;
+    public static ShaderMaterial Flap(Color tint)
+    {
+        var m = new ShaderMaterial { Shader = _flap ??= new Shader { Code = Ps1.Code.Replace("void vertex() {", Bend) } }; m.SetShaderParameter("tint", tint); return m;
+    }
+
     /// <summary>No texture: meshes bring their own colours.</summary>
     public static readonly ShaderMaterial Plain = Material(Colors.White);
 

@@ -42,7 +42,7 @@ public sealed class ReplayCheck(Main main, string? shots, bool trace)
         {
             await Frames(1); if (wav != null) { r.Audio.Render(block); sound.AddRange(block); }
             int s = r.Shot; var m = tape.At(r.Time); var eye = main.Camera.GlobalPosition; var e = main.Camera.GlobalRotation; var pose = new CameraPose(new(eye.X, eye.Y, eye.Z), e.Y, e.X, e.Z, main.Camera.Fov);
-            late = Math.Max(late, Math.Abs(main.Sky.Hour - started - r.Time / 3600) * 3600); if (car.Lights.On != m.Lamps) lampsWrong++;
+            late = Math.Max(late, Math.Abs(main.Sky.Hour - started - r.Time / 3600) * 3600); if (car.Lights.Mode != m.Lamps) lampsWrong++;
             drift = Mathf.Max(drift, car.GlobalPosition.DistanceTo(V(m.Position))); float d = eye.DistanceTo(V(m.Position)), off = pose.OffCentre(m.Position); bool ok = off < 1;
             ray.From = eye; ray.To = V(m.Position) + Vector3.Up * 0.3f; bool view = space.IntersectRay(ray).Count == 0 && world.Clear(eye, ray.To); frames[s]++; if (view) clear[s]++; if (ok && view) inside[s]++;
             if (list[s].Take.Seen((int)(r.Time / Editor.Beat))) { if (view) { open++; if (list[s].Take.Spot.Mount != Mount.Ground) framing.Add(off); } else blocked++; if (!ok && list[s].Take.Spot.Mount != Mount.Ground) wide++; }
@@ -66,7 +66,7 @@ public sealed class ReplayCheck(Main main, string? shots, bool trace)
             w.Write("RIFF"u8); w.Write(36 + bytes); w.Write("WAVEfmt "u8); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(44100); w.Write(44100 * 4); w.Write((short)4); w.Write((short)16); w.Write("data"u8); w.Write(bytes);
             foreach (var f in sound) { w.Write((short)(Mathf.Clamp(f.X, -1, 1) * 32000)); w.Write((short)(Mathf.Clamp(f.Y, -1, 1) * 32000)); }
         }
-        Expect(late < 0.1 && lampsWrong < 3 && Math.Abs(started - main.Run.Hour) < 0.01, $"the sky shows the hour of the drive, from {Daylight.Clock((float)started)} to {Daylight.Clock((float)after)}, at most {late:F2} s off, with the headlights as they were: {(tape[tape.Count / 2].Lamps ? "on" : "off")}");
+        Expect(late < 0.1 && lampsWrong < 3 && Math.Abs(started - main.Run.Hour) < 0.01, $"the sky shows the hour of the drive, from {Daylight.Clock((float)started)} to {Daylight.Clock((float)after)}, at most {late:F2} s off, with the headlights as they were: {(tape[tape.Count / 2].Lamps > 0 ? "on" : "off")}");
         float[] lengths = [.. list.Select(s => Mathf.Min(s.To, tape.Length) - s.From)]; int total = frames.Sum();
         if (trace) for (int s = 0; s < list.Count; s++) { var p = list[s].Take.Spot; GD.Print($"SHOT {s} {list[s].From:F1} s, {lengths[s]:F1} s long, {p.Mount} at {world.Route.At(p.Index):F0} m, {world.Route.Side(p.Index, p.Eye.X, p.Eye.Z):F1} m aside, {p.Eye.Y - world.Route.Pos[p.Index].Y:F1} m up, in view {100f * inside[s] / Math.Max(1, frames[s]):F0}%, clear {100f * clear[s] / Math.Max(1, frames[s]):F0}%"); }
         var corners = seenAt.Values.Where(v => v.all > 5).ToArray(); int caught = corners.Count(v => v.seen > v.all * 0.6f);

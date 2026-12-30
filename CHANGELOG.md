@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.0 (2026-12-30)
+- **Mud flaps:** flexible rubber sheets that stream back and flutter in the wind, swing when you brake, accelerate and corner, lift over crests and fold on the ground. In replays too. The Stratos has them behind the rear wheels, the Delta and the Impreza behind all four. They don't change how the cars drive.
+- **Headlights:** the button now goes through off, dipped and full beam. Dipped lights only the outer lamps and ends after about 50 m. When it gets dark, full beam still comes on by itself until you press the button.
+- **Headlight sign:** above "km/h" at the bottom right, grey for off, green for dipped and blue for full beam.
+- **Fixed:** the headlight button still worked after the finish, where down on the D-pad also moves the selection.
+
 ## 0.20.0 (2026-12-30)
 - **Side mirrors:** they show what is really behind you, with the side of your own car, slightly wide like real mirror glass. They work in the views from inside.
 - **Cockpit view:** a new step of the camera button after the driver's view, close to the instruments and without the steering wheel. In replays too.

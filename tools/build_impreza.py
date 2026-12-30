@@ -344,7 +344,7 @@ def body():
     # --- Exhaust, mud flaps, wipers ---
     for a, b, ra, rb in (((.300, .262, 3.02), (.318, .258, 3.30), .044, .044), ((.318, .258, 3.30), (.345, .252, 3.475), .044, .041)): m.tube("alu", a, b, ra, rb, 14)
     m.mouth("alu", (.318, .258, 3.30), (.345, .252, 3.475), .037, .041, 14); m.tube("metal", (.3165, .2583, 3.284), (.3205, .2574, 3.317), .0468, .0468, 14, cap="metal")   # a clamp over the bend
-    for z, x, y0, z1 in ((.395, .880, .044, .425), (2.925, .885, .064, 2.945)): both(m, "black", [(.60, .33, z), (x, .33, z), (x + .008, y0, z1), (.59, y0 + .015, z1)], lambda p: (p[0], p[1], 9)); both(m, "black", [(.60, .33, z + .003), (x, .33, z + .003), (x + .008, y0, z1 + .003), (.59, y0 + .015, z1 + .003)], lambda p: (p[0], p[1], -9))
+    m.mudflap((.600, .330, .395), (.880, .330, .395), (.888, .044, .425), (.590, .056, .425), free=.225); m.mudflap((.600, .330, 2.925), (.885, .330, 2.925), (.893, .064, 2.945), (.590, .076, 2.945), free=.262)
     def screen(x, y):
         """The spot on the windscreen at this width and height, a finger's breadth in front of it."""
         t = clamp((y - .872) / .40); r = K.screen(t); k = min(abs(x), r[-1][0]); a, b = next((a, b) for a, b in zip(r, r[1:]) if k <= b[0] + 1e-9); f = (k - a[0]) / (b[0] - a[0]); return (x, y, a[2] + (b[2] - a[2]) * f - .022)

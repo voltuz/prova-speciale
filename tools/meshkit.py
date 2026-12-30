@@ -88,6 +88,24 @@ class Mesh:
             j = (i + 1) % n; f(mat, [ra_[i], ra_[j], rb_[j], rb_[i]], tuple((A + B) / 2))
         if cap: f(cap, rb_, tuple(A)); f(cap, ra_, tuple(B))
 
+    def mudflap(self, top_in, top_out, low_out, low_in, corner=.03, rows=9, bolts=4, plate=.030, free=None):
+        """A rubber sheet behind a wheel, on both sides, held by a metal strip with bolts. The game bends it: v runs from 0 at the
+        lower edge of the strip to 1 at the lower edge of the sheet, and the rows are close enough together for a curve.
+        free: height below which nothing stands behind it, if that is lower than the strip."""
+        P = [V(p) for p in (top_in, top_out, low_out, low_in)]; at = lambda s, t: (P[0].lerp(P[3], t)).lerp(P[1].lerp(P[2], t), s); high = (P[0] - P[3]).length; held = plate / high; loose = held if free is None else max(held, (P[0].y - free) / (P[0].y - P[3].y))
+        def edge(t):                                                                  # the lower corners are round
+            wide = (at(1, t) - at(0, t)).length; left = (1 - t) * high; k = 0 if left >= corner else corner - math.sqrt(max(corner ** 2 - (corner - left) ** 2, 0)); return k / wide
+        ts = [0, held, loose] + [loose + (1 - loose) * i / rows for i in range(1, rows)] + [1 - corner * .45 / high, 1 - corner * .12 / high, 1]; ts = sorted(set(round(t, 5) for t in ts))
+        for t0, t1 in zip(ts, ts[1:]):
+            e0, e1 = edge(t0), edge(t1); q = [tuple(at(e0, t0)), tuple(at(1 - e0, t0)), tuple(at(1 - e1, t1)), tuple(at(e1, t1))]; v0, v1 = (max((t - loose) / (1 - loose), 0) for t in (t0, t1))
+            uv = [(e0, 1 - v0), (1 - e0, 1 - v0), (1 - e1, 1 - v1), (e1, 1 - v1)]   # the exporter turns v over
+            mid = sum((V(p) for p in q), V((0, 0, 0))) / 4
+            for flip in (1, -1):
+                r = [(p[0] * flip, p[1], p[2]) for p in q]; c = (mid.x * flip, mid.y, mid.z); self.face("flap", r, (c[0], c[1], c[2] - 1), uv=uv); self.face("flap", r, (c[0], c[1], c[2] + 1), uv=uv)
+        strip = [at(.02, 0), at(.98, 0), at(.98, held), at(.02, held)]; n = (P[1] - P[0]).cross(P[3] - P[0]).normalized(); n = n if n.z > 0 else -n
+        for o in (1, -1): self.sym("metal", [tuple(p + n * .003 * o) for p in strip], tuple(strip[0] - n * o))
+        for i in range(bolts): c = at((i + .5) / bolts, held / 2); self.disc("seam", tuple(c + n * .0045), .0062, tuple(n), 6, True)
+
     def mouth(self, lip, a, b, r, R, n=12, depth=.08, mirror=False):
         """The open end of a pipe made with tube(lip, a, b, ..., R, n): a rim as thick as R - r, the wall inside, and the dark at the bottom."""
         A, B = V(a), V(b); d = (B - A).normalized(); u = d.orthogonal().normalized(); w = d.cross(u); C = B - d * depth

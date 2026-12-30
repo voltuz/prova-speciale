@@ -138,10 +138,11 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         // Clock and lamps
         var sky = GetTree().Root.FindChildren("*", "", true, false).OfType<SkyLight>().First(); double hour = sky.Hour; await Wait(3); double passed = (sky.Hour - hour) * 3600;
         Expect(passed is > 2.9 and < 3.2, $"the clock runs in real time: {passed:F2} s in 3");
-        async Task<bool> Lit(double at) { sky.Set(at); await Wait(0.1); return car.Lights.On; }
-        bool noon = await Lit(12), dusk = await Lit(sky.Day.Sunset!.Value + 0.6), midnight = await Lit(24);
-        await Tap(Godot.Key.L); bool put = car.Lights.On; bool still = await Lit(25); await Tap(Godot.Key.L); bool back = car.Lights.On, day = await Lit(36);
-        Expect(!noon && dusk && midnight && !put && !still && back && day, $"headlights: off at noon, on at dusk and midnight, then as the L key says: {noon} {dusk} {midnight}, {put} {still}, {back} {day}");
+        async Task<int> Lit(double at) { sky.Set(at); await Wait(0.1); return car.Lights.Mode; }
+        int noon = await Lit(12), dusk = await Lit(sky.Day.Sunset!.Value + 0.6), midnight = await Lit(24); var turns = new List<int>(); string beams = "";
+        for (int i = 0; i < 4; i++) { await Tap(Godot.Key.L); turns.Add(car.Lights.Mode); var spots = car.Lights.GetChildren().OfType<SpotLight3D>().ToArray(); int lit = spots.Count(l => l.Visible), want = car.Lights.Mode; if (lit != want) beams += $" {lit} beams in mode {want};"; }
+        int still = await Lit(36); await Tap(Godot.Key.L);
+        Expect(noon == 0 && dusk == 2 && midnight == 2 && turns.SequenceEqual([0, 1, 2, 0]) && beams == "" && still == 0 && car.Lights.Mode == 1, $"headlights: off at noon, full beam by themselves at dusk and midnight; the L key goes through off, dipped and full beam, and they stay as chosen: {string.Join(" ", turns)}, {still}{beams}");
         car.Lights.Auto(); sky.Set(hour);
 
         await Tap(Godot.Key.Escape);

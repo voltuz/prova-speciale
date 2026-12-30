@@ -928,6 +928,26 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         bool whole = alone[0].From == 0 && alone[^1].To > tape.Length && alone.Zip(alone.Skip(1)).All(p => p.First.To == p.Second.From);
         return (Row(both) <= Editor.SameSide && whole, $"{left} shots from the hillside, {both.Count - left} from below, at most {Row(both)} in a row; with cameras on one side only, their {alone.Count} shots still cover everything");
     }),
+    ("mud flaps hang, trail in the wind, swing with the car and settle again", () =>
+    {
+        const float D = 57.2958f; static FlapForces At(float kmh = 0, float ahead = 0, float side = 0, float weight = 1, float clear = 1) => new(ahead, side, weight, kmh / 3.6f, 0, clear);
+        MudFlap New() => new(0.08f, 0.26f, 0.5f, 1, 7); string seen = "";
+        // Mean angle of the lower half, how far it flutters, and its fastest swing.
+        (float mean, float flutter, float side, bool sane) Hold(MudFlap m, FlapForces f, float seconds, float settle = 1.5f)
+        {
+            float sum = 0, lo = 9, hi = -9, sway = 0; int n = 0; bool sane = true;
+            for (float t = 0; t < settle + seconds; t += 1 / 60f) { m.Step(1 / 60f, f); sane &= float.IsFinite(m.Upper + m.Lower + m.Sway + m.Twist) && MathF.Abs(m.Lower) < 1.75f && MathF.Abs(m.Lower - m.Upper) < 1.6f; if (t < settle) continue; sum += m.Lower; n++; lo = MathF.Min(lo, m.Lower); hi = MathF.Max(hi, m.Lower); sway += m.Sway; }
+            return (sum / n * D, (hi - lo) * D, sway / n * D, sane);
+        }
+        var still = Hold(New(), At(), 2); var slow = Hold(New(), At(50), 4); var road = Hold(New(), At(100), 4); var fast = Hold(New(), At(160), 4); seen = $"at 0, 50, 100, 160 km/h {still.mean:F0}, {slow.mean:F0}, {road.mean:F0}, {fast.mean:F0} deg, fluttering {still.flutter:F1}, {slow.flutter:F0}, {road.flutter:F0}, {fast.flutter:F0}";
+        var brake = Hold(New(), At(50, -0.9f), 2); var gas = Hold(New(), At(50, 0.6f), 2); var right = Hold(New(), At(50, 0, 0.9f), 2); var low = Hold(New(), At(20, clear: 0.20f), 2); seen += $"; braking {brake.mean:F0}, accelerating {gas.mean:F0}, leaning {right.side:F0} in a right-hander, {low.mean:F0} when the car sinks onto it";
+        // Over a crest and down again: it floats up, then whips.
+        var jump = New(); Hold(jump, At(90), 1); float ground = jump.Lower, top = -9, bottom = 9; for (float t = 0; t < 0.6f; t += 1 / 60f) { jump.Step(1 / 60f, At(90, weight: 0)); top = MathF.Max(top, jump.Lower); } for (float t = 0; t < 0.25f; t += 1 / 60f) { jump.Step(1 / 60f, At(90, weight: 3.5f)); bottom = MathF.Min(bottom, jump.Lower); } seen += $"; in the air {(top - ground) * D:F0} up, landing {(top - bottom) * D:F0} down";
+        // Let go, it settles soon, and the frame rate makes no difference.
+        var free = New(); Hold(free, At(120), 1); int quiet = 0; for (int i = 0; i < 300; i++) { free.Step(1 / 60f, At()); if (MathF.Abs(free.Lower - still.mean / D) > 0.03f) quiet = i; } var a = New(); var b = New(); for (int i = 0; i < 60; i++) a.Step(1 / 30f, At(80)); for (int i = 0; i < 288; i++) b.Step(1 / 144f, At(80)); seen += $"; at rest after {quiet / 60f:F1} s";
+        bool ok = still is { mean: > 0 and < 9, flutter: < 1 } && slow.mean is > 8 and < 26 && road.mean is > 28 and < 55 && fast.mean is > 48 and < 80 && slow.flutter < road.flutter && road.flutter is > 4 and < 30 && brake.mean < slow.mean - 12 && gas.mean > slow.mean + 8 && right.side is < -3 and > -15 && low.mean > slow.mean && MathF.Cos(low.mean / D) * 0.26f < 0.21f && top - ground > 0.1f && top - bottom > 0.3f && quiet is > 10 and < 150 && MathF.Abs(a.Lower - b.Lower) < 0.06f && new[] { still, slow, road, fast, brake, gas, right, low }.All(x => x.sane);
+        return (ok, seen);
+    }),
     ("flames follow what is heard, and each engine has its own", () =>
     {
         // Two seconds flat out, then off the throttle for two while the revs fall; before that idling, and after it five quick gear changes.

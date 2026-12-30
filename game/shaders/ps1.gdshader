@@ -13,6 +13,7 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform sampler2D lit : source_color, filter_nearest, repeat_enable, hint_default_black; // windows at night, 2 x 2 in one picture
 uniform float shine = 0.0;        // glows by itself
 uniform float shine_until = 99.0; // only in front of this z of the model, so that headlights glow and the lamps at the rear don't
+uniform float shine_x = 0.0;      // only this far from the middle: the outer lamps are the dipped ones
 uniform float street = 0.0;       // glows with the street lamps
 
 varying vec2 uv_w;
@@ -23,7 +24,7 @@ void vertex() {
 	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 	uv_w = UV;
 	w = 1.0;
-	glows = VERTEX.z < shine_until ? shine : 0.0;
+	glows = VERTEX.z < shine_until && abs(VERTEX.x) >= shine_x ? shine : 0.0;
 	if (clip.w > 0.2) {
 		vec2 grid = vec2(427.0, 240.0);
 		vec2 snapped = floor(clip.xy / clip.w * grid + 0.5) / grid * clip.w;

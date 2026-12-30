@@ -5,7 +5,7 @@ namespace RallyGame;
 
 /// <summary>
 /// The lamps of a car: two beams on the road, glowing glass, glare for whoever looks into them, and the red ones at the back.
-/// They come on by themselves when it gets dark, until the driver decides otherwise.
+/// Off, dipped (anabbaglianti) or full beam (abbaglianti). When it gets dark they go to full beam by themselves, until the driver decides otherwise.
 /// </summary>
 public partial class CarLights : Node3D
 {
@@ -13,9 +13,11 @@ public partial class CarLights : Node3D
     const uint Own = 2;
     readonly CarInfo _car; readonly CarModel _model;
     readonly SpotLight3D _near, _far; readonly OmniLight3D _back;
-    readonly ShaderMaterial _glare, _red;
-    bool? _byHand; bool _dark;
-    public bool On { get; private set; }
+    readonly ShaderMaterial _glare, _outer, _red;
+    int? _byHand; bool _dark;
+    public const int Off = 0, Dipped = 1, Full = 2;
+    public int Mode { get; private set; }
+    public bool On => Mode != Off;
 
     public CarLights(CarInfo car, CarSpec spec, CarModel model)
     {
@@ -24,8 +26,8 @@ public partial class CarLights : Node3D
         // Wide and near for the verges and the next bend, narrow and far for the straight.
         _near = Beam(middle, 40, 75, 26, -4.5f, Pattern(0.95f, 0.62f)); _far = Beam(middle, 15, 210, 80, -1.0f, Pattern(0.85f, 0.75f));
         AddChild(_back = new OmniLight3D { Position = car.TailLamp with { X = 0, Z = car.TailLamp.Z + 0.5f }, OmniRange = 9, OmniAttenuation = 1.2f, LightColor = new Color("ff2a14"), LightCullMask = ~Own, Visible = false });
-        _glare = Halo(new Color("fff0d0"), 6); _red = Halo(new Color("ff2010"), 2);
-        foreach (var l in car.Lamps) foreach (int s in l.X > 0.01f ? new[] { -1, 1 } : [1]) Glare(_glare, new(l.X * s, l.Y, l.Z), 0.55f, false);
+        _glare = Halo(new Color("fff0d0"), 6); _outer = Halo(new Color("fff0d0"), 6); _red = Halo(new Color("ff2010"), 2);
+        foreach (var l in car.Lamps) foreach (int s in l.X > 0.01f ? new[] { -1, 1 } : [1]) Glare(l.X >= car.Dipped ? _outer : _glare, new(l.X * s, l.Y, l.Z), 0.55f, false);
         foreach (int s in new[] { -1, 1 }) Glare(_red, car.TailLamp with { X = car.TailLamp.X * s }, 0.32f, true);
     }
 
@@ -71,18 +73,20 @@ public partial class CarLights : Node3D
         foreach (var n in part.FindChildren("*", "VisualInstance3D", true, false).OfType<VisualInstance3D>()) if (n is not Light3D) n.Layers = Own;
     }
 
-    /// <summary>The driver's switch. From then on the lamps stay as they are, whatever the hour.</summary>
-    public void Switch() => _byHand = !On;
+    /// <summary>The driver's switch: off, dipped, full beam and round again. From then on the lamps stay as they are, whatever the hour.</summary>
+    public void Switch() => _byHand = (Mode + 1) % 3;
     /// <summary>Back to coming on by themselves.</summary>
     public void Auto() => _byHand = null;
 
     /// <param name="dark">How dark it is outside, 0 to 1.</param>
-    /// <param name="recorded">In a replay: whether they were on.</param>
-    public void Update(float dark, bool brake, bool? recorded = null)
+    /// <param name="recorded">In a replay: how they were.</param>
+    public void Update(float dark, bool brake, int? recorded = null)
     {
-        _dark = dark > (_dark ? 0.25f : 0.35f); On = recorded ?? _byHand ?? _dark;
-        _near.Visible = _far.Visible = On; _back.Visible = On || brake && dark > 0.05f; _back.LightEnergy = brake ? 0.20f : 0.04f;
-        _glare.SetShaderParameter("strength", On ? 0.35f + 0.65f * dark : 0); _red.SetShaderParameter("strength", (brake ? 1 : On ? 0.35f : 0) * Mathf.Max(dark, 0.15f));
-        _model.Lamps(On, brake);
+        _dark = dark > (_dark ? 0.25f : 0.35f); Mode = recorded ?? _byHand ?? (_dark ? Full : Off);
+        _near.Visible = On; _far.Visible = Mode == Full;
+        // Dipped lamps point lower and end after some fifty metres: enough for a village, too little for a fast bend.
+        _near.SpotRange = Mode == Full ? 75 : 52; _near.RotationDegrees = new(Mode == Full ? -4.5f : -6.5f, 0, 0); _back.Visible = On || brake && dark > 0.05f; _back.LightEnergy = brake ? 0.20f : 0.04f;
+        float shine = 0.35f + 0.65f * dark; _glare.SetShaderParameter("strength", Mode == Full ? shine : 0); _outer.SetShaderParameter("strength", Mode == Full ? shine : On ? shine * 0.45f : 0); _red.SetShaderParameter("strength", (brake ? 1 : On ? 0.35f : 0) * Mathf.Max(dark, 0.15f));
+        _model.Lamps(Mode, _car.Dipped, brake);
     }
 }

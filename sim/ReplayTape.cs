@@ -28,7 +28,9 @@ public struct CarMoment
     public float Hands;
     public float ForwardSpeed, SlipAngle, YawRate;
     public int Gear;
-    public bool Shifting, IgnitionCut, Abs, Traction, Stability, Lamps;
+    public bool Shifting, IgnitionCut, Abs, Traction, Stability;
+    /// <summary>Headlights: 0 off, 1 dipped, 2 full beam.</summary>
+    public int Lamps;
     public WheelMoments Wheels;
 }
 

@@ -273,7 +273,7 @@ def body():
     for a, b in zip(low_tail, low_tail[1:]): t = lambda p: (p[0], p[1] + .04, 2.50); both(m, "well", [a, b, t(b), t(a)], lambda p: (p[0], 1, p[2])); both(m, "well", [a, b, t(b), t(a)], lambda p: (p[0], -1, p[2]))
     for x in (.405,):
         m.tube("metal", (x, .290, 2.45), (x, .282, 2.64), .050, .050, 12, True); m.tube("black", (x, .282, 2.62), (x, .279, 2.745), .054, .046, 14, True); m.mouth("black", (x, .282, 2.62), (x, .279, 2.745), .041, .046, 14, mirror=True)
-    m.sym("flap", [(.545, .345, 2.625), (.955, .345, 2.565), (1.000, .150, 2.690), (.580, .150, 2.755)], both=True)
+    m.mudflap((.545, .345, 2.625), (.955, .345, 2.565), (1.000, .150, 2.690), (.580, .150, 2.755), .012, bolts=9, plate=.018)   # riveted along the edge of the body
     print("WELDED", weld(m), "corners")
     return m
 

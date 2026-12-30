@@ -33,7 +33,7 @@ public partial class PlayerCar : RigidBody3D, IGround
     public CarLights Lights { get; private set; } = null!;
     public ExhaustFire Fire { get; private set; } = null!;
     public SideMirrors Mirrors { get; private set; } = null!;
-    bool _lampsThen;
+    int _lampsThen;
     /// <summary>A recorded moment is shown instead of driving.</summary>
     public bool Replaying { get; private set; }
     Vector3 _motion;
@@ -121,7 +121,7 @@ public partial class PlayerCar : RigidBody3D, IGround
     public CarMoment Moment(float clock)
     {
         var q = GlobalBasis.GetRotationQuaternion(); var i = LastInput;
-        var m = new CarMoment { Position = V(GlobalPosition), Rotation = new(q.X, q.Y, q.Z, q.W), Velocity = V(LinearVelocity), Push = new(Push.X, Push.Y), Clock = clock, Brake = i.Brake, Handbrake = i.Handbrake, Steer = i.Steer, Hands = _hands, Lamps = Lights.On };
+        var m = new CarMoment { Position = V(GlobalPosition), Rotation = new(q.X, q.Y, q.Z, q.W), Velocity = V(LinearVelocity), Push = new(Push.X, Push.Y), Clock = clock, Brake = i.Brake, Handbrake = i.Handbrake, Steer = i.Steer, Hands = _hands, Lamps = Lights.Mode };
         Sim.Write(ref m); return m;
     }
 
@@ -186,8 +186,10 @@ public partial class PlayerCar : RigidBody3D, IGround
 
     public override void _Process(double delta)
     {
-        if (!Replaying && Controls.Pressed("Headlights")) Lights.Switch();
+        // Not after the finish: there the same button moves the selection on the results.
+        if (Controls.Pressed("Headlights") && !Replaying && Controls.Takeover == null) Lights.Switch();
         Lights.Update(World.Dark, LastInput.Brake > 0.05f, Replaying ? _lampsThen : null); Cockpit.Lamps(Lights.On); Fire.Update((float)delta, Motion.Length(), World.Dark);
+        Model.Flaps.Update((float)delta, Sim, GlobalBasis.Inverse() * Motion, Push, CarModel.Origin(Sim.Spec).Y);
         // The wheel in the cabin: exact with a real steering wheel, calm hands with a gamepad or keyboard.
         if (!Replaying)
         {
