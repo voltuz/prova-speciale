@@ -17,12 +17,19 @@ public static class NoteIcon
     /// <summary>The number a bend ends with: "chiude due" makes a 2 of a 4.</summary>
     static int End(PaceCall n) => n.Words.FirstOrDefault(w => w.StartsWith("tightens") && w.Length > 8) is { } t ? t[8] - '0' : n.Grade;
 
-    /// <param name="near">How close it is: 1 far away, 0 there. Null leaves out the bar.</param>
-    public static void Draw(CanvasItem c, Vector2 corner, float s, PaceCall n, float? near)
+    /// <summary>The bar on top, which runs out as the bend comes closer: 1 far away, 0 there.</summary>
+    public static void Bar(CanvasItem c, Vector2 corner, float s, PaceCall n, float near)
+    {
+        var size = Size * s; c.DrawRect(new Rect2(corner, new(size.X, 4)), new Color(1, 1, 1, 0.16f)); c.DrawRect(new Rect2(corner, new(size.X * Mathf.Clamp(near, 0, 1), 4)), Of(n.Grade));
+    }
+
+    /// <summary>Everything but the bar.</summary>
+    /// <param name="next">The one that comes first. It gets a bar, so the picture leaves out the coloured edge.</param>
+    public static void Draw(CanvasItem c, Vector2 corner, float s, PaceCall n, bool next)
     {
         var box = new Rect2(corner, Size * s); Color first = Of(n.Grade), last = Of(n.Bend ? End(n) : -1);
-        c.DrawRect(box, Look.Panel with { A = near != null ? 0.82f : 0.62f });
-        if (near is { } d) { c.DrawRect(new Rect2(box.Position, new(box.Size.X, 4)), new Color(1, 1, 1, 0.16f)); c.DrawRect(new Rect2(box.Position, new(box.Size.X * Mathf.Clamp(d, 0, 1), 4)), first); } else c.DrawRect(new Rect2(box.Position, new(box.Size.X, 2.5f)), first);
+        c.DrawRect(box, Look.Panel with { A = next ? 0.82f : 0.62f });
+        if (!next) c.DrawRect(new Rect2(box.Position, new(box.Size.X, 2.5f)), first);
         if (!n.Bend) { Icons.Draw(c, "note_" + n.Words[0], box.GetCenter() + new Vector2(0, 2), 58 * s, Object); return; }
 
         bool Has(string w) => n.Words.Contains(w);
@@ -73,4 +80,17 @@ public static class NoteIcon
         else if (Has("cut")) { c.DrawCircle(inner, 9 * s, Look.White, true, -1, true); c.DrawCircle(inner, 7.8f * s, new Color("169a4e"), true, -1, true); Icons.Draw(c, "check", inner, 11 * s, Look.White); }
         if (Has("overcrest")) Icons.Draw(c, "note_crest", outer, 20 * s, Object); else if (Has("flat")) Icons.Draw(c, "note_flat", outer, 18 * s, Look.Good);
     }
+}
+
+/// <summary>One picture that stays on screen. A picture takes dozens of smooth lines and circles, so it is only drawn again for another note.</summary>
+public partial class NoteBox : Node2D // a Control would be moved to whole pixels
+{
+    PaceCall? _note; float _scale; bool _next;
+    public override void _Ready() { ShowBehindParent = true; Visible = false; TextureFilter = TextureFilterEnum.LinearWithMipmaps; }
+    public void Show(PaceCall note, Vector2 at, float scale, bool next)
+    {
+        Position = at; Visible = true; if (note.Equals(_note) && scale == _scale && next == _next) return;
+        _note = note; _scale = scale; _next = next; QueueRedraw();
+    }
+    public override void _Draw() { if (_note is { } n) NoteIcon.Draw(this, Vector2.Zero, _scale, n, _next); }
 }

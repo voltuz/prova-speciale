@@ -28,7 +28,7 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
         if (i >= 0 && i + 1 < args.Length) _shots = args[i + 1];
         _trace = args.Contains("--trace");
         if (args.Contains("--replay")) RenderingServer.RenderLoopEnabled = false; // only the replay is worth looking at
-        hud.Telemetry = true;
+        hud.Telemetry = run == null || _shots != null; // drawing it takes time, and the laps of the test area try it often enough
         int fit = Array.IndexOf(args, "--tyres");
         if (fit >= 0 && fit + 1 < args.Length) { car.Fit(args[fit + 1]); car.Teleport(area.StartPose); }
         controls.AutoDriver = Drive;

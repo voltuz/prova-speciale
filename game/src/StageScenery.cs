@@ -33,12 +33,12 @@ public partial class StageWorld
     void BuildScenery()
     {
         _solid = new StaticBody3D();
-        AddChild(_solid);
         BuildVillage();
         if (Liguria) BuildTerraces();
         BuildSigns();
         BuildPoles(); BuildLampLight();
         BuildPlants();
+        AddChild(_solid); // only now, or the physics engine works out the whole shape again after every one of thousands of blocks
         if (Land.HasSea) BuildShoreLife();
         BuildCrowd(Crowd);
     }

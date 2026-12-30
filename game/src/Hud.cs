@@ -21,12 +21,13 @@ public partial class Hud : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore; TextureFilter = TextureFilterEnum.LinearWithMipmaps;
+        foreach (var box in _boxes) AddChild(box);
     }
 
     float _bar = 1; // how far the bar of the start line is up
     /// <summary>On the start line nothing is shown but the bar with what is still to do.</summary>
     bool Waiting => !Replaying && Run is { State: StageRun.Phase.Waiting };
-    public override void _Process(double delta) { _messageTime -= delta; _bar = Mathf.MoveToward(_bar, Waiting ? 1 : 0, (float)delta * 4); QueueRedraw(); }
+    public override void _Process(double delta) { _messageTime -= delta; _bar = Mathf.MoveToward(_bar, Waiting ? 1 : 0, (float)delta * 4); ShowNotes(); QueueRedraw(); }
 
     void Text(Vector2 at, string s, int size, Color c, HorizontalAlignment align = HorizontalAlignment.Left, float width = -1)
     {
@@ -116,13 +117,27 @@ public partial class Hud : Control
         }
     }
 
-    /// <summary>The next pace notes, the same the co-driver reads, as pictures only. The bar on the first runs out as it comes closer.</summary>
+    readonly NoteBox[] _boxes = [new(), new(), new()];
+    PaceCall[] _next = [];
+    /// <summary>The next pace notes, the same the co-driver reads, as pictures only. They lie behind what is drawn anew in every frame.</summary>
+    void ShowNotes()
+    {
+        _next = !Replaying && Run is { State: StageRun.Phase.Countdown or StageRun.Phase.Running } run ? [.. run.World.Route.Calls.Where(n => n.At + n.Length * 0.55f > run.Distance && n.At < run.Distance + 330).Take(_boxes.Length)] : [];
+        float x = (Size.X - NoteIcon.Size.X) / 2;
+        for (int k = 0; k < _boxes.Length; k++)
+        {
+            if (k >= _next.Length) { _boxes[k].Visible = false; continue; }
+            float s = k == 0 ? 1 : 0.66f; _boxes[k].Show(_next[k], new(x, 10), s, k == 0); x += NoteIcon.Size.X * s + 6;
+        }
+    }
+
+    /// <summary>What moves on them: the bar on the first runs out as it comes closer.</summary>
     void DrawNotes(StageRun run, Vector2 size)
     {
-        var next = run.World.Route.Calls.Where(n => n.At + n.Length * 0.55f > run.Distance && n.At < run.Distance + 330).Take(3).ToArray(); float x = (size.X - NoteIcon.Size.X) / 2;
+        var next = _next; float x = (size.X - NoteIcon.Size.X) / 2;
         for (int k = 0; k < next.Length; k++)
         {
-            float s = k == 0 ? 1 : 0.66f; NoteIcon.Draw(this, new(x, 10), s, next[k], k == 0 ? (next[k].At - run.Distance) / 200 : null); x += NoteIcon.Size.X * s;
+            float s = k == 0 ? 1 : 0.66f; if (k == 0) NoteIcon.Bar(this, new(x, 10), s, next[k], (next[k].At - run.Distance) / 200); x += NoteIcon.Size.X * s;
             if (k + 1 < next.Length && next[k + 1].Link != "") DrawRect(new Rect2(x - 1, 34, 8, 4), Look.Gold); // linked bends: a bar joins the two boxes
             x += 6;
         }

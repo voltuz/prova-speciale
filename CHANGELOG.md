@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.1 (2026-12-30)
+- **Loading:** stages load faster, Colle della Ronda in less than half the time.
+- **Less work for the processor while driving:** the pictures of the pace notes are only drawn again when the note changes, no longer in every frame. They look the same.
+- Building the game after a change takes about half as long, and the automatic checks a fifth.
+
 ## 0.16.0 (2026-12-30)
 - **Settings with the controller:** Cross opens a category, then a setting, and left and right change it, with the arrows or the stick. Circle goes back one step at a time. Nothing changes before you have entered a setting. The pause menu works the same way; Circle or Options there leads straight back to the car.
 - **Defaults:** a small triangle marks the default of every setting, and every setting has a button that goes back to it: click it, or press Square or Backspace.

@@ -361,7 +361,7 @@ public partial class NoteSheet : Control
         foreach (string k in kinds)
         {
             var part = k.Split('_'); bool bend = part[0].Length == 2 && char.IsDigit(part[0][1]); var n = new RallySim.PaceCall(0, 40, bend ? part[0][1] - '0' : -1, part[0][0] == 'r', "", bend ? part[1..] : part);
-            NoteIcon.Draw(this, new(x, y), 1, n, 0.7f); Look.Text(this, x - 6, y + 106, k, 9, Colors.White, HorizontalAlignment.Center, 96); x += 98; if (x > Size.X - 90) { x = 14; y += 116; }
+            NoteIcon.Draw(this, new(x, y), 1, n, true); NoteIcon.Bar(this, new(x, y), 1, n, 0.7f); Look.Text(this, x - 6, y + 106, k, 9, Colors.White, HorizontalAlignment.Center, 96); x += 98; if (x > Size.X - 90) { x = 14; y += 116; }
         }
     }
 }

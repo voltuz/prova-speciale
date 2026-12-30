@@ -95,18 +95,21 @@ public partial class PlayerCar : RigidBody3D, IGround
 
     public void Teleport(Transform3D to, float speed = 0) { _teleport = to; _teleportSpeed = speed; }
 
+    // Made once: a new text for every reading would have to be converted and cleaned up again, thousands of times a second.
+    static readonly Variant HitPosition = "position", HitNormal = "normal", HitBody = "rid";
+
     public bool Raycast(N.Vector3 from, N.Vector3 dir, float length, out GroundHit hit)
     {
         hit = default;
         _ray.From = V(from);
         _ray.To = V(from + dir * length);
-        var r = _space.IntersectRay(_ray);
+        using var r = _space.IntersectRay(_ray); // four a tick: left to the garbage collector, a whole thread is busy with them
         if (r.Count == 0) return false;
-        var point = V((Vector3)r["position"]);
+        var point = V((Vector3)r[HitPosition]);
         hit = new GroundHit
         {
-            Point = point, Normal = V((Vector3)r["normal"]), Distance = N.Vector3.Distance(from, point),
-            Surface = World.Surfaces.GetValueOrDefault((Rid)r["rid"], Surface.Grass),
+            Point = point, Normal = V((Vector3)r[HitNormal]), Distance = N.Vector3.Distance(from, point),
+            Surface = World.Surfaces.GetValueOrDefault((Rid)r[HitBody], Surface.Grass),
         };
         World.Refine(ref hit);
         return true;
