@@ -10,8 +10,8 @@ public sealed class CarInfo(string id, string name, string data)
     public readonly string Id = id, Name = name;
     /// <summary>The numbers of the car, as text for CarSpec.</summary>
     public readonly string Data = Godot.FileAccess.GetFileAsString($"res://data/{data}.json");
-    /// <summary>Models in res://models, without their ending. FrontWheel and GravelWheel only if they differ.</summary>
-    public string Body = "", Wheel = "", FrontWheel = "", GravelWheel = "", Livery = "", Cockpit = "", SteeringWheel = "", GearLever = "", Dials = "";
+    /// <summary>Models in res://models, without their ending. FrontWheel and GravelWheel only if they differ. Cover lies over the lamps while they are off.</summary>
+    public string Body = "", Wheel = "", FrontWheel = "", GravelWheel = "", Cover = "", Livery = "", Cockpit = "", SteeringWheel = "", GearLever = "", Dials = "";
     /// <summary>Where gauges and controls sit: a file in res://data.</summary>
     public string Cabin = "";
     /// <summary>Collision boxes: size, and the height of the centre above the ground and its distance behind the centre of gravity.</summary>
@@ -48,9 +48,9 @@ public static class Cars
         new("stratos", "Stratos", "stratos_gr4")
         {
             Year = 1974, Group = "Group 4", Number = "10",
-            Body = "stratos", Wheel = "wheel", Livery = "livery_alitalia", Cockpit = "cockpit", SteeringWheel = "steering_wheel", GearLever = "gear_lever", Dials = "dials", Cabin = "cockpit",
+            Body = "stratos", Wheel = "wheel", FrontWheel = "wheel_front", Cover = "stratos_cover", Livery = "livery_alitalia", Cockpit = "cockpit", SteeringWheel = "steering_wheel", GearLever = "gear_lever", Dials = "dials", Cabin = "cockpit",
             Boxes = [(new(1.70f, 0.46f, 3.6f), 0.46f, 0), (new(1.15f, 0.42f, 1.4f), 0.88f, 0.05f)], // the low wedge body and the cabin
-            Lamps = [new(0.560f, 0.682f, -0.52f), new(0.112f, 0.605f, -0.80f), new(0.330f, 0.605f, -0.79f)], TailLamp = new(0.625f, 0.640f, 2.82f),
+            Lamps = [new(0.557f, 0.588f, -0.66f), new(0.106f, 0.556f, -0.82f), new(0.322f, 0.556f, -0.80f)], TailLamp = new(0.668f, 0.642f, 2.88f),
             // Dog-leg gate: first is left and back, second to fifth form the H, reverse is left and forward.
             Gate = new() { [-1] = (-1, -1), [1] = (-1, 1), [2] = (0, -1), [3] = (0, 1), [4] = (1, -1), [5] = (1, 1) },
         },
@@ -59,7 +59,7 @@ public static class Cars
             Year = 1992, Group = "Group A", Number = "3",
             Body = "delta", Wheel = "delta_wheel", FrontWheel = "delta_wheel_front", Livery = "livery_martini", Cockpit = "delta_cockpit", SteeringWheel = "delta_steering_wheel", GearLever = "delta_gear_lever", Dials = "dials_delta", Cabin = "cockpit_delta",
             Boxes = [(new(1.72f, 0.56f, 3.85f), 0.54f, 0.09f), (new(1.22f, 0.42f, 1.9f), 1.10f, 0.66f)],
-            Lamps = [new(0.382f, 0.692f, -0.72f), new(0.565f, 0.692f, -0.71f)], TailLamp = new(0.66f, 0.74f, 3.12f),
+            Lamps = [new(0.470f, 0.656f, -0.69f), new(0.608f, 0.656f, -0.68f)], TailLamp = new(0.68f, 0.71f, 3.08f),
             // The six-speed gate on page 6 of the FIA form: odd gears forward, reverse far right and forward.
             Gate = new() { [1] = (-1, -1), [2] = (-1, 1), [3] = (0, -1), [4] = (0, 1), [5] = (1, -1), [6] = (1, 1), [-1] = (2, -1) },
             RevScale = 8000,

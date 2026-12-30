@@ -5,21 +5,7 @@ drawing in reference/impreza were worked out together, so a point seen in two of
 All tables describe the right-hand side; the car is symmetrical.
 """
 import bisect, math
-
-def smooth(pts):
-    """A curve through points (t, value or tuple of values) that never swings past them (monotone cubic)."""
-    t = [p[0] for p in pts]; many = isinstance(pts[0][1], (tuple, list)); V = [tuple(p[1]) if many else (p[1],) for p in pts]; n = len(t); D = []
-    for c in range(len(V[0])):
-        h = [t[i + 1] - t[i] for i in range(n - 1)]; s = [(V[i + 1][c] - V[i][c]) / h[i] for i in range(n - 1)]; d = [0.0] * n
-        for i in range(1, n - 1):
-            if s[i - 1] * s[i] > 0: a, b = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]; d[i] = (a + b) / (a / s[i - 1] + b / s[i])
-        d[0], d[-1] = s[0], s[-1]; D.append(d)
-    def at(u):
-        u = min(max(u, t[0]), t[-1]); i = min(max(bisect.bisect_right(t, u) - 1, 0), n - 2); h = t[i + 1] - t[i]; k = (u - t[i]) / h
-        out = tuple((1 + 2 * k) * (1 - k) ** 2 * V[i][c] + k * (1 - k) ** 2 * h * D[c][i] + k * k * (3 - 2 * k) * V[i + 1][c] + k * k * (k - 1) * h * D[c][i + 1] for c in range(len(D)))
-        return out if many else out[0]
-    return at
-def lerp(a, b, t): return tuple(u + (v - u) * t for u, v in zip(a, b))
+from shapekit import lerp, smooth
 
 FA, RA = (0.0, .325, .367), (2.52, .325, .381)      # wheel arches: z and y of the middle, radius
 

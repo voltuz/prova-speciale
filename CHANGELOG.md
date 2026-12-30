@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.2 (2026-12-30)
+- **The Delta and the Stratos look like the real cars.** Both bodies are new, measured from photos like the Impreza's: Auriol's number 3 Delta at Goodwood and the works Alitalia Stratos at Villa d'Este. Seen from the same place, their outlines lie on the photos.
+- **Delta:** wide grille and lamps, flat doors between flared arches, lower window line, longer rear doors, the real rear wing, tail lamps, mirrors and roof flap, a bonnet without vents, slotted wheels.
+- **Stratos:** wide rear arches and tyres, wrapped windscreen, open slats over the engine, hoop on two posts, spoiler round the corners, ducts and grille, raised headlamps. By day the four lamps wear their white Alitalia cover; it comes off when the lamps are on.
+- **Liveries:** both redrawn at a higher resolution, every stripe and sticker where the photos show it.
+- The cabins follow the new windows and roofs. The cars drive and sound as before.
+
 ## 0.13.1 (2026-12-30)
 - **The Impreza looks like the real car.** The whole body is new, measured from photos: seen from the same place as in the pictures of McRae in Australia and of the restored R19 WRC, its outlines now lie on theirs, give or take a centimetre or two in most places.
 - **Headlights:** the right shape, with reflectors, ribbed glass, the clear corner lamp and "Hella" on it. They light up as a whole lamp at night. The tail lamps have their red, amber and clear parts too.

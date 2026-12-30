@@ -41,10 +41,10 @@ def normal(mesh, k):
 def cabin():
     m = Mesh(); w = .715
     # --- Dash top, running to the screen, and what lies behind the panels ---
-    base = [(0, .968, .372), (.36, .964, .396), (.60, .950, .444), (.712, .930, .505)]; edge = [(x, .970, DZ + .004) for x in (0, .36, .60, .712)]
+    base = [(0, .926, .352), (.42, .923, .382), (.60, .918, .428), (.690, .905, .482)]; edge = [(x, .952, DZ + .004) for x in (0, .42, .60, .690)]
     for i in range(3):
         m.sym("pad", [base[i], base[i + 1], edge[i + 1], edge[i]], (0, 0, .6)); under = lambda p: (p[0], p[1] - .030, p[2] - .130); m.sym("switch", [base[i], base[i + 1], under(base[i + 1]), under(base[i])], (0, 0, .6))   # and the scuttle below the screen
-    glass = [(0, .982, .335), (.36, .978, .360), (.60, .962, .410), (.728, .938, .470)]                                # the lower edge of the screen
+    glass = [(0, .920, .334), (.42, .917, .364), (.60, .915, .408), (.700, .913, .455)]                                # the lower edge of the screen
     for i in range(3): m.sym("pad", [base[i], base[i + 1], glass[i + 1], glass[i]], (base[i][0], 0, .3))
     m.face("dash", [(-w, .970, DZ - .022), (w, .970, DZ - .022), (w, .690, DZ - .022), (-w, .690, DZ - .022)], (0, .85, 0))
     # Left: vent, then the instrument housing with its hood
@@ -98,19 +98,19 @@ def cabin():
     hull = build_delta.body()
     for k in hull.shell: m.face("pad", [tuple(hull.verts[i]) for i in reversed(hull.faces[k])], tuple(sum((hull.verts[i] for i in hull.faces[k]), V((0, 0, 0))) / len(hull.faces[k]) + normal(hull, k)))
     # The sun strip seen through the glass, lettering reversed. Kept narrower than outside, so the road stays in view.
-    gb, gt = [(0, .982, .335), (.36, .978, .360), (.60, .962, .410), (.728, .938, .470)], [(0, 1.336, .985), (.25, 1.334, .988), (.43, 1.324, .995), (.532, 1.303, 1.008)]
+    gb, gt = [(0, .920, .334), (.42, .917, .364), (.60, .915, .408), (.700, .913, .455)], [(0, 1.306, .916), (.18, 1.304, .919), (.34, 1.298, .927), (.526, 1.260, .948)]
     q = lambda i, t: tuple(u + (v - u) * t for u, v in zip(gb[abs(i)], gt[abs(i)])); sx = lambda i, t: ((-1 if i < 0 else 1) * q(i, t)[0], q(i, t)[1] - .006, q(i, t)[2] + .006); span = q(3, .95)[0]
     for i in range(-3, 3): a0, b0, b1, a1 = sx(i, .905), sx(i + 1, .905), sx(i + 1, .985), sx(i, .985); u = lambda p: .5 + p[0] / span / 2; m.face("dial", [a0, b0, b1, a1], (0, 1.6, .2), uv=[uv("strip", min(max(u(p), 0), 1), v) for p, v in ((sx(i, .945), 0), (sx(i + 1, .945), 0), (sx(i + 1, .945), 1), (sx(i, .945), 1))])
     rail = lambda z: (.540, 1.300 - .02 * abs(z - 1.6), z); sill = lambda z: (.742, .940, z)
     for b0, t0, b1, t1 in ((1.440, 1.430, 1.545, 1.520), (2.120, 1.985, 2.150, 2.010), (2.330, 2.135, 2.560, 2.330)): inner(m, "pad", [sill(b0), rail(t0), rail(t1), sill(b1)])
     inner(m, "pad", [sill(2.560), rail(2.330), (.525, 1.255, 2.54), (.680, .890, 3.05), (.720, .900, 2.98)])
-    for z0, z1 in ((1.490, 2.330), (2.330, 2.980)): inner(m, "lining", [sill(z0), sill(z1), (.772, .74, z1), (.772, .74, z0)]); inner(m, "lining", [(.772, .74, z0), (.772, .74, z1), (.750, .24, z1), (.750, .24, z0)])
+    for z0, z1 in ((1.490, 2.330), (2.330, 2.980)): inner(m, "lining", [sill(z0), sill(z1), (.772, .74, z1), (.772, .74, z0)]); inner(m, "lining", [(.772, .74, z0), (.772, .74, z1), (.735, .24, z1), (.735, .24, z0)])
     # Front doors: black rail, striped cloth, black lower half with a long pull handle and the window winder
     for s in (-1, 1):
         k = lambda x, y, z: (s * x, y, z); away = (s * 3, .7, 1.1)
         m.face("pad", [k(.742, .940, .625), k(.742, .940, 1.490), k(.752, .885, 1.490), k(.752, .885, .625)], away)
         m.face("dial", [k(.752, .885, .625), k(.752, .885, 1.490), k(.772, .640, 1.490), k(.772, .640, .625)], away, uv=[uv("cloth", 0, 1), uv("cloth", 1, 1), uv("cloth", 1, 0), uv("cloth", 0, 0)])
-        m.face("switch", [k(.772, .640, .625), k(.772, .640, 1.490), k(.750, .24, 1.490), k(.750, .24, .625)], away)
+        m.face("switch", [k(.772, .640, .625), k(.772, .640, 1.490), k(.735, .24, 1.490), k(.735, .24, .625)], away)
         for a, b, r in (((.735, .850, .760), (.728, .800, .850), .016), ((.728, .800, .850), (.722, .665, 1.060), .018), ((.722, .665, 1.060), (.722, .640, 1.420), .022)): m.tube("switch", k(*a), k(*b), r, r, 7)   # handle running into the armrest
         m.box("switch", (min(s * .725, s * .775), .590, 1.040), (max(s * .725, s * .775), .640, 1.430)); m.tube("switch", k(.752, .800, 1.180), k(.735, .800, 1.180), .018, .016, 8, cap="switch"); m.tube("switch", k(.736, .800, 1.180), k(.730, .735, 1.195), .008, .007, 5); m.tube("switch", k(.733, .735, 1.195), k(.705, .735, 1.195), .010, .010, 7, cap="switch")
     m.sym("lining", [(0, .890, 3.06), (.680, .890, 3.05), (.70, .30, 2.98), (0, .30, 3.02)], (0, .6, 9)); m.sym("lining", [(0, .30, 2.98), (.75, .30, 2.98), (.75, .30, 2.45), (0, .30, 2.45)], (0, 0, 2.7)); m.sym("lining", [(0, .30, 2.45), (.75, .30, 2.45), (.75, .24, 2.40), (0, .24, 2.40)], (0, 0, 3))

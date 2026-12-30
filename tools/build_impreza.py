@@ -2,7 +2,7 @@
      blender -b --factory-startup -P tools/build_impreza.py -- [preview_folder]
 Coordinates are the game's: x right, y up, z backwards, in metres, with the front axle at z = 0 and the ground at y = 0.
 The surfaces are in impreza_shape.py. The outlines cut out of them here (lamps, windows, openings, doors) were traced on photos and
-projected onto those surfaces; tools/match_impreza.py lays the finished car over the same photos to check it.
+projected onto those surfaces; tools/match_photos.py lays the finished car over the same photos to check it.
 """
 import bpy, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

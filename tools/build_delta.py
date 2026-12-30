@@ -1,313 +1,282 @@
-"""Builds the Delta HF Integrale Evoluzione (Group A, 1992) and its wheel. Run with Blender:
+"""Builds the Delta HF Integrale Evoluzione (Group A, 1992) and its wheels. Run with Blender:
      blender -b --factory-startup -P tools/build_delta.py -- [preview_folder]
 Coordinates are the game's: x right, y up, z backwards, in metres, with the front axle at z = 0 and the ground at y = 0.
-The outline is measured from the side and plan drawings on pages 10-2 and 10-3 of FIA form A-5448; details from the
-photos in reference/delta.
+The surfaces are in delta_shape.py. The outlines cut out of them here (windows, lamps, openings, doors) were traced on the photos in
+reference/delta/photos through the same cameras; tools/match_photos.py lays the finished car over the photos to check it.
+Heights in this file are those of the measuring frame; the last step of body() lowers the car by DROP.
 """
 import bpy, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from meshkit import Mesh, V, ROOT, export
 from carkit import find_flicker, find_holes, preview, report, report_flicker
+from patchkit import Region, band, both, dense, panel, rounded, weld
+import delta_shape as K
+from shapekit import clamp, lerp, smooth
 
-PX, SIZE = 150, 1024   # livery texture: pixels per metre, and its side length. tools/paint_delta.py uses the same layout.
-X0, TOPY, W = .80, 1.42, 594   # metres in front of the axle, highest point, length of the car in pixels
+PX, SIZE = 300, 2048            # livery texture: pixels per metre, and its side length. tools/paint_delta.py uses the same layout.
+X0, TOPY, W = .80, 1.42, 1188   # metres in front of the axle, highest point, length of the car in pixels
 
 def livery_uv(panel, p):
-    """Where a point on the car lands on the livery texture. Panels: left, right, top, front, rear."""
-    along = (p.z + X0) * PX
-    u, v = {"left": (along, (TOPY - p.y) * PX), "right": (W - along, 214 + (TOPY - p.y) * PX), "top": (along, 428 + (p.x + .93) * PX),
-            "front": ((.93 - p.x) * PX, 710 + (.92 - p.y) * PX), "rear": (290 + (p.x + .93) * PX, 710 + (1.36 - p.y) * PX)}[panel]
-    if panel == "front": v = min(max(v, 711), 850)
+    """Where a point on the car (heights of the measuring frame) lands on the livery texture. Panels: left, right, top, front, rear."""
+    along = (p[2] + X0) * PX; x, y = p[0], p[1]
+    u, v = {"left": (along, (TOPY - y) * PX), "right": (W - along, 424 + (TOPY - y) * PX), "top": (along, 848 + (x + .93) * PX),
+            "front": ((.93 - x) * PX, 1412 + (.82 - y) * PX), "rear": (580 + (x + .93) * PX, 1412 + (1.36 - y) * PX)}[panel]
+    if panel == "front": v = min(max(v, 1414), 1640)
     return u / SIZE, 1 - v / SIZE
-
-def panel_for(n, mid):
-    if n.z < -.45 and mid.z < -.45 and n.y < .6: return "front"
-    if n.z > .30 and mid.z > 2.45 and mid.y > .2 and abs(n.x) < .75: return "rear"
-    if abs(n.x) > .50: return "right" if n.x > 0 else "left"
-    return "top" if mid.y > .63 else "front" if mid.z < 0 else "rear"   # ledges of the bumpers belong to the ends
-
-def paint_uv(n, mid, p): return livery_uv(panel_for(n, mid), p)
+def flank(p, s): return livery_uv("right" if s > 0 else "left", p)
+def on(name): return lambda p, s: livery_uv(name, p)
+def paint_uv(n, mid, p):        # for loose parts: the panel that faces the same way
+    p = (p[0], p[1] + K.DROP, p[2])
+    if abs(n.x) > .6: return livery_uv("right" if n.x > 0 else "left", p)
+    return livery_uv("top" if abs(n.y) > .6 else "front" if n.z < 0 else "rear", p)
 
 def cell(x, y, w, h):
     """Corners of a lettering cell on the texture, in pixels: bottom left, bottom right, top right, top left."""
     q = lambda a, b: (a / SIZE, 1 - b / SIZE); return [q(x, y + h), q(x + w, y + h), q(x + w, y), q(x, y)]
-BOARD_REAR, BOARD_FRONT, BANNER, LIP, PLATE = cell(620, 0, 330, 54), cell(620, 56, 330, 54), cell(620, 112, 360, 44), cell(620, 160, 280, 26), cell(620, 188, 120, 26)
-
-AY = .315                    # axle height
-FR, RR, RZ = .372, .368, 2.48  # arch radii, rear axle
+BANNER, BOARD_FRONT, BOARD_REAR, LIP = cell(1352, 0, 680, 88), cell(1352, 96, 680, 84), cell(1352, 188, 680, 84), cell(1352, 280, 640, 30)
+FLAP = cell(1800, 480, 160, 80)
+HEAD_OUT, HEAD_IN, TAILLAMP, GRID, BADGE = cell(1352, 340, 160, 160), cell(1520, 340, 160, 160), cell(1352, 520, 128, 192), cell(1700, 340, 256, 128), cell(1700, 480, 80, 80)
+def spread(c, u, v): return c[0][0] + (c[1][0] - c[0][0]) * u, c[0][1] + (c[3][1] - c[0][1]) * v
 
 
 def body():
-    m = Mesh(paint_uv)
-    def arch(z0, r, deg, x): a = math.radians(deg); return (x, AY + r * math.sin(a), z0 - r * math.cos(a))
+    m = Mesh(paint_uv); m.shell = []        # numbers of the panels round the cabin; build_delta_cockpit.py gives them an inner side
+    S = K.SIDE; flat_side = lambda p: S.flat(p[2], p[1]); from_side = S.place; q = lambda loop: [S.flat(*p) for p in loop]
+    core = lambda p: (p[0] * .5, .50, min(max(p[2], -.2), 2.75)); down = lambda p: V((0, -1, 0)); inward = lambda p: V((-1, 0, 0))
 
-    # Rows run from the centre line, over the wing, down the side: centre, bonnet edge, wing top, shoulder, crease, lower edge, floor.
-    S = [
-        [(0, .797, -.690), (.36, .796, -.684), (.60, .790, -.668), (.735, .772, -.640), (.768, .600, -.628), (.772, .400, -.620), (.70, .240, -.600)],
-        [(0, .848, -.500), (.42, .846, -.500), (.655, .828, -.500), (.768, .792, -.495), (.808, .600, -.490), (.806, .330, -.480), (.72, .236, -.470)],
-        [(0, .886, -.355), (.46, .884, -.355), (.675, .858, -.355), (.780, .820, -.355), arch(0, FR + .060, 13, .832), arch(0, FR, 0, .850), (.72, .232, -.372)],
-        [(0, .910, -.240), (.49, .908, -.240), (.685, .880, -.240), (.786, .842, -.245), arch(0, FR + .060, 48, .852), arch(0, FR, 46, .876), None],
-        [(0, .940, .000), (.55, .936, .000), (.700, .908, .000), (.792, .866, .000), arch(0, FR + .058, 90, .862), arch(0, FR, 90, .885), None],
-        [(0, .962, .200), (.62, .957, .200), (.712, .924, .215), (.797, .874, .225), arch(0, FR + .060, 134, .854), arch(0, FR, 134, .876), None],
-        [(0, .972, .330), (.66, .962, .330), (.722, .931, .350), (.800, .877, .370), arch(0, FR + .060, 167, .834), arch(0, FR, 180, .850), (.75, .200, .372)],
-        [(0, .976, .400), (.70, .960, .400), (.742, .934, .470), (.803, .878, .480), (.812, .620, .490), (.800, .330, .490), (.76, .195, .490)],
-        [(0, .980, 1.00), (.70, .960, 1.00), (.756, .938, 1.00), (.808, .880, 1.00), (.816, .625, 1.00), (.803, .330, 1.00), (.76, .195, 1.00)],
-        [(0, .980, 1.50), (.70, .960, 1.50), (.760, .942, 1.50), (.811, .882, 1.50), (.820, .628, 1.50), (.805, .330, 1.50), (.76, .195, 1.50)],
-        [(0, .980, 1.95), (.70, .960, 1.95), (.760, .945, 1.95), (.812, .883, 1.95), (.826, .632, 1.95), (.808, .330, 1.95), (.76, .195, 1.95)],
-        [(0, .980, 2.10), (.70, .960, 2.10), (.759, .946, 2.10), (.813, .883, 2.10), arch(RZ, RR + .060, 13, .832), arch(RZ, RR, 0, .842), (.75, .200, 2.112)],
-        [(0, .980, 2.22), (.70, .960, 2.22), (.757, .946, 2.22), (.813, .882, 2.22), arch(RZ, RR + .060, 48, .846), arch(RZ, RR, 46, .860), None],
-        [(0, .980, 2.48), (.70, .960, 2.48), (.752, .942, 2.48), (.811, .879, 2.48), arch(RZ, RR + .058, 90, .850), arch(RZ, RR, 90, .8675), None],
-        [(0, .960, 2.70), (.70, .940, 2.70), (.744, .930, 2.70), (.805, .874, 2.70), arch(RZ, RR + .060, 134, .845), arch(RZ, RR, 134, .860), None],
-        [(0, .930, 2.84), (.70, .925, 2.84), (.736, .918, 2.84), (.796, .868, 2.84), arch(RZ, RR + .060, 167, .828), arch(RZ, RR, 180, .842), (.74, .255, 2.848)],
-        [(0, .900, 3.00), (.68, .900, 3.00), (.724, .900, 3.00), (.780, .858, 2.99), (.800, .610, 2.985), (.798, .400, 2.98), (.72, .270, 2.98)],
-        [(0, .884, 3.100), (.40, .884, 3.098), (.680, .880, 3.085), (.742, .850, 3.070), (.760, .610, 3.066), (.758, .420, 3.060), (.70, .285, 3.040)],
-    ]
-    # Rounder arches: add a station halfway between each pair around the wheels.
-    def between(a, b, z0, R, lip):
-        ang = lambda p: math.atan2(p[1] - AY, z0 - p[2])
-        out = [tuple((u + v) / 2 for u, v in zip(a[k], b[k])) for k in range(4)]
-        for k, rad in ((4, R + lip), (5, R)):
-            t = math.degrees((ang(a[k]) + ang(b[k])) / 2); out.append(arch(z0, rad, t, (a[k][0] + b[k][0]) / 2 + .002))
-        return out + [None]
-    F2, R2 = S[2:7], S[11:16]
-    ends = {0: (F2[0][6], F2[-1][6]), RZ: (R2[0][6], R2[-1][6])}
-    dense = lambda rows, z0, R, lip: sum([[a, between(a, b, z0, R, lip)] for a, b in zip(rows, rows[1:])], []) + [rows[-1]]
-    F2, R2 = dense(F2, 0, FR, .058), dense(R2, RZ, RR, .058)
-    S = S[:2] + F2 + S[7:11] + R2 + S[16:]
+    # --- Lines that two panels share ---
+    pillar = [K.drip(z) for z, _ in K.PILLAR]; shut = [K.LIP[-1]] + [S.row(0, z) for z in (-.60, -.52, -.45, -.375, -.30, -.225, -.15, -.075, 0, .075, .15, .215, .28, .33, .38, .43)] + [pillar[0]]
+    belt = [pillar[0]] + [S.row(0, z) for z in (.60, .72, .86, 1.0, 1.15, 1.30, 1.45, 1.60, 1.75, 1.90, 2.05, 2.20, 2.33, 2.46, 2.58, 2.70, 2.80, 2.90)] + [S.row(0, 2.988)]
+    nose_edge = [(x, y, K.nose_z(x, y)) for x, y in K.NOSE_EDGE]
+    corner = [S.row(0, 2.988)] + [S.at(2.988, y) for y in (.876, .84, .80, .76, .72, .68, .64)] + [S.at(2.988, .606)]       # where side and tail meet
+    tail_edge = [(K.cabin_x(z, y), y, z) for z, y in K.TAIL_EDGE]
+    arch = lambda pts: [S.at(z, y) for z, y in pts]; arch_f, arch_r = arch(K.FRONT_ARCH), arch(K.REAR_ARCH)
+    bumper_f = [S.at(z, .605) for z in (-.33, -.39, -.45, -.51, -.57)]; bumper_r = [S.at(z, .606) for z in (2.93, 2.87, 2.81, 2.75)]
+    sill = [S.at(z, .322) for z in (2.02, 1.90, 1.75, 1.60, 1.45, 1.30, 1.15, 1.0, .86, .72, .60, .50, .43)]
 
-    m.shell = []         # numbers of the panels round the cabin; build_delta_cockpit.py gives them an inner side
-    for a, b in zip(S, S[1:]):
-        for r in range(6):
-            q = [a[r], a[r + 1], b[r + 1], b[r]]
-            if None in q or (r < 2 and a[0][2] >= .39): continue  # the cabin and the tailgate stand here
-            if r == 0 and b[0][2] == .400: q[3] = (0, .9725, .336)  # the bonnet ends at the screen, which comes further forward in the middle
-            m.sym("paint", q, (0, .5, q[0][2] / 2 + q[3][2] / 2))
-            if r in (2, 3, 4) and a[0][2] >= .39: m.shell += [len(m.faces) - 2, len(m.faces) - 1]
-        fa, fb = a[6] or (.42, .20, a[5][2]), b[6] or (.42, .20, b[5][2])
-        m.sym("well", [(0, fa[1], fa[2]), fa, fb, (0, fb[1], fb[2])], (0, .6, fa[2]))
+    # --- Flanks: doors flat with one crease, wings flared round the arches ---
+    SEAM = .0065
+    door = [(.500, .884), (.465, .868), (.452, .800), (.441, .738), (.433, .660), (.430, .592), (.440, .520), (.450, .455), (.470, .330), (.520, .328), (1.0, .328), (1.489, .328), (2.05, .328), (2.10, .335)]
+    split = [(1.502, .920), (1.500, .771), (1.494, .604), (1.490, .463), (1.488, .325)]; back = [(2.488, .930), (2.479, .832), (2.470, .748), (2.458, .690)]
+    def grip(z0, z1, y0, y1): c = rounded([(z0, y1 - .004), (z1, y1), (z1, y0 + .004), (z0, y0)], .016); return Region("black", q(c)), Region("well", q(rounded([(z0 + (z1 - z0) * .42, y1 - .014), (z1 - .014, y1 - .012), (z1 - .014, y0 + .018), (z0 + (z1 - z0) * .42, y0 + .014)], .006)), None, .014, "black")
+    front_grip, rear_grip = grip(1.268, 1.449, .801, .867), grip(2.217, 2.397, .818, .888)
+    lamp = [(.327 + .0165 * math.cos(math.tau * k / 10), .797 + .0145 * math.sin(math.tau * k / 10)) for k in range(10)]
+    slot = [(.398, .711), (.417, .713), (.411, .592), (.386, .592)]
+    lines = [[(S.z[0] + .02 + k * .09, h) for k in range(42)] for h in S.h[1:-1]] + [[(z, S.h[k] + s * .012) for z in (.45, .7, 1.0, 1.3, 1.6, 1.9, 2.1)] for k in (4,) for s in (-1, 1)]
+    outline = shut + belt[1:] + corner[1:] + bumper_r + arch_r + sill + arch_f + bumper_f + nose_edge[::-1]
+    made = panel(m, outline, flat_side, from_side, [Region("seam", band(q(dense(door, .10)), SEAM)), Region("seam", band(q(split), SEAM)), Region("seam", band(q(back), SEAM)), *front_grip, *rear_grip, Region("amber", q(lamp)), Region("well", q(slot), None, .015, "black")],
+                 lines, .085, core, flank, sink=inward)
+    middle = lambda k: sum((m.verts[i] for i in m.faces[k]), V((0, 0, 0))) / len(m.faces[k])
+    m.shell += [k for k in made if .33 < middle(k).z < 2.98 and middle(k).y > .25]
 
-    # Dark wheel wells behind the arches
-    for z0, rows in ((0, F2), (RZ, R2)):
-        edge = [s[5] for s in rows]
-        for a, b in zip(edge, edge[1:]): m.sym("well", [a, b, (.42, b[1], b[2]), (.42, a[1], a[2])], (.6, 2 * a[1], 2 * a[2] - z0))
-        for end, floor in ((edge[0], ends[z0][0]), (edge[-1], ends[z0][1])): m.sym("well", [end, (.42, end[1], end[2]), (.42, .190, end[2]), floor], (.6, .3, z0), both=True)
-        m.sym("well", [(.42, .20, edge[0][2])] + [(.42, e[1], e[2]) for e in edge] + [(.42, .20, edge[-1][2])], (.2, .5, z0))
+    # --- Cabin sides: black window frames up to the gutter, three windows, the vents behind them ---
+    frame = [(.470, .860)] + [(z, K.drip(z)[1] + .02) for z, _ in K.PILLAR] + [(z, y + .02) for z, (_, y) in K.RAIL[:-2]] + [(2.185, 1.36), (2.172, 1.297), (2.250, 1.199), (2.336, 1.092), (2.423, .980), (2.466, .930), (2.462, .860)]
+    gutter = [(z, y - .012) for z, (_, y) in K.PILLAR[4:] + K.RAIL] ; gutter = gutter + [(2.39, 1.33)] + [(z, y + .03) for z, y in gutter[::-1]]
+    glass_f = rounded([(.560, .906), (.619, .975), (.693, 1.047), (.785, 1.132), (.877, 1.208), (.950, 1.258), (.985, 1.274), (1.148, 1.286), (1.327, 1.291), (1.468, 1.292), (1.457, .926)], [.005, 0, 0, 0, 0, 0, 0, 0, 0, .012, .008])
+    glass_r = rounded([(1.573, 1.291), (2.084, 1.276), (2.112, 1.139), (2.122, .938), (1.561, .934)], [.012, .01, 0, .008, .008])
+    quarter = rounded([(2.138, 1.277), (2.166, 1.272), (2.248, 1.166), (2.335, 1.056), (2.404, .952), (2.396, .942), (2.156, .941), (2.147, 1.137)], [.004, .004, 0, 0, .004, .004, .008, 0])
+    post = [(1.503, .915), (1.516, 1.10), (1.521, 1.33)]
+    slat = lambda z, d: [(2.196 + z, 1.292), (2.196 + z + d, 1.292), (2.500 + z + d, .940), (2.500 + z, .940)]
+    cab = lambda p: (p[2], p[1]); from_cab = lambda z, y: (K.cabin_x(z, y), y, z); cab_core = lambda p: (0, p[1] - .10, min(max(p[2], .9), 2.2)); rail = [K.drip(z) for z, _ in K.RAIL]
+    made = panel(m, belt[::-1] + pillar[1:] + rail + tail_edge, cab, from_cab, [Region("black", frame), Region("glass", glass_f), Region("glass", glass_r), Region("glass", quarter), Region("well", band(post, .008)), Region("black", gutter),
+                 Region("black", slat(.020, .009)), Region("black", slat(.052, .009)), Region("seam", slat(.090, .005))], (), .085, cab_core, flank)
+    m.shell += [k for k in made if m.mats[k] in ("paint", "black", "seam")]
+    # the white strip of the front pillar between the screen and the door
+    edge = [K.screen(t)[-1] for t in (0, 1 / 6, 1 / 3, .5, 2 / 3, 5 / 6, 1)]; post_ = [K.drip(z) for z in (.500, .572, .640, .720, .805, .885, .962)]
+    for a, b, c, d in zip(edge, edge[1:], post_, post_[1:]): m.shell += both(m, "paint", [a, b, d, c], lambda p: (0, .9, p[2] + .3), flank)
 
-    # Sill skirts, standing out from the doors
-    A, B = [(.800, .345, .40), (.838, .315, .44), (.832, .215, .44), (.76, .195, .40)], [(.806, .345, 2.08), (.842, .315, 2.06), (.836, .215, 2.06), (.76, .195, 2.08)]
-    for i in range(3): m.sym("paint", [A[i], A[i + 1], B[i + 1], B[i]], (.7, .27, 1.2))
-    m.sym("paint", A, (.8, .27, 1)); m.sym("paint", B, (.8, .27, 1))
+    # --- Roof ---
+    high = lambda p: (p[0], 0, p[2]); flat_top = lambda p: (p[0], p[2])
+    front = K.SCREEN_TOP + [pillar[-1]]
+    m.shell += panel(m, front + rail + K.ROOF_REAR[-2::-1], flat_top, lambda x, z: (x, K.roof_y(x, z), z), (), (), .10, high, on("top"))
 
-    # The corners between the bonnet and the screen, where the wing rises to the pillar
-    m.sym("paint", [(.70, .960, .400), (.742, .934, .470), (.728, .938, .470), (.60, .962, .410), (.52, .9632, .3835)], (.6, 0, .43))
+    # --- Windscreen: rows of glass with a black edge, and the lettering across its top ---
+    ts = [0, .035, .167, .333, .5, .667, .833, .965, 1]; rows = [K.screen(t) for t in ts]
+    for (t0, a), (t1, b) in zip(zip(ts, rows), list(zip(ts, rows))[1:]):
+        for i in range(len(a) - 1):
+            u, v = lerp(a[i], a[i + 1], .82), lerp(b[i], b[i + 1], .82); last = i == len(a) - 2; dark = "black" if t1 < .05 or t0 > .95 else "glass"
+            for mat, f in ((dark, [a[i], u, v, b[i]] if last else [a[i], a[i + 1], b[i + 1], b[i]]), ("black", [u, a[i + 1], b[i + 1], v] if last else None)):
+                if f: k = both(m, mat, f, lambda p: (0, .8, 1.5)); m.shell += k if mat == "black" else []
+    for t0, t1 in ((.800, .833), (.833, .900), (.900, .964)):
+        g = lambda r: r[:-1] + [lerp(r[-2], r[-1], .80)]; A, B = g(K.screen(t0)), g(K.screen(t1)); span = A[-1][0]
+        for i in range(len(A) - 1):
+            f = [A[i], A[i + 1], B[i + 1], B[i]]
+            for s in (1, -1): m.face("paint", [(s * p[0], p[1] + .004, p[2] - .003) for p in f], (0, .8, 1.6), uv=[spread(BANNER, clamp(.5 - s * p[0] / span / 2), v) for p, v in zip(f, ((t0 - .800) / .164,) * 2 + ((t1 - .800) / .164,) * 2)])
 
-    # --- Cabin ---
-    first = len(m.faces)
-    base = [(0, .982, .335), (.36, .978, .360), (.60, .962, .410), (.728, .938, .470)]
-    top = [(0, 1.336, .985), (.25, 1.334, .988), (.43, 1.324, .995), (.532, 1.303, 1.008)]
-    for i in range(3): m.sym("glass", [base[i], base[i + 1], top[i + 1], top[i]], (0, .9, 1.2))
-    for i in range(3):   # scuttle and black seal below the screen
-        a, b = base[i], base[i + 1]; m.sym("black", [a, b, (b[0], b[1] - .010, b[2] - .050), (a[0], a[1] - .010, a[2] - .050)], (0, 0, a[2]))
-    # Roof: edge points run along the drip rail
-    R = [[(0, 1.336, .985), (.25, 1.334, .988), (.43, 1.324, .995), (.532, 1.303, 1.008)],
-         [(0, 1.354, 1.18), (.27, 1.351, 1.18), (.46, 1.340, 1.18), (.548, 1.316, 1.18)],
-         [(0, 1.371, 1.63), (.27, 1.368, 1.63), (.47, 1.355, 1.63), (.556, 1.328, 1.63)],
-         [(0, 1.364, 2.08), (.27, 1.361, 2.08), (.465, 1.349, 2.08), (.552, 1.322, 2.08)],
-         [(0, 1.342, 2.44), (.27, 1.339, 2.44), (.455, 1.327, 2.44), (.538, 1.300, 2.44)]]
-    for A, B in zip(R, R[1:]):
-        for i in range(3): m.sym("paint", [A[i], A[i + 1], B[i + 1], B[i]], (0, .8, 1.6))
-    # The side of the cabin leans in from the belt to the roof. P gives a point on it: z at the belt, z at the roof, height 0 to 1.
-    def belt(z): return next(tuple(u + (v - u) * (z - a[2][2]) / (b[2][2] - a[2][2]) for u, v in zip(a[2], b[2])) for a, b in zip(S, S[1:]) if a[2][2] <= z <= b[2][2])
-    def rail(z): return next(tuple(u + (v - u) * (z - a[3][2]) / (b[3][2] - a[3][2]) for u, v in zip(a[3], b[3])) for a, b in zip(R, R[1:]) if a[3][2] <= z <= b[3][2] + 1e-6)
-    def P(zb, zt, t): a, b = belt(zb), rail(zt); return tuple(u + (v - u) * t for u, v in zip(a, b))
-    inside = (0, 1.05, 1.5)
-    lo, hi = .06, .93
-    # Belt and roof bend a little between their stations; the frames follow, or slivers of daylight stay open.
-    low = lambda b0, b1: [s[2] for s in S if b0 + .002 < s[2][2] < b1 - .002]; high = lambda t0, t1: [s[3] for s in R if t0 + .002 < s[3][2] < t1 - .002]
-    post = lambda mat, b0, t0, b1, t1, l=0.0, h=1.0: m.sym(mat, [P(b0, t0, l)] + (low(b0, b1) if l == 0 else []) + [P(b1, t1, l), P(b1, t1, h)] + (high(t0, t1)[::-1] if h == 1 else []) + [P(b0, t0, h)], inside)
-    m.sym("paint", [base[3], top[3], P(.60, 1.075, 1), P(.60, 1.075, 0)], inside)                      # A pillar
-    m.sym("paint", [base[3], P(.60, 1.075, 0), S[-1][2] and belt(.48)], inside)
-    post("black", .60, 1.075, .640, 1.105)
-    for b0, t0, b1, t1 in ((.640, 1.105, 1.440, 1.430), (1.545, 1.520, 2.120, 1.985), (2.150, 2.010, 2.330, 2.135)):  # front door, rear door, quarter light
-        post("glass", b0, t0, b1, t1, lo, hi); post("black", b0, t0, b1, t1, 0, lo); post("black", b0, t0, b1, t1, hi, 1)
-    post("black", 1.440, 1.430, 1.545, 1.520); post("black", 2.120, 1.985, 2.150, 2.010); post("black", 2.330, 2.135, 2.365, 2.165)
-    # C pillar with the vent slats of the Evoluzione, then the broad rear quarter
-    post("paint", 2.365, 2.165, 2.560, 2.330)
-    for k in range(3):
-        b0, t0 = 2.405 + k * .050, 2.200 + k * .043; q = [P(b0, t0, .05), P(b0 + .022, t0 + .019, .05), P(b0 + .022, t0 + .019, .92), P(b0, t0, .92)]
-        m.sym("seam", [(p[0] + .004, p[1] + .001, p[2]) for p in q], inside)
-    HT, HB = (.530, 1.262, 2.545), (.690, .888, 3.075)      # corners of the tailgate opening
-    m.sym("paint", [P(2.560, 2.330, 1), rail(2.44), HT, P(2.560, 2.330, .86)], inside)
-    m.sym("paint", [P(2.560, 2.330, 0), P(2.560, 2.330, .86), HT, HB, belt(3.0), belt(2.84), belt(2.70)], inside)
-    m.sym("paint", [HB, belt(3.0), S[-1][2]], (0, .5, 2.6))
+    # --- Bonnet: raised in the middle, no vents on the works car ---
+    cowl = [K.SCREEN_BASE[k] for k in range(len(K.SCREEN_BASE) - 1, -1, -1)]; hood = lambda x, z: (x, K.bonnet_y(x, z), z)
+    gap = [(-.02, .318)] + [(x, z - .016) for x, _, z in K.SCREEN_BASE] + [(.710, .460), (.70, .60), (-.02, .60)]
+    lid = [(.600, .388), (.660, .375), (.682, .300), (.676, .150), (.668, .0), (.660, -.20), (.650, -.45), (.640, -.66)]
+    panel(m, K.LIP + shut[1:] + cowl, flat_top, hood, [Region("black", gap), Region("seam", band(lid, .007))], [[(x, z + .030) for x, _, z in K.LIP], [(x, z + .010) for x, _, z in K.LIP]], .085, high, on("top"))
+    for x in (.26, .52): m.tube("black", (x, .952, .335), (x, .962, .333), .006, .005, 6, True, cap="black")                              # washer jets
 
-    # --- Tailgate ---
-    back = (0, .7, 1.8)
-    t0, t1 = [(0, 1.342, 2.44), (.27, 1.339, 2.44), (.455, 1.327, 2.44), (.538, 1.300, 2.44)], [(0, 1.290, 2.530), (.27, 1.288, 2.530), (.44, 1.280, 2.535), HT]
-    for i in range(3): m.sym("paint", [t0[i], t0[i + 1], t1[i + 1], t1[i]], back)
-    e = lambda x, t: (x, t1[0][1] + (.884 - t1[0][1]) * t - .012 * (x / .6) ** 2, t1[0][2] + (3.100 - t1[0][2]) * t - .010 * (x / .6) ** 2)  # a point on the sloping back
-    g0, g1 = .07, .74
-    edge = lambda t: tuple(u + (v - u) * t for u, v in zip(HT, HB))
-    m.sym("glass", [e(0, g0), e(.46, g0), e(.590, g1), e(0, g1)], back)
-    m.sym("black", [e(.46, g0), (lambda q: (q[0] - .035, q[1], q[2]))(edge(g0)), (lambda q: (q[0] - .045, q[1], q[2]))(edge(g1)), e(.590, g1)], back)
-    m.sym("paint", [t1[0], t1[1], t1[2], e(.46, g0), e(0, g0)], back); m.sym("paint", [t1[2], HT, edge(g0), (edge(g0)[0] - .035, *edge(g0)[1:]), e(.46, g0)], back)
-    m.sym("paint", [edge(g0), edge(g1), (edge(g1)[0] - .045, *edge(g1)[1:]), (edge(g0)[0] - .035, *edge(g0)[1:])], back)
-    m.sym("paint", [e(0, g1), e(.590, g1), (edge(g1)[0] - .045, *edge(g1)[1:]), edge(g1), HB, S[-1][2], S[-1][1], S[-1][0]], back)
+    # --- Nose: black panel with four round lamps, the grille in its bright frame ---
+    flat_nose = lambda p: (p[0], p[1]); N = lambda x, y: (x, y, K.nose_z(x, y)); ahead = lambda p: (p[0] * .8, p[1] - .02, p[2] + 1)
+    casing = [(-.02, .768), (.42, .765), (.655, .7555), (.676, .744), (.683, .720), (.683, .640), (.676, .606), (-.02, .600)]
+    base = [N(x, .598) for x in (0, .12, .24, .36, .46, .56, .64)] + [N(.692, .598)]
+    panel(m, K.LIP + nose_edge + base[::-1], flat_nose, N, [Region("black", casing, None, .016)], (), .07, ahead, on("front"), sink=lambda p: V((0, 0, 1)))
+    for cx, r, rect in ((.6075, .0665, HEAD_OUT), (.470, .0585, HEAD_IN)):
+        cy = .686; z = K.nose_z(cx, cy); n = 20; ring = lambda r, o: [(cx + r * math.cos(math.tau * (i + .5) / n), cy + r * math.sin(math.tau * (i + .5) / n), z + o) for i in range(n)]
+        a, b, c = ring(r + .006, .016), ring(r + .005, .000), ring(r - .001, .004)
+        for A, B, mat in ((a, b, "black"), (b, c, "metal")):
+            for i in range(n): j = (i + 1) % n; both(m, mat, [A[i], A[j], B[j], B[i]], lambda p: (cx, cy, z + .012) if mat == "black" else (p[0], p[1], 1))
+        both(m, "lens", c, lambda p: (p[0], p[1], 1), lambda p, s: spread(rect, .5 - (p[0] - s * cx) / r / 2 * (1 if s > 0 else -1), .5 + (p[1] - cy) / r / 2))
+    F = lambda x, y: (x, y, K.nose_z(x, .69) - .012 + (.69 - y) * .06)                                                                 # the grille stands in front of the panel
+    chrome = [(0, .764), (.15, .764), (.28, .7635), (.386, .762), (.391, .754), (.383, .700), (.372, .640), (.365, .607), (.358, .603), (.24, .602), (.12, .602), (0, .602)]
+    red = rounded([(.072, .749), (.369, .745), (.351, .620), (.016, .620), (.021, .650), (.030, .690), (.046, .727)], [.008, .006, .006, .004, 0, 0, .01]); mesh = [(x + (.19 - x) * .030 + (.001 if x > .1 else .0015), y + (.684 - y) * .070) for x, y in red]
+    grid = lambda p, s: spread(GRID, clamp(abs(p[0]) / .38), clamp((p[1] - .60) / .16))
+    panel(m, [F(*p) for p in chrome], flat_nose, F, [Region("belt", red), Region("paint", mesh, grid, .022, "well")], (), .07, ahead, on("front"), sink=lambda p: V((0, 0, 1)))
+    rim = [F(*p) for p in chrome]
+    for a, b in zip(rim, rim[1:]):
+        if a[0] or b[0]: both(m, "metal", [a, b, (b[0], b[1], b[2] + .03), (a[0], a[1], a[2] + .03)], lambda p: (p[0] * .5 + .09, .684, p[2]))
+    for k in range(len(m.faces)):                                                                                                       # the frame itself is bright metal, not paint
+        if m.mats[k] == "paint" and k in m.uvs and all(abs(m.verts[i].z - F(abs(m.verts[i].x), m.verts[i].y)[2]) < 1e-4 and .60 < m.verts[i].y < .766 and abs(m.verts[i].x) < .392 for i in m.faces[k]): m.mats[k] = "metal"; del m.uvs[k]
+    z = F(0, .731)[2] - .004; n = 14; oval = [(.0245 * math.cos(math.tau * (i + .5) / n), .7315 + .0265 * math.sin(math.tau * (i + .5) / n)) for i in range(n)]
+    m.face("paint", [(x, y, z) for x, y in oval], (0, .73, 1), uv=[spread(BADGE, .5 - x / .049, .5 + (y - .7315) / .053) for x, y in oval])
+    for (x0, y0), (x1, y1) in zip(oval, oval[1:] + oval[:1]): m.face("metal", [(x0, y0, z), (x1, y1, z), (x1, y1, z + .008), (x0, y0, z + .008)], (0, .7315, z))
 
-    m.shell += [k for k in range(first, len(m.faces)) if m.mats[k] in ("paint", "black")]
+    # --- Bumpers ---
+    def finish(B, regions, bends, step, away, uv, sink):
+        """The bumper as one panel. bends: heights where its profile bends, so the mesh gets a line there. Returns its lower edge and its ends."""
+        S_, W_ = B.S, B.W; n = round(B.ends[0][0] / step); top = [(B.ends[0][0] * k / n, 0) for k in range(n)]; n = round(B.ends[-1][0] / step); low = [(B.ends[-1][0] * (1 - k / n), W_) for k in range(1, n + 1)]
+        two = top + B.ends + low + [(0, v) for v in sorted({W_ * k / 24 for k in range(1, 24)} | set(B.w[1:-1]), reverse=True)]; look = {tuple(B.place(*p)): p for p in two}
+        def flat(p):
+            if tuple(p) in look: return look[tuple(p)]
+            return (0, min((abs(B.place(0, v)[1] - p[1]) + abs(B.place(0, v)[2] - p[2]), v) for v in (W_ * k / 400 for k in range(401)))[1])
+        for k in panel(m, [tuple(B.place(*p)) for p in two], flat, B.place, regions, [[(S_ * k / 40, B.w[i]) for k in range(41)] for i in bends], step, away, uv, sink=sink):
+            ps = [m.verts[i] for i in m.faces[k]]; n = (ps[1] - ps[0]).cross(ps[2] - ps[0]).normalized()
+            if m.mats[k] == "paint" and abs(n.x) > .62: m.uvs[k] = {i: flank(m.verts[i], 1 if n.x > 0 else -1) for i in m.faces[k]}
+        return [B.place(*p) for p in [B.ends[-1]] + low], [B.place(*p) for p in B.ends]
+    B = K.FRONT; G = lambda pts: [B.flat(*p) for p in pts]
+    opening = G(rounded([(-.02, .561), (.340, .558), (.326, .444), (-.02, .446)], [0, .016, .016, 0])); recess = G(rounded([(.369, .562), (.728, .558), (.720, .482), (.366, .487)], .010))
+    lower = G([(-.02, .414), (.338, .414), (.344, .430), (.452, .430), (.450, .334), (-.02, .334)]); fogframe = G(rounded([(.530, .439), (.592, .438), (.586, .325), (.468, .325), (.467, .440)], [0, .010, .010, .010, .010])); fog = G(rounded([(.477, .429), (.581, .427), (.575, .336), (.478, .336)], .010))
+    into = lambda p: V((-p[0] * .25, 0, 1)).normalized(); nose_c = lambda p: (p[0] * .75, .42, p[2] + .35)
+    low_f, end_f = finish(B, [Region("well", opening, None, .045, "paint"), Region("well", recess, None, .022, "paint"), Region("well", lower, None, .030, "paint"), Region("seam", band(fogframe + fogframe[:1], .004)), Region("paint", fog, on("front"), .008, "paint")], range(1, 10), .06, nose_c, on("front"), into)
+    P = lambda x, y, o=0.0: (lambda p: (p[0], p[1], p[2] + o))(B.place(*B.flat(x, y)))
+    def strip(mat, x0, x1, y0, y1, o, n=1):
+        """A piece of the bumper's surface, o metres behind it."""
+        for k in range(n): a, b = x0 + (x1 - x0) * k / n, x0 + (x1 - x0) * (k + 1) / n; both(m, mat, [P(a, y0, o), P(b, y0, o), P(b, y1, o), P(a, y1, o)], lambda p: (p[0], p[1], 1), on("front"))
+    for x in (0, .196): (m.box if x else (lambda *a: m.box(*a[:3])))("paint", (x - .013, .440, -.768), (x + .013, .566, -.750), True)        # posts of the opening
+    strip("amber", .607, .720, .487, .553, .003, 3); strip("fan", .372, .605, .490, .556, .016, 2)                                          # indicator, and the open duct beside it
+    n = 14; c = P(.500, .531, .004); both(m, "black", [(c[0] + .024 * math.cos(math.tau * i / n), c[1] + .024 * math.sin(math.tau * i / n), c[2]) for i in range(n)], lambda p: (p[0], p[1], 1)); both(m, "metal", [(c[0] + .010 * math.cos(math.tau * i / 8), c[1] + .010 * math.sin(math.tau * i / 8), c[2] - .002) for i in range(8)], lambda p: (p[0], p[1], 1))
+    for y in (.366, .398): strip("paint", 0, .444, y - .005, y + .005, .004, 4)                                                             # bars of the lower grille
+    for x in (.0, .170, .340): z0, z1 = P(max(x, .001), .334, .004), P(max(x, .001), .414, .004); w = .005; f = [(x - w, .334, z0[2]), (x + w, .334, z0[2]), (x + w, .432 if x > .3 else .414, z1[2]), (x - w, .432 if x > .3 else .414, z1[2])]; both(m, "paint", f, lambda p: (p[0], p[1], 1), on("front")) if x else m.face("paint", f, (0, .4, 1))
+    for k in range(4):                                                                                                                      # the lip with its lettering
+        a, b = -.489 + .978 * k / 4, -.489 + .978 * (k + 1) / 4; z = lambda x: -.732 + .08 * x * x; f = [(a, .252, z(a)), (b, .252, z(b)), (b, .291, z(b) + .006), (a, .291, z(a) + .006)]
+        m.face("paint", f, (0, .27, 0), uv=[spread(LIP, 1 - (p[0] + .489) / .978, v) for p, v in zip(f, (0, 0, 1, 1))]); m.face("white", [f[3], f[2], (b, .294, z(b) + .046), (a, .294, z(a) + .046)], (0, 0, -.6)); m.face("black", [f[0], f[1], (b, .240, z(b) + .030), (a, .240, z(a) + .030)], (0, .5, -.6))
+    both(m, "white", [(.489, .252, -.713), (.489, .291, -.707), (.489, .294, -.667), (.489, .240, -.683)], lambda p: (0, .27, -.69))
+    # black tray under the bumper, sloping back to the floor
+    yf = .195
+    for a, b in zip(low_f, low_f[1:]): t = lambda p: (p[0] * .93, .215, min(p[2] + .035, -.40)); both(m, "well", [a, b, t(b), t(a)], lambda p: (p[0] * .5, .30, 0)); both(m, "well", [t(a), t(b), (b[0] * .93, yf, -.38), (a[0] * .93, yf, -.38)], lambda p: (p[0], 1, p[2])); both(m, "well", [a, b, t(b), t(a)], lambda p: (p[0], .20, -2)); both(m, "well", [t(a), t(b), (b[0] * .93, yf, -.38), (a[0] * .93, yf, -.38)], lambda p: (p[0], -1, p[2]))
 
-    # --- Tail ---
-    T = S[-1]; yb = .600
-    m.sym("paint", [T[0], T[1], (.555, .882, 3.092), (.555, yb, 3.092), (0, yb, 3.100)], back)
-    m.sym("paint", [(.40, .600, 3.070), T[4], T[5], T[6], (.40, .285, 3.040)], back)                    # behind the bumper
-    m.sym("well", [(.555, .882, 3.092), T[2], T[3], T[4], (.555, yb, 3.092)], back)
-    # Lamp clusters wrap round the corner: red, amber, red
-    for y0, y1, c in ((.625, .690, "red"), (.690, .765, "amber"), (.765, .872, "red")):
-        m.sym(c, [(.560, y0, 3.106), (.722, y0, 3.099), (.712, y1, 3.101), (.560, y1, 3.106)], back)
-        m.sym(c, [(.722, y0, 3.099), (.784, y0, 3.052), (.770, y1, 3.054), (.712, y1, 3.101)], (.5, .7, 2.9))
-    for y, x1, x2, z1, z2 in ((.625, .722, .784, 3.099, 3.052), (.872, .712, .770, 3.101, 3.054)): m.sym("black", [(.560, y, 3.106), (x1, y, z1), (x2, y, z2), (x2 - .045, y, 3.035), (.560, y, 3.035)], (.65, .75, 3.05))   # their casing
-    m.sym("black", [(.784, .625, 3.052), (.770, .872, 3.054), (.725, .872, 3.035), (.739, .625, 3.035)], (.5, .75, 3.04)); m.sym("black", [(.560, .625, 3.106), (.560, .872, 3.106), (.560, .872, 3.035), (.560, .625, 3.035)], (.7, .75, 3.06))
-    m.face("paint", [(-.17, .675, 3.106), (.17, .675, 3.106), (.17, .755, 3.106), (-.17, .755, 3.106)], back, uv=PLATE)
-    for s in (-1, 1): m.box("metal", (s * .205 - .018, .655, 3.095), (s * .205 + .018, .775, 3.110))
-    m.box("black", (-.060, .620, 3.095), (.060, .652, 3.115))
+    B = K.REAR; R_ = lambda pts: [B.flat(*p) for p in pts]
+    tow = R_(rounded([(-.02, .406), (.058, .404), (.052, .345), (-.02, .345)], .008))
+    low_r, end_r = finish(B, [Region("well", tow, None, .03, "paint")], range(1, 9), .06, lambda p: (p[0] * .8, .45, p[2] - .35), on("rear"), lambda p: V((0, 0, -1)))
+    for a, b in zip(low_r, low_r[1:]): t = lambda p: (p[0] * .97, .330, p[2] - .030); both(m, "well", [a, b, t(b), t(a)], lambda p: (p[0] * 1.5, .3, p[2] + .5)); both(m, "well", [a, b, t(b), t(a)], lambda p: (p[0] * .5, 1, p[2] - .5))
+    P = lambda x, y: (lambda p: (math.copysign(p[0], x), p[1], p[2] + .012))(B.place(*B.flat(abs(x), y)))
+    cut = [(-.724, .341), (-.560, .341), (-.558, .372), (-.580, .397), (-.690, .399), (-.722, .375)]; m.face("well", [P(*p) for p in cut], (-.64, .37, 2.5))   # cut-out for the other exhaust
+    # from the bumpers' ends into the wheel arches
+    for ends, z0 in ((end_f, 0), (end_r, 2.48)):
+        for a, b in zip(ends, ends[1:]):
+            for far in (-3, 1): both(m, "well", [a, b, (.42, b[1], b[2]), (.42, a[1], a[2])], lambda p, z0=z0, far=far: (.7, p[1], z0 + (z0 - p[2]) * far))
 
-    # --- Bumpers: a profile led around the corner ---
-    def bumper(path, prof, mid):
-        """path: (x, z) with outward direction; prof: (outset, y) from top to bottom."""
-        rows = []
-        for x, z, ox, oz in path: rows.append([(x + ox * o, y, z + oz * o) for o, y in prof])
-        for a, b in zip(rows, rows[1:]):
-            for i in range(len(prof) - 1): m.sym("paint", [a[i], b[i], b[i + 1], a[i + 1]], mid)
-        return rows
-    fp = [(0, -.735, 0, -1), (.42, -.728, 0, -1), (.66, -.690, .30, -.95), (.755, -.630, .8, -.6), (.790, -.520, 1, -.1), (.802, -.400, 1, 0)]
-    bumper(fp, [(-.055, .612), (.012, .604), (.030, .585), (.030, .425), (.012, .405), (.002, .285), (-.050, .238)], (0, .42, 0))
-    rp = [(0, 3.095, 0, 1), (.44, 3.088, 0, 1), (.68, 3.060, .30, .95), (.760, 3.005, .8, .6), (.780, 2.930, 1, .1), (.786, 2.852, 1, 0)]
-    bumper(rp, [(-.055, .608), (.010, .604), (.038, .585), (.040, .450), (.020, .415), (-.020, .290), (-.070, .262)], (0, .42, 2.4))
-    fz = lambda x: -.767 + (0 if x < .42 else (x - .42) ** 2 * .62)     # face of the front bumper
-    def strip(mat, x0, x1, y0, y1, out=.004, n=1, dz=0):
-        for k in range(n):
-            a, b = x0 + (x1 - x0) * k / n, x0 + (x1 - x0) * (k + 1) / n
-            m.sym(mat, [(a, y0, fz(a) - out + dz), (b, y0, fz(b) - out + dz), (b, y1, fz(b) - out + dz), (a, y1, fz(a) - out + dz)], (0, .45, 0))
-        for x in () if dz else (x0, x1) if x0 else (x1,): m.sym(mat, [(x, y0, fz(x) - out + dz), (x, y1, fz(x) - out + dz), (x, y1, fz(x) + .015 + dz), (x, y0, fz(x) + .015 + dz)], ((x0 + x1) / 2, (y0 + y1) / 2, fz(x)))   # its ends
-    strip("well", 0, .285, .445, .570)                                                                # intercooler opening and its bars
-    for x in (.0, .145): m.box("paint", (x - .010, .440, -.778), (x + .010, .575, -.764)); m.box("paint", (-x - .010, .440, -.778), (-x + .010, .575, -.764)) if x else None
-    strip("well", .325, .535, .468, .552, n=2); strip("amber", .535, .660, .466, .554, .007, 3)       # brake ducts and indicators
-    m.disc("lamp", (.440, .510, fz(.44) - .007), .026, (0, 0, -1), 8, True)
-    strip("well", 0, .400, .300, .392, .004, 1, .020); strip("well", .440, .560, .298, .392, .004, 2, .022)
-    for y in (.322, .345, .368): strip("paint", 0, .400, y, y + .009, .008, 1, .020)
-    m.box("paint", (-.390, .205, -.735), (.390, .245, -.715))                                          # splitter with its lettering
-    m.face("paint", [(-.370, .206, -.738), (.370, .206, -.738), (.370, .244, -.738), (-.370, .244, -.738)], (0, .22, 0), uv=[LIP[1], LIP[0], LIP[3], LIP[2]])
+    # --- Tail: the sloping tailgate with its window, lamps wrapping round the corners ---
+    rim_ = {tuple(p): (K.TAIL_S, p[1]) for p in corner}; flat_tail = lambda p: rim_.get(tuple(p)) or ((K.tail_s(abs(p[0])), p[1]) if p[0] > 1e-6 else (0.0, p[1])); T = lambda pts: [(K.tail_s(x) if x > 0 else -.02, y) for x, y in pts]; behind = lambda p: (p[0] * .6, p[1] - .06, 2.2)
+    window = rounded([(-.02, 1.318), (.500, 1.303), (.528, 1.278), (.598, 1.028), (.552, .996), (-.02, 1.012)], [0, .02, .02, .05, .03, 0]); pane = rounded([(-.02, 1.300), (.478, 1.286), (.505, 1.262), (.570, 1.042), (.532, 1.014), (-.02, 1.028)], [0, .02, .02, .05, .03, 0])
+    trim = [(.468, 1.250), (.480, 1.252), (.566, 1.062), (.554, 1.058)]
+    lamp_ = T([(.587, .612), (.637, .874)]) + [(K.TAIL_S + .02, .874), (K.TAIL_S + .02, .612)]; case = T([(.581, .600), (.631, .882)]) + [(K.TAIL_S + .02, .882), (K.TAIL_S + .02, .600)]
+    s0, s1 = K.tail_s(.587), K.TAIL_S; glow = lambda p, s: spread(TAILLAMP, clamp((flat_tail((abs(p[0]), p[1], 0))[0] - s0) / (s1 - s0)), clamp((p[1] - .612) / .262))
+    gate = [(.575, 1.330), (.580, 1.260), (.640, 1.060), (.682, .940), (.668, .900), (.640, .884)]; plate = rounded([(-.02, .874), (.360, .872), (.364, .700), (-.02, .702)], [0, .008, .008, 0]); field = rounded([(-.02, .868), (.354, .866), (.358, .706), (-.02, .708)], [0, .006, .006, 0])
+    knob = rounded([(-.02, .690), (.072, .690), (.072, .622), (-.02, .622)], [0, .006, .006, 0]); inside_ = rounded([(-.02, .680), (.058, .680), (.058, .640), (-.02, .640)], [0, .004, .004, 0])
+    low = [K.tail(s, .600) for s in [K.TAIL_S * k / 12 for k in range(11, -1, -1)]]; mid_ = [(0.0, y, K.tail(0, y)[2]) for y in (.66, .72, .78, .84, .88, .905, .915, .925, .935, .945, .955, .965, .985, 1.02, 1.06, 1.12, 1.18, 1.24, 1.30)]
+    made = panel(m, K.ROOF_REAR + tail_edge + corner + low + mid_, flat_tail, K.tail, [Region("seam", band(T(gate), .007)), Region("black", T(window)), Region("glass", T(pane)), Region("metal", T(trim)), Region("black", case), Region("taillens", lamp_, glow),
+                 Region("seam", T(plate)), Region("paint", T(field), on("rear"), .014, "paint"), Region("black", T(knob)), Region("well", T(inside_), None, .014, "black")], [[(K.TAIL_S * k / 12, .935 + .02 * o) for k in range(13)] for o in (-1, 0, 1)] + [[(K.tail_s(x), y) for y in (.605, .65, .70, .75, .80, .85, .90)] for x in (.690, .728, .752)], .075, behind, on("rear"), sink=lambda p: V((0, 0, -1)))
+    m.shell += [k for k in made if m.mats[k] in ("paint", "black", "seam", "metal") and middle(k).y > .88]
+    z = K.tail(0, .963)[2]; n = 12; c = V((0, .963, z + .004)); up = V((0, .50, -.86)); oval = [(.026 * math.cos(math.tau * (i + .5) / n), .027 * math.sin(math.tau * (i + .5) / n)) for i in range(n)]
+    m.face("paint", [tuple(c + V((x, 0, 0)) + up * y) for x, y in oval], (0, .8, 2), uv=[spread(BADGE, .5 + x / .052, .5 + y / .054) for x, y in oval])
 
-    # --- Nose ---
-    n = S[0]; front = (0, .7, 0)
-    m.sym("paint", [n[0], n[1], (.36, .782, -.700), (0, .783, -.706)], front); m.sym("paint", [n[1], n[2], n[3], (.735, .765, -.655), (.60, .775, -.684), (.36, .782, -.700)], front)
-    m.sym("well", [(0, .783, -.706), (.36, .782, -.700), (.60, .775, -.684), (.735, .765, -.655), (.755, .598, -.640), (0, .600, -.706)], front)
-    m.sym("paint", [n[3], (.735, .765, -.655), (.755, .598, -.640), n[4]], (.5, .7, -.5))
-    rim = [(0, .775), (.292, .775), (.268, .612), (0, .612)]
-    for p, q in zip(rim, rim[1:]): m.sym("metal", [(*p, -.712), (*q, -.712), (*q, -.68), (*p, -.68)], (.13, .69, -.70))
-    # Grille: bright frame, red line, black mesh, bar and badge in the middle
-    g = lambda x, y, o=0.0: (x, y, -.712 - o)
-    m.sym("metal", [g(0, .775), g(.292, .775), g(.268, .612), g(0, .612)], front)
-    m.sym("belt", [g(.022, .762, .004), g(.272, .762, .004), g(.252, .626, .004), g(.052, .626, .004)], front)
-    m.sym("black", [g(.028, .756, .008), g(.264, .756, .008), g(.246, .632, .008), g(.057, .632, .008)], front)
-    m.disc("black", (0, .738, -.722), .026, (0, 0, -1), 8); m.disc("metal", (0, .738, -.720), .032, (0, 0, -1), 8)
-    for x, z, r, d in ((.382, -.713, .062, 0), (.565, -.704, .070, .12)):                              # four round lamps
-        m.tube("black", (x - d * .05, .692, z + .05), (x, .692, z + .0005), r + .006, r + .006, 14, True)
-        m.disc("metal", (x, .692, z), r + .006, (d, 0, -1), 14, True); m.disc("lamp", (x, .692, z - .005), r, (d, 0, -1), 14, True)
-    # Plate number on the bumper edge
-    m.face("paint", [(-.17, .578, -.7705), (.17, .578, -.7705), (.17, .601, -.7625), (-.17, .601, -.7625)], (0, .5, 0), uv=[PLATE[1], PLATE[0], PLATE[3], PLATE[2]])
+    # --- Rear wing: a board that leans forward, its ends drawn to a point, on two brackets ---
+    board = [(2.408, 1.358), (2.532, 1.450), (2.546, 1.447), (2.550, 1.436), (2.514, 1.306), (2.500, 1.304)]; X = lambda z, y: .525 + .029 * max(0, 1 - abs((y - 1.368) / .078))
+    face_f = lambda s, t: (s, lerp(board[0], board[1], t)[1], lerp(board[0], board[1], t)[0]); face_r = lambda s, t: (s, lerp(board[4], board[3], t)[1], lerp(board[4], board[3], t)[0])
+    for k in range(4):
+        a, b = -.525 + 1.05 * k / 4, -.525 + 1.05 * (k + 1) / 4; u = lambda x: (x + .525) / 1.05
+        m.face("paint", [face_f(a, 0), face_f(b, 0), face_f(b, 1), face_f(a, 1)], (0, 1.2, 3), uv=[spread(BOARD_FRONT, 1 - u(a), 0), spread(BOARD_FRONT, 1 - u(b), 0), spread(BOARD_FRONT, 1 - u(b), 1), spread(BOARD_FRONT, 1 - u(a), 1)])
+        m.face("paint", [face_r(a, 0), face_r(b, 0), face_r(b, 1), face_r(a, 1)], (0, 1.4, 2.0), uv=[spread(BOARD_REAR, u(a), 0), spread(BOARD_REAR, u(b), 0), spread(BOARD_REAR, u(b), 1), spread(BOARD_REAR, u(a), 1)])
+        for i, j in ((1, 2), (2, 3), (4, 5), (5, 0)): m.face("white", [(a, *board[i][::-1]), (b, *board[i][::-1]), (b, *board[j][::-1]), (a, *board[j][::-1])], (0, 1.38, 2.49))
+    tip = (.556, 1.370, 2.500)
+    for i in range(len(board)): j = (i + 1) % len(board); both(m, "white", [(.525, *board[i][::-1]), (.525, *board[j][::-1]), tip], lambda p: (0, 1.37, 2.49))
+    for x0, x1 in ((.500, .536),):
+        s = [(2.475, 1.300), (2.520, 1.372), (2.545, 1.372), (2.562, 1.318), (2.600, 1.236), (2.584, 1.212), (2.496, 1.264)]
+        for x, o in ((x0, 9), (x1, -9)): both(m, "white", [(x + (.022 if y < 1.29 else 0), y, z) for z, y in s], lambda p, o=o: (o, 1.28, 2.55))
+        for a, b in zip(s, s[1:] + s[:1]): f = lambda q, x: (x + (.022 if q[1] < 1.29 else 0), q[1], q[0]); both(m, "white", [f(a, x0), f(b, x0), f(b, x1), f(a, x1)], lambda p: (.53, 1.275, 2.55))
 
-    # --- Bonnet vents: two wide rows and a small one on each wing ---
-    def height(x, z):
-        a, b = next((a, b) for a, b in zip(S, S[1:]) if a[0][2] <= z <= b[0][2]); t = (z - a[0][2]) / (b[0][2] - a[0][2]); c = [tuple(u + (v - u) * t for u, v in zip(a[k], b[k])) for k in range(4)]
-        for p, q in zip(c, c[1:]):
-            if p[0] <= x <= q[0]: return p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0])
-    def vent(x0, x1, z0, z1, rows):
-        for k in range(rows):
-            z = z0 + (z1 - z0) * k / rows; d = (z1 - z0) / rows * .62
-            m.sym("black", [(x0, height(x0, z) + .003, z), (x1, height(x1, z) + .003, z), (x1, height(x1, z + d) + .009, z + d), (x0, height(x0, z + d) + .009, z + d)], (0, .3, z + .5), both=True)
-    vent(0, .400, -.490, -.375, 4); vent(0, .435, .040, .200, 5); vent(.535, .650, -.470, -.350, 4)
+    # --- Roof: the flap over the air inlet, aerial ---
+    flap = [(.885, 1.386), (.915, 1.399), (.980, 1.402), (1.10, 1.399), (1.235, 1.394)]; w = lambda z: .236 + .012 * (z < .90)
+    for (za, ya), (zb, yb) in zip(flap, flap[1:]): both(m, "paint", [(0, ya + .004, za), (w(za), ya, za), (w(zb), yb, zb), (0, yb + .004, zb)], lambda p: (p[0], 1, p[2]), lambda p, s: spread(FLAP, clamp(.5 - p[0] / .496), .5)); both(m, "well", [(0, ya - .004, za), (w(za), ya - .008, za), (w(zb), yb - .008, zb), (0, yb - .004, zb)], lambda p: (p[0], 2, p[2])); both(m, "white", [(w(za), ya, za), (w(zb), yb, zb), (w(zb), yb - .008, zb), (w(za), ya - .008, za)], lambda p: (0, p[1], p[2]))
+    both(m, "white", [(0, 1.390, .885), (.248, 1.386, .885), (.248, 1.378, .885), (0, 1.382, .885)], lambda p: (p[0], p[1], 2)); r = lambda x, z: (x, K.roof_y(x, z) - .002, z)
+    both(m, "well", [r(0, 1.0), r(.215, 1.0), (.215, 1.393, 1.0), (0, 1.397, 1.0)], lambda p: (p[0], p[1], 2)); both(m, "black", [r(.215, 1.0), r(.222, 1.10), r(.226, 1.235), (.226, 1.393, 1.235), (.222, 1.392, 1.10), (.215, 1.393, 1.0)], lambda p: (0, p[1], p[2])); both(m, "white", [r(0, 1.235), r(.236, 1.235), (.236, 1.394, 1.235), (0, 1.398, 1.235)], lambda p: (p[0], p[1], 0))
+    y = K.roof_y(0, 1.72); m.tube("metal", (0, y - .002, 1.72), (0, y + .016, 1.72), .018, .012, 8, cap="metal"); m.tube("metal", (0, y + .014, 1.72), (0, y + .030, 1.726), .008, .006, 6); m.tube("metal", (0, y + .03, 1.726), (0, y + .29, 1.90), .0035, .002, 5)
 
-    # --- Roof: hatch scoop and the raised spoiler with the team's name ---
-    m.sym("black", [(0, 1.352, 1.075), (.215, 1.350, 1.075), (.215, 1.392, 1.090), (0, 1.396, 1.090)], (0, 1.3, 1.5))
-    m.sym("paint", [(0, 1.396, 1.090), (.215, 1.392, 1.090), (.225, 1.356, 1.420), (0, 1.359, 1.420)], (0, 1.2, 1.2)); m.sym("paint", [(.215, 1.340, 1.075), (.215, 1.392, 1.090), (.225, 1.356, 1.420), (.225, 1.350, 1.420)], (0, 1.3, 1.2))
-    lo0, hi0 = (.500, 1.345, 2.480), (.530, 1.505, 2.610)
-    f = lambda p, o, s=1: (p[0] * s, p[1] + o * .6, p[2] - o)                                           # o: towards the front
-    def board(o, uv, away):
-        m.face("paint", [f(lo0, o, -1), f(lo0, o), f(hi0, o), f(hi0, o, -1)], away, uv=uv)
-    board(0, BOARD_REAR, (0, 1.6, 2.0)); board(.020, [BOARD_FRONT[1], BOARD_FRONT[0], BOARD_FRONT[3], BOARD_FRONT[2]], (0, 1.2, 3.2))
-    m.sym("white", [(0, 1.505, 2.610), hi0, f(hi0, .020), (0, 1.517, 2.590)], (0, 1.0, 2.6)); m.sym("black", [(0, 1.345, 2.480), lo0, f(lo0, .020), (0, 1.357, 2.460)], (0, 2, 2.4))
-    w = [(.505, 1.314, 2.420), (.525, 1.262, 2.565), (.552, 1.505, 2.640), (.545, 1.520, 2.575), (.515, 1.360, 2.430)]
-    for i, j, k in ((0, 1, 4), (1, 2, 4), (2, 3, 4)): m.sym("white", [w[i], w[j], w[k]], both=True)
-    m.sym("white", [lo0, hi0, f(hi0, .020), f(lo0, .020)], (0, 1.42, 2.54))
-    m.sym("black", [(.490, 1.316, 2.460), (.510, 1.262, 2.548), (.505, 1.350, 2.500)], both=True)
+    # --- Mirrors: white pods in the corner of the front window ---
+    root = [(.735, .910), (.722, .965), (.712, .985)]; off = lambda x, y, z: max(x, K.cabin_x(z, y) + .007); tail_ = [(off(0, .930, .728) - .010, .930), (off(0, 1.046, .728) - .010, 1.046), (.752, 1.044), (.790, .985), (.796, .930)]; nose_ = (off(0, .914, .540) + .004, .914, .540)
+    c = [(x + .010, y, .728) for x, y in tail_]; pod = lambda p: (.73, .97, .68)
+    for a, b in zip(c, c[1:] + c[:1]): both(m, "white", [a, b, nose_], pod, None)
+    both(m, "black", c, lambda p: (p[0], p[1], 0)); mx, my = sum(p[0] for p in c) / 5, sum(p[1] for p in c) / 5; both(m, "metal", [(mx + (p[0] - mx) * .84, my + (p[1] - my) * .84, .7295) for p in c], lambda p: (p[0], p[1], 0))
 
-    # --- Small parts ---
-    m.box("white", (.800, .955, .705), (.925, 1.055, .775), True, .8); m.box("black", (.812, .965, .772), (.915, 1.046, .778), True)     # mirrors
-    m.sym("black", [(.745, .945, .66), (.815, .985, .72), (.815, .965, .76), (.750, .940, .76)], both=True)
-    for z in (1.300, 2.055): m.box("black", (.806, .800, z), (.836, .848, z + .120), True)               # door handles
-    m.box("black", (.808, .640, .505), (.822, .730, .535), True); m.box("amber", (.796, .815, .280), (.806, .840, .320), True)
-    def seam(p, q, w=.007):
-        d = (V(q) - V(p)).normalized(); o = V((1, 0, 0)).cross(d) * w / 2; k = V((.004, 0, 0))
-        m.sym("seam", [tuple(V(p) + o + k), tuple(V(q) + o + k), tuple(V(q) - o + k), tuple(V(p) - o + k)])
-    for path in ([(.742, .934, .475), (.804, .878, .520), (.813, .620, .560), (.801, .345, .585)], [(.760, .942, 1.490), (.811, .882, 1.495), (.820, .628, 1.490), (.805, .345, 1.460)],
-                 [(.757, .946, 2.300), (.813, .882, 2.180), (.828, .760, 2.140)]):
-        for p, q in zip(path, path[1:]): seam(p, q)
-    shut = lambda t: (.641 - .225 * t, .30 - .90 * t)                                                   # bonnet shut line, in pieces that follow the curve
-    for k in range(12):
-        (x0, z0), (x1, z1) = shut(k / 12), shut((k + 1) / 12); m.sym("seam", [(x, height(x, z) + .004, z) for x, z in ((x0, z0), (x0 + .007, z0), (x1 + .007, z1), (x1, z1))], (0, 0, z0))
-    m.tube("metal", (.02, 1.362, 1.30), (.02, 1.60, 1.55), .004, .002, 5)                               # aerial
+    # --- Sill skirts ---
+    for za, zb, fa, fb in ((.354, .50, 1, 1), (.50, 1.3, 1, 1), (1.3, 2.128, 1, 1)):
+        prof = lambda z: [(S.at(max(z, .43), .322)[0] - .003, .3225, z), (.800, .313, z), (.803, .300, z), (.775, .216, z), (.700, .193, z)]
+        A, B_ = prof(za), prof(zb)
+        for i in range(4): both(m, "paint", [A[i], A[i + 1], B_[i + 1], B_[i]], lambda p: (.72, .27, p[2]), flank)
+    for z, o in ((.354, 1), (2.128, -1)): both(m, "paint", prof(z), lambda p, o=o: (p[0], p[1], p[2] + o), flank)
+
+    # --- Wheel wells and floor ---
+    for rows_, z0 in ((arch_f, 0), (arch_r, 2.48)):
+        lipin = [(p[0] - .020, p[1], p[2]) for p in rows_]
+        for a, b, c, d in zip(rows_, rows_[1:], lipin, lipin[1:]):
+            both(m, "paint", [a, b, d, c], lambda p, z0=z0: (p[0], 2 * p[1] - .345, 2 * p[2] - z0), flank); both(m, "well", [c, d, (.42, d[1], d[2]), (.42, c[1], c[2])], lambda p, z0=z0: (p[0], 2 * p[1] - .345, 2 * p[2] - z0))
+        z1, z2 = sorted((lipin[0][2], lipin[-1][2])); lo, hi = (-.39, .354) if z0 == 0 else (2.128, 2.84)
+        both(m, "well", [(.42, yf, lo), *sorted(((.42, p[1], p[2]) for p in lipin), key=lambda p: p[2]), (.42, yf, hi)] if z0 == 0 else [(.42, yf, lo), *sorted(((.42, p[1], p[2]) for p in lipin), key=lambda p: p[2]), (.42, yf, hi)], lambda p: (0, .4, p[2]))
+    for x, a, b in ((.80, -.40, -.385), (.42, -.385, .354), (.765, .354, 2.128), (.42, 2.128, 2.98)): both(m, "well", [(0, yf, a), (x, yf, a), (x, yf, b), (0, yf, b)], lambda p: (0, 1, p[2]))
+    for z, o in ((.362, -1), (2.120, 1)): both(m, "well", [(.42, yf, z), (.770, yf, z), (.785, .335, z), (.42, .335, z)], lambda p, o=o: (.6, .2, p[2] - o))
+    both(m, "well", [(0, .330, 2.98), (.80, .330, 2.98), (.76, .330, 3.05), (.60, .330, 3.075), (0, .330, 3.10)], lambda p: (p[0], 1, p[2])); both(m, "well", [(0, yf, 2.98), (.42, yf, 2.98), (.42, .330, 2.98), (0, .330, 2.98)], lambda p: (p[0], .25, 2.5))
+    both(m, "well", [(.42, .330, 2.80), (.80, .330, 2.80), (.80, .330, 2.98), (.42, .330, 2.98)], lambda p: (p[0], 1, p[2])); both(m, "well", [(.42, yf, 2.80), (.42, yf, 2.98), (.42, .330, 2.98), (.42, .330, 2.80)], lambda p: (0, .3, p[2]))
+
+    # --- Exhaust, mud flaps, wipers ---
+    m.tube("metal", (.400, .262, 2.80), (.400, .258, 3.130), .040, .040, 12); m.tube("well", (.400, .258, 3.05), (.400, .258, 3.128), .034, .035, 12); m.disc("well", (.400, .258, 3.10), .034, (0, 0, 1), 12)
+    m.sym("belt", [(.63, .38, .392), (.850, .38, .392), (.872, .140, .430), (.63, .140, .430)], both=True); m.sym("belt", [(.60, .42, 2.870), (.835, .42, 2.870), (.868, .140, 2.950), (.60, .140, 2.950)], both=True)
     def screen(x, y):
         """The spot on the windscreen at this width and height, a finger's breadth in front of it."""
-        t, k = 0, abs(x)
-        for _ in range(6):
-            s = min(k / (1 - t * (1 - top[3][0] / base[3][0])), base[3][0]); i = next(i for i in range(3) if s <= base[i + 1][0] + 1e-9); f = (s - base[i][0]) / (base[i + 1][0] - base[i][0])
-            (yb, zb), (yt, zt) = ([u + (v - u) * f for u, v in zip(e[i][1:], e[i + 1][1:])] for e in (base, top)); t = (y - yb) / (yt - yb)
-        return (x, y, zb + (zt - zb) * t - .034)
-    for x in (.10, -.42):                                                            # wipers
-        w = [screen(x, .988), screen(x + .015, .988), screen(x + .43, 1.040), screen(x + .43, 1.026)]; m.face("black", [w[0], w[1], w[2]], (0, .5, 1), both=True); m.face("black", [w[0], w[2], w[3]], (0, .5, 1), both=True)
-    m.tube("metal", (-.46, .285, 2.75), (-.46, .280, 3.165), .036, .036, 8, cap="well")                 # one wide exhaust, on the left
-    # Red mud flaps
-    m.sym("belt", [(.63, .36, .385), (.875, .36, .385), (.880, .115, .430), (.63, .115, .430)], both=True)
-    m.sym("belt", [(.60, .40, 2.870), (.858, .40, 2.870), (.870, .115, 2.950), (.60, .115, 2.950)], both=True)
-    # Sun strip across the top of the screen
-    s0, s1 = .80, .965
-    q = lambda i, t: tuple(u + (v - u) * t for u, v in zip(base[i], top[i]))
-    xs = [-q(3, .8)[0], -q(2, .8)[0], q(2, .8)[0], q(3, .8)[0]]
-    lift = lambda p, s: (p[0] * s, p[1] + .006, p[2] - .006)
-    cols = [(3, -1), (2, -1), (1, -1), (0, 1), (1, 1), (2, 1), (3, 1)]; span = q(3, .9)[0]
-    for (i, s), (j, t) in zip(cols, cols[1:]):
-        # seen from the front, left on the picture is the car's right side
-        ua, ub = .5 - q(i, .9)[0] * s / span / 2, .5 - q(j, .9)[0] * t / span / 2
-        uv = lambda u, v: (BANNER[0][0] + (BANNER[1][0] - BANNER[0][0]) * u, BANNER[0][1] + (BANNER[3][1] - BANNER[0][1]) * v)
-        m.face("paint", [lift(q(i, s0), s), lift(q(j, s0), t), lift(q(j, s1), t), lift(q(i, s1), s)], (0, .9, 1.4), uv=[uv(ua, 0), uv(ub, 0), uv(ub, 1), uv(ua, 1)])
+        t = clamp((y - .950) / .386); r = K.screen(t); k = min(abs(x), r[-1][0]); a, b = next((a, b) for a, b in zip(r, r[1:]) if k <= b[0] + 1e-9); f = (k - a[0]) / (b[0] - a[0]); return (x, y, a[2] + (b[2] - a[2]) * f - .036)
+    for x, d, h in ((.10, .50, .035), (-.42, .50, .035)):
+        w = [screen(x, .972), screen(x, .958), screen(x + d, .985 + h * .4), screen(x + d, .998 + h * .4)]; m.face("black", [w[0], w[1], w[2]], (0, .5, 1), both=True); m.face("black", [w[0], w[2], w[3]], (0, .5, 1), both=True)
+    print("WELDED", weld(m), "corners")
+    for p in m.verts: p.y -= K.DROP
     return m
 
 
 def wheel():
     """White multi-spoke Speedline. Radius 1 and width 1; the game scales it to the fitted tyre. Outer face at +x."""
-    m = Mesh(); N = 18; R = .75
+    m = Mesh(); N = 24; R = .75
     ring = lambda x, r, n=N, o=0.0: [(x, r * math.cos(math.tau * (i + o) / n), r * math.sin(math.tau * (i + o) / n)) for i in range(n)]
     rows = [ring(x, r) for x, r in [(-.5, R), (-.5, .94), (-.38, 1.0), (.38, 1.0), (.5, .94), (.5, R)]]
     for a, b in zip(rows, rows[1:]):
         for i in range(N): j = (i + 1) % N; m.face("tyre", [a[i], a[j], b[j], b[i]], (0, 0, 0))
-    lip, bed, hub, well = ring(.5, R), ring(.40, R - .035), ring(.36, .20), ring(.05, R - .04)
+    lip, bed, well = ring(.5, R), ring(.40, R - .035), ring(.05, R - .04)
     toward = lambda p: tuple(sum(q[k] for q in p) / 4 - (.2 if k == 0 else 0) for k in range(3))
     for i in range(N): j = (i + 1) % N; p = [lip[i], lip[j], bed[j], bed[i]]; c = [sum(q[k] for q in p) / 4 for k in range(3)]; m.face("rim", p, (c[0] - .2, c[1] * 2, c[2] * 2))
     for i in range(N): j = (i + 1) % N; m.face("well", [bed[i], bed[j], well[j], well[i]], (.3, bed[i][1] * 3, bed[i][2] * 3))
     m.face("well", well, (-1, 0, 0)); m.face("well", ring(-.5, R), (1, 0, 0))
-    # Spokes: narrow at the hub, wider at the rim, with a slot between each pair
-    at = lambda x, r, a: (x, r * math.cos(a), r * math.sin(a))
-    for i in range(N):
-        a = math.tau * (i + .5) / N; w0, w1 = math.tau / N * .36, math.tau / N * .30
-        p = [at(.36, .27, a - w0), at(.36, .27, a + w0), at(.42, R - .10, a + w1), at(.42, R - .10, a - w1)]
-        m.face("rim", p, toward(p))
-    r0, r1, r2 = ring(.42, R - .105), ring(.40, R - .034), ring(.36, .30)
-    for i in range(N):
-        j = (i + 1) % N
-        for a, b in ((r0, r1), (hub, r2)): p = [a[i], a[j], b[j], b[i]]; m.face("rim", p, toward(p))
-    m.face("rim", hub, (-1, 0, 0)); m.face("metal", ring(.41, .075, 8), (-1, 0, 0))
-    for k in range(5): a = math.tau * k / 5; m.disc("amber", at(.40, .135, a), .022, (1, 0, 0), 5)
+    # A plain disc in the middle, a ring of long slots, a band, and a ring of short slots inside the rim
+    at = lambda x, r, a: (x, r * math.cos(a), r * math.sin(a)); K_ = 20; hub = ring(.40, .115)
+    def band_(r0, r1, x0, x1, n): A, B = ring(x0, r0, n), ring(x1, r1, n); [m.face("rim", [A[i], A[(i + 1) % n], B[(i + 1) % n], B[i]], toward([A[i], A[(i + 1) % n], B[(i + 1) % n], B[i]])) for i in range(n)]
+    band_(.115, .33 * R / .75, .40, .385, K_); band_(.580 * R / .75, .630 * R / .75, .43, .43, K_); band_(.690 * R / .75, R - .034, .42, .40, K_)
+    for i in range(K_):
+        a = math.tau * (i + .5) / K_
+        for r0, r1, x0, x1, w0, w1 in ((.33, .58, .385, .43, .34, .24), (.63, .69, .43, .42, .26, .26)):
+            r0, r1 = r0 * R / .75, r1 * R / .75; w0, w1 = math.tau / K_ * w0, math.tau / K_ * w1; p = [at(x0, r0, a - w0), at(x0, r0, a + w0), at(x1, r1, a + w1), at(x1, r1, a - w1)]; m.face("rim", p, toward(p))
+    m.face("rim", hub, (-1, 0, 0)); m.face("metal", ring(.412, .070, 8), (-1, 0, 0))
+    for k in range(5): a = math.tau * k / 5; m.disc("well", at(.402, .165, a), .030, (1, 0, 0), 7); m.disc("metal", at(.406, .165, a), .018, (1, 0, 0), 6)
     return m
 
 

@@ -79,7 +79,7 @@ x0, y0 = at("badge"); disc(x0 + 64, y0 + 64, 62, (24, 24, 26), (110, 110, 112), 
 x0, y0 = at("cloth"); rect(x0, y0, 256, 128, (56, 58, 60))
 for k in range(0, 128, 4): d.line((x0 * SS, (y0 + k) * SS, (x0 + 256) * SS, (y0 + k) * SS), fill=(48, 50, 52) if k % 8 else (64, 66, 68), width=SS)
 for k, c in ((14, (96, 44, 48)), (34, (46, 56, 96)), (56, (88, 50, 54)), (76, (46, 74, 82)), (98, (96, 44, 48)), (116, (46, 56, 96))): rect(x0, y0 + k, 256, 2, c)
-x0, y0 = at("strip"); rect(x0, y0, 200, 40, (208, 210, 214)); text(x0 + 100, y0 + 20, "MARTINI RACING", 21, (40, 52, 130), "ariblk.ttf")
+x0, y0 = at("strip"); rect(x0, y0, 200, 40, (30, 36, 46)); text(x0 + 100, y0 + 20, "MARTINI RACING", 21, (232, 233, 232), "ariblk.ttf")
 box = tuple(v * SS for v in (x0, y0, x0 + 200, y0 + 40)); img.paste(img.crop(box).transpose(Image.FLIP_LEFT_RIGHT), box[:2])   # seen from behind, through the glass
 x0, y0 = at("maker"); rect(x0, y0, 200, 60, (32, 32, 34)); text(x0 + 100, y0 + 30, "momo", 44, (240, 196, 40), "arialbi.ttf")
 img.resize((N, N), Image.LANCZOS).save(os.path.join(ROOT, "game", "models", "dials_delta.png")); print("PAINTED dials_delta")

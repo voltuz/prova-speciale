@@ -24,14 +24,18 @@ public partial class CarModel : Node3D
         var body = Load(car, car.Body, new() { ["red"] = _tail, ["lamp"] = _lamp, ["lens"] = _lens, ["taillens"] = _tailLens, ["paint"] = Textures.Material(Palette["paint"], livery) });
         body.Position = Origin(spec);
         AddChild(body);
-        _lamp.SetShaderParameter("shine_until", 0.5f); // the glass of the reversing lamps is the same material
+        if (car.Cover != "") { _cover = Load(car, car.Cover, new() { ["paint"] = Textures.Material(Palette["paint"], livery) }); _cover.Position = body.Position; AddChild(_cover); }
+        _lamp.SetShaderParameter("shine_until", 0.5f); _lens.SetShaderParameter("shine_until", 0.5f); // the glass of the reversing lamps is the same material
     }
+
+    readonly Node3D? _cover;
 
     /// <summary>The models have the front axle at z = 0 and the ground at y = 0; the car node is the centre of gravity.</summary>
     public static Vector3 Origin(CarSpec spec) => new(0, -(spec.CgHeight - spec.RideHeight), -spec.Wheelbase * (1 - spec.FrontWeight));
 
     public void Lamps(bool on, bool brake)
     {
+        if (_cover != null) _cover.Visible = !on; // crews took it off for the night stages
         _tail.SetShaderParameter("tint", brake ? new Color(2.6f, 0.35f, 0.2f) : on ? new Color(1.3f, 0.16f, 0.1f) : Palette["red"]); _tail.SetShaderParameter("shine", !on ? 0 : brake ? 0.8f : 0.35f);
         _lamp.SetShaderParameter("shine", on ? 2.5f : 0);
         _lens.SetShaderParameter("shine", on ? 2.6f : 0); _lens.SetShaderParameter("tint", on ? new Color(1.25f, 1.15f, 0.9f) : Colors.White);
