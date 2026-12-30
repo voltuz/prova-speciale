@@ -9,8 +9,8 @@ namespace RallyGame;
 /// </summary>
 public partial class Showroom : Node3D
 {
-    /// <summary>Home shows the car between the panels, Car a little closer, Far stands back for screens that cover it.</summary>
-    public enum Shot { Home, Car, Far }
+    /// <summary>Home shows the car between the panels, Car a little closer, Far stands back for screens that cover it, Show is the showroom: see Look.</summary>
+    public enum Shot { Home, Car, Far, Show }
     public Shot View = Shot.Home;
 
     const float Bay = 7.2f, Wall = -5.2f;
@@ -18,6 +18,48 @@ public partial class Showroom : Node3D
     readonly OmniLight3D[] _lamps = new OmniLight3D[Cars.All.Length];
     readonly Camera3D _camera = new() { Fov = 34, Near = 0.1f, Far = 80 };
     float _x, _back = 9.4f, _aim = 0.42f; bool _placed;
+    // --- The showroom: one car alive, seen from where the player likes ---
+    public sealed record Spot(string Name, float Turn, float Back, float Lift, Vector3 At);
+    /// <summary>Places to look from: degrees the car is turned to (180 = nose towards you), metres away, degrees from above, and the spot on the car, from the middle between its wheels.</summary>
+    public static readonly Spot[] Spots = [new("Whole car", 145, 8.0f, 9, new(0, 0.50f, 0)), new("Front", 164, 4.7f, 7, new(0, 0.50f, -1.0f)), new("Wheel", 103, 3.1f, 8, new(-0.75f, 0.36f, -1.15f)), new("Tail", 24, 4.6f, 9, new(0, 0.52f, 1.2f)), new("Inside", 14, 0, 0, Vector3.Zero)];
+    public ShowCar? Alive { get; private set; }
+    public int Look { get; private set; }
+    public bool Inside => Alive != null && Look == Spots.Length - 1;
+    /// <summary>Share of the screen's width that a panel on the left covers: the car stands in the middle of the rest.</summary>
+    public float Aside;
+    float _turn, _turned = 145, _lift, _lifted = 9, _near = 8, _zoom = 1, _aside, _swing, _nod; Vector3 _spot = new(0, 0.5f, 0);
+
+    /// <summary>Wakes up the chosen car, or lets all of them sleep.</summary>
+    public void Wake(Settings? settings)
+    {
+        int lamps = Alive?.Lamps ?? 0; bool ran = settings != null && Alive is { State: ShowCar.Run.Running or ShowCar.Run.Cranking } old && old.Info == Car; if (Alive != null) { Alive.GetParent()?.RemoveChild(Alive); Alive.QueueFree(); Alive = null; }
+        if (settings == null || Car == null) { Look = 0; return; }
+        int at = Array.IndexOf(Cars.All, Car); var model = (CarModel)_models[at]!; model.AddChild(Alive = new ShowCar(Car, Setup, model, settings) { Lamps = lamps }); Alive.SitDown(Inside); if (ran) Alive.Key(); // other tyres: the engine starts again
+        if (!Inside) _turned = Mathf.RadToDeg(_tables[at].Rotation.Y);
+    }
+    public void LookFrom(int spot) { Look = Mathf.PosMod(spot, Spots.Length); (_turn, _lift, _zoom, _swing, _nod) = (Spots[Look].Turn, Spots[Look].Lift, 1, 0, 0); Alive?.SitDown(Inside); }
+    /// <summary>The player turns the car, or the head when sitting in it. In degrees.</summary>
+    public void Turn(float across, float up)
+    {
+        if (Inside) { _swing = Mathf.Clamp(_swing + across * 0.8f, -125, 125); _nod = Mathf.Clamp(_nod + up * 0.6f, -38, 30); return; }
+        _turn += across; _lift = Mathf.Clamp(_lift + up, 1.5f, 55);
+    }
+    public void Zoom(float by) => _zoom = Mathf.Clamp(_zoom * by, 0.6f, 1.35f);
+
+    void AimShow(float k, float dt)
+    {
+        int at = Math.Max(0, Array.IndexOf(Cars.All, Car)); var spot = Spots[Look]; if (Look == 0) _turn += dt * 9; // the turntable goes on by itself
+        _turned = Mathf.Lerp(_turned, _turned + Mathf.RadToDeg(Mathf.AngleDifference(Mathf.DegToRad(_turned), Mathf.DegToRad(_turn))), k); _tables[at].RotationDegrees = new(0, _turned, 0);
+        _aside = Mathf.Lerp(_aside, Inside ? 0 : Aside, k); for (int i = 0; i < _lamps.Length; i++) _lamps[i].LightEnergy = Mathf.Lerp(_lamps[i].LightEnergy, i == at ? 2.7f : 0.12f, k);
+        if (Inside && Alive!.Cabin is { } cabin)
+        {
+            var car = Alive.GlobalTransform; _camera.HOffset = 0; _camera.Near = 0.05f; _camera.Fov = 61; _camera.GlobalTransform = new Transform3D((car.Basis.Orthonormalized() * Basis.FromEuler(new(Mathf.DegToRad(-10.5f - _nod), Mathf.DegToRad(-_swing), 0))).Orthonormalized(), car * cabin.Eye); _x = at * Bay; return;
+        }
+        _x = Mathf.Lerp(_x, at * Bay, k); _spot = _spot.Lerp(spot.At, k); _near = Mathf.Lerp(_near, Mathf.Max(spot.Back, 3) * _zoom, k); _lifted = Mathf.Lerp(_lifted, _lift, k);
+        var aim = new Vector3(_x, 0.02f, 0) + new Vector3(_spot.X, _spot.Y, _spot.Z).Rotated(Vector3.Up, Mathf.DegToRad(_turned)); float up = Mathf.DegToRad(_lifted); var size = GetViewport().GetVisibleRect().Size;
+        _camera.Near = 0.1f; _camera.Fov = 34; _camera.HOffset = -_aside * Mathf.Tan(Mathf.DegToRad(17)) * size.X / size.Y * _near; _camera.LookAtFromPosition(aim + new Vector3(0, Mathf.Sin(up), Mathf.Cos(up)) * _near, aim, Vector3.Up);
+    }
+
     public string Setup { get; private set; } = "";
     public CarInfo? Car { get; private set; }
 
@@ -85,7 +127,7 @@ public partial class Showroom : Node3D
     }
 
     /// <summary>A car on its wheels that turns about its middle.</summary>
-    public static Node3D Model(CarInfo info, string setup)
+    public static CarModel Model(CarInfo info, string setup)
     {
         var spec = CarSpec.Parse(info.Data, setup); var sim = new Vehicle(spec); sim.Reset(); var car = new CarModel(info, spec);
         for (int i = 0; i < 4; i++) { var wheel = CarModel.Wheel(info, spec, i < 2, i % 2 == 0); wheel.Transform = CarModel.Stand(sim, i); car.AddChild(wheel); }
@@ -103,6 +145,8 @@ public partial class Showroom : Node3D
 
     public override void _Process(double delta)
     {
+        if (View == Shot.Show) { AimShow(1 - Mathf.Exp((float)delta * -6), (float)delta); return; }
+        _camera.HOffset = 0; _camera.Fov = 34; _camera.Near = 0.1f; _aside = 0;
         if (!_placed) { _placed = true; Aim(1); } else Aim(1 - Mathf.Exp((float)delta * -5));
         foreach (var t in _tables) t.RotateY((float)delta * 0.22f);
     }

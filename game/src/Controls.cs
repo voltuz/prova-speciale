@@ -154,6 +154,12 @@ public sealed class Controls(Settings settings)
         return Mathf.Clamp(best, -1, 1);
     }
 
+    /// <summary>Keys that move around in the menus. They must not rev an engine there as well.</summary>
+    static bool MovesMenus(Binding b) => b.IsKey && (Key)b.Code is Key.Up or Key.Down or Key.Left or Key.Right or Key.Enter or Key.KpEnter or Key.Space or Key.Escape or Key.Tab or Key.Q or Key.E or Key.Backspace or Key.Delete;
+    /// <summary>What revs the engine in the showroom: the throttle, without the keys the menu needs.</summary>
+    public static IEnumerable<Binding> RevBindings(Settings s) => s.Bindings["Throttle"].Where(b => !(b.IsKey && MovesMenus(b)));
+    public static float Rev(Settings s) { float best = 0; foreach (var b in RevBindings(s)) best = Mathf.Max(best, b.Kind == BindKind.Axis ? Mathf.Clamp((b.Read() - 0.08f) / 0.90f, 0, 1) : b.Read()); return best; }
+
     /// <summary>Whether an action has anything to press that is there: a key, or a button or pedal of something plugged in.</summary>
     public bool Usable(string action) => settings.Bindings[action].Any(b => b.IsKey || Binding.Joysticks.Any(id => b.Device == "" ? Input.IsJoyKnown(id) : Binding.GuidOf(id) == b.Device));
     /// <summary>What has to be held on the start line. The clutch only if the player works it, and nothing that can't be pressed.</summary>

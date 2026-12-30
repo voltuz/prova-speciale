@@ -90,6 +90,8 @@ public partial class Prompts : Node
             case "Clear": return [pad ? Glyph.Pad(JoyButton.Y) : Glyph.Key(Key.Delete)];
             case "Tabs": return pad ? [Glyph.Pad(JoyButton.LeftShoulder), Glyph.Pad(JoyButton.RightShoulder)] : [Glyph.Key(Key.Q), Glyph.Key(Key.E)];
             case "Change": return pad ? [Glyph.Pad(JoyButton.DpadLeft), Glyph.Pad(JoyButton.DpadRight)] : [Glyph.Key(Key.Left), Glyph.Key(Key.Right)];
+            case "Rev": var rev = Controls.RevBindings(Settings).Where(b => b.IsKey || b.Device == "").ToArray(); return (rev.FirstOrDefault(b => b.IsKey != pad) ?? rev.FirstOrDefault()) is { } r ? [r] : [];
+            case "Look": return pad ? [new Glyph(BindKind.Axis, (int)JoyAxis.RightX, 0)] : [];
             case "Steer":
                 var both = For("Steer left").Concat(For("Steer right")).ToArray();
                 return both.Length == 2 && both[0].Kind == BindKind.Axis && both[0].Code == both[1].Code ? [both[0] with { To = 0 }] : both;

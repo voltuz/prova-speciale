@@ -1,0 +1,50 @@
+namespace RallyGame;
+
+/// <summary>
+/// What the showroom tells about a car. Checked for 0.23.0 against Wikipedia (season results 1992 and 1998, list of the Stratos's wins, Delta HF,
+/// Impreza WRC), Stellantis Heritage, Classic and Sports Car, evo ("The anatomy of a WRC car", about this very Impreza) and the FIA forms.
+/// Sources disagree on how many Stratos were built, so the number is left out. Figures of the game itself come from the car files.
+/// </summary>
+public sealed record CarStory(string Line, string[] Story, (string year, string what, string who)[] Wins, string Tally, string Engine, string Drive, string Listen)
+{
+    public static CarStory Of(CarInfo car) => All[car.Id];
+    static readonly Dictionary<string, CarStory> All = new()
+    {
+        ["stratos"] = new("Built for nothing but rallying",
+            [
+                "In 1970 Bertone showed the Strato's Zero in Turin: an orange wedge by Marcello Gandini, 84 cm high, entered through the windscreen. Cesare Fiorio, head of Lancia's rally team, saw a rally car in it.",
+                "With the V6 of the Ferrari Dino behind its seats it became the first car designed from scratch for rallying. Nose and tail open in one piece, so that mechanics reach everything at once. Group 4 accepted it on 1 October 1974.",
+                "Here it wears the Alitalia stripes that the works cars got in 1977.",
+            ],
+            [
+                ("1974", "Sanremo, the first WRC win", "Munari, Mannucci"), ("1975", "Monte Carlo, then again in 1976 and 1977", "Sandro Munari"), ("74-76", "Makers' title, three times in a row", "Lancia"),
+                ("1979", "Monte Carlo, entered privately", "Darniche, Mahé"), ("1981", "Tour de Corse, the last WRC win", "Darniche, Mahé"),
+            ],
+            "18 WRC wins from 1974 to 1981", "V6, 2.4 litres, across behind the seats", "rear wheels, plate-type locking differential",
+            "Three double carburettors gulp air right behind your head. Lift off, and fuel spits out of both pipes in turn."),
+        ["delta"] = new("Six titles in a row",
+            [
+                "The Delta HF came to the World Championship in 1987 and won the makers' title at once. It grew with every year: the Integrale, then 16 valves, and for 1992 the Evoluzione, called Deltona, the big Delta.",
+                "Its body was stiffer, its arches wider, its wheels and brakes larger. Lancia had withdrawn officially at the end of 1991. The Jolly Club team ran the cars, still in the colours of Martini, and won the sixth title in a row. Nobody has repeated that.",
+                "This is TO 76571S, start number 3, as Didier Auriol and Bernard Occelli drove it in the 1992 1000 Lakes.",
+            ],
+            [
+                ("1992", "1000 Lakes in this livery, by 40 seconds", "Auriol, Occelli"), ("1992", "Six wins in one season, a record then", "Didier Auriol"), ("1992", "Portugal", "Juha Kankkunen"),
+                ("1992", "Sanremo", "Andrea Aghini"), ("87-92", "Makers' title, six times in a row", "Lancia"),
+            ],
+            "46 WRC wins for all Delta HF", "4 cylinders, 2 litres, turbo, across the nose", "all four wheels, 47% to the front",
+            "It breathes in below 3,000 rpm, then the turbo arrives all at once. Lift off at full boost and one big flame follows."),
+        ["impreza"] = new("The boxer in blue",
+            [
+                "New rules for 1997, the World Rally Cars, allowed wider bodies. Prodrive took the two-door Impreza, and Peter Stevens, designer of the McLaren F1, shaped its arches in clay. It was made to look spectacular.",
+                "This is one certain car, chassis R19 WRC. It started in Finland in 1997 with Kenneth Eriksson. Rebuilt for 1998, it won the Rally of Portugal with Colin McRae and Nicky Grist.",
+                "After that it was raced privately for years. Its later owner had it restored to exactly how it won in Portugal, and that is how it stands here.",
+            ],
+            [
+                ("1998", "Portugal in this very car, by 2.1 seconds", "McRae, Grist"), ("1998", "Tour de Corse", "McRae, Grist"), ("1998", "Acropolis", "McRae, Grist"),
+                ("1998", "Third in the makers' championship", "Subaru"), ("95-97", "Makers' title, three times in a row", "Subaru"),
+            ],
+            "3 WRC wins in 1998", "4-cylinder boxer, 2 litres, turbo", "all four wheels, three active differentials",
+            "A boxer throbs unevenly. Off the throttle the anti-lag keeps burning fuel in the exhaust, so that the turbo never sleeps."),
+    };
+}

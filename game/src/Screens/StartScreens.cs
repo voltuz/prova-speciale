@@ -3,13 +3,13 @@ using RallySim;
 
 namespace RallyGame;
 
-/// <summary>The first screen: the three ways to drive as pictures, and below them leaderboards, settings and the way out.</summary>
+/// <summary>The first screen: the three ways to drive as pictures, and below them the showroom, settings and the way out.</summary>
 public partial class HomeScreen : MenuScreen
 {
     /// <summary>The screen the player comes back from.</summary>
     public FrontEnd.Screen From;
     static readonly (Mode mode, string icon, string about)[] Modes = [(Mode.Trial, "trial", "One stage against the clock"), (Mode.Rally, "rally", "Every stage in a row"), (Mode.Free, "free", "No clock, no rush")];
-    static readonly (string name, string icon)[] Tiles = [("Leaderboards", "boards"), ("Settings", "settings"), ("Quit", "quit")];
+    static readonly (string name, string icon)[] Tiles = [("Showroom", "car"), ("Settings", "settings"), ("Quit", "quit")];
     float BoardWide => Mathf.Clamp(W * 0.27f, 236, 300);
     (StageInfo stage, Result? best)[] _best = [];
 
@@ -17,8 +17,8 @@ public partial class HomeScreen : MenuScreen
     {
         _best = [.. Stages.All.Select(s => (s, Boards.Stage(s.Id).List.FirstOrDefault()))];
         Add(new CardRow([.. Modes.Select(m => FrontEnd.ModeName(m.mode))], Array.FindIndex(Modes, m => m.mode == F.Mode), Card, null, i => F.Enter(Modes[i].mode)) { Grow = 0.22f, Dim = 0.4f, Gap = 12, Quiet = true }, () => new(X0, 230, Wide, 128));
-        Add(new CardRow([.. Tiles.Select(t => t.name)], 0, Tile, null, i => { switch (i) { case 0: F.Open(FrontEnd.Screen.Boards); break; case 1: F.OpenSettings(); break; default: F.Quit(); break; } }) { Dim = 0.2f, Grow = 0.08f, Gap = 12, Quiet = true }, () => new(X0, 370, Wide, 70));
-        First = From == FrontEnd.Screen.Boards ? 1 : 0;
+        Add(new CardRow([.. Tiles.Select(t => t.name)], 0, Tile, null, i => { switch (i) { case 0: F.Open(FrontEnd.Screen.Showroom); break; case 1: F.OpenSettings(); break; default: F.Quit(); break; } }) { Dim = 0.2f, Grow = 0.08f, Gap = 12, Quiet = true }, () => new(X0, 370, Wide, 70));
+        First = From == FrontEnd.Screen.Showroom ? 1 : 0;
         Tell();
     }
 
@@ -76,6 +76,8 @@ public partial class DriveScreen : MenuScreen
         _doors = rally ? All[1..] : All; int door = Array.FindIndex(_doors, d => d.door == From); // a rally drives every stage, so there is none to choose
         Add(new CardRow([.. _doors.Select(d => d.name)], Math.Max(0, door), Card, null, i => F.Open(_doors[i].door), "{Change} choose   {Accept} change it") { Grow = 0.08f, Dim = 0.12f, Gap = 12, Quiet = true }, () => new(X0, 250, Wide, 92));
         Add(new BigRow("Start", "flag", () => F.Go(F.Choice), "{Accept} start"), () => new(X0, 354, Wide, 86)); First = door >= 0 ? 0 : 1;
+        if (F.Mode == Mode.Free) return; // nothing is timed there
+        var boards = Add(new TileRow("Leaderboards", "boards", () => F.Open(FrontEnd.Screen.Boards)), () => new(X0, 206, 176, 34)); Rows.Remove(boards); Rows.Insert(0, boards); First = From == FrontEnd.Screen.Boards ? 0 : First + 1;
     }
 
     void Card(CardRow c, int i, Rect2 r, float on)

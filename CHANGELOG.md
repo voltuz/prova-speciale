@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0 (2026-12-30)
+- **Showroom:** a new place in the main menu to look at the cars. Start the engine and rev it with your own throttle, with the real revs, turbo, bangs and flames; walk round the car, look at it from close up or sit in it; switch the lights and the tyres.
+- **About the cars:** the story of each car, its wins, its technology and your own best times with it.
+- **Drive it** leads from there to a time trial with that car, and back again to the showroom.
+- **Leaderboards** open from the time trial and rally screens now.
+
 ## 0.22.1 (2026-12-30)
 - **Master audio:** the first slider of the sound settings has a new name and sets the loudness of the whole game: car, surroundings, co-driver and menus. Before, the co-driver did not follow it. Your co-driver setting is converted once, so he stays as loud as he was.
 

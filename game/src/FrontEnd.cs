@@ -9,7 +9,7 @@ namespace RallyGame;
 /// </summary>
 public partial class FrontEnd : MenuBase
 {
-    public enum Screen { Home, Drive, Stages, Car, Ready, Boards }
+    public enum Screen { Home, Drive, Stages, Car, Ready, Boards, Showroom }
 
     public Settings Settings = null!;
     public Showroom Room = null!;
@@ -25,6 +25,10 @@ public partial class FrontEnd : MenuBase
     MenuScreen? _screen; MenuRow? _last;
     CarInfo _car = Cars.All[0]; string _tyres = "";
     (string track, CarInfo car, string tyres) _before; // what Back returns to
+    (CarInfo car, string tyres) _own; // the choice before a look round the showroom
+    bool _viaShow; // the mode was opened by "Drive it" there, so Back leads there again
+    /// <summary>Page and view the showroom was left with through "Drive it".</summary>
+    public (int page, int look) Left;
 
     public Mode Mode { get; private set; }
     string _trial = "", _free = "";
@@ -55,16 +59,16 @@ public partial class FrontEnd : MenuBase
     /// <summary>Shows a screen. The player's last choice is preselected on each. A mode opens on Start, or on the card the player comes back from.</summary>
     public void Open(Screen screen, bool returning = false)
     {
-        var from = Now; if (from == Screen.Drive) _before = (Track, _car, _tyres);
+        var from = Now; if (from == Screen.Drive) _before = (Track, _car, _tyres); if (screen == Screen.Showroom) _own = (_car, _tyres);
         Now = screen;
         if (_screen != null) { _hold.RemoveChild(_screen); _screen.QueueFree(); }
         (Back0.Want, Back0.Dark) = screen switch { Screen.Stages => (1f, 0f), Screen.Ready => (1f, 0.45f), Screen.Boards => (1f, 0.62f), _ => (0f, 0f) };
-        Room.View = screen switch { Screen.Car => Showroom.Shot.Car, Screen.Home or Screen.Drive => Showroom.Shot.Home, _ => Showroom.Shot.Far };
-        _screen = screen switch { Screen.Home => new HomeScreen { From = from }, Screen.Drive => new DriveScreen { From = returning ? from : Screen.Home }, Screen.Stages => new StageScreen(), Screen.Car => new CarScreen(), Screen.Ready => new ReadyScreen(), _ => new BoardScreen() };
+        Room.View = screen switch { Screen.Showroom => Showroom.Shot.Show, Screen.Car => Showroom.Shot.Car, Screen.Home or Screen.Drive => Showroom.Shot.Home, _ => Showroom.Shot.Far };
+        _screen = screen switch { Screen.Home => new HomeScreen { From = from }, Screen.Drive => new DriveScreen { From = returning ? from : Screen.Home }, Screen.Stages => new StageScreen(), Screen.Car => new CarScreen(), Screen.Ready => new ReadyScreen(), Screen.Showroom => new ShowroomScreen { Returning = from == Screen.Drive }, _ => new BoardScreen() };
         _screen.F = this; _hold.AddChild(_screen);
         foreach (var row in Rows) Remember(row);
         string mode = ModeName(Mode), stage = Mode == Mode.Rally ? $"{Stages.All.Length} stages" : Stages.Find(Track).Name;
-        _frame.Show(screen switch { Screen.Drive => mode.ToUpperInvariant(), Screen.Stages => "STAGE", Screen.Car => "CAR", Screen.Ready => "TYRES AND TIME", Screen.Boards => "LEADERBOARDS", _ => "" },
+        _frame.Show(screen switch { Screen.Drive => mode.ToUpperInvariant(), Screen.Stages => "STAGE", Screen.Car => "CAR", Screen.Ready => "TYRES AND TIME", Screen.Boards => "LEADERBOARDS", Screen.Showroom => "SHOWROOM", _ => "" },
             screen switch { Screen.Stages => $"{mode}, {_car.Name}", Screen.Car or Screen.Ready => $"{mode}, {stage}", _ => "" });
         if (Visible) Rows[_screen.First].GrabFocus(); else _last = Rows[_screen.First];
     }
@@ -80,7 +84,11 @@ public partial class FrontEnd : MenuBase
     void Settle() { _tyres = Settings.Tyres.TryGetValue(Key, out var t) && _car.Setups.Contains(t) ? t : Suited; Room.Fit(_car, _tyres); }
 
     /// <summary>Opens the screen of a mode, with what was chosen there last.</summary>
-    public void Enter(Mode mode) { Mode = Settings.Mode = mode; Settle(); Open(Screen.Drive); }
+    public void Enter(Mode mode) { if (Now == Screen.Home) _viaShow = false; Mode = Settings.Mode = mode; Settle(); Open(Screen.Drive); }
+
+    /// <summary>From the showroom straight to a time trial with the car on the turntable.</summary>
+    public void DriveThis() { Settings.Car = _car.Id; _viaShow = true; Enter(Mode.Trial); }
+    protected override void Turn(int by) => _screen?.Turn(by);
 
     /// <summary>Chooses the stage for time trials from somewhere else, such as its leaderboard.</summary>
     public void PickStage(string id) => _trial = Settings.Track = id;
@@ -98,7 +106,9 @@ public partial class FrontEnd : MenuBase
         {
             case Screen.Home: if (Rows[^1] is CardRow tiles) { tiles.GrabFocus(); tiles.Choose(99); } break; // the way out, but never by accident
             case Screen.Ready: Settings.Tyres[Key] = _tyres; Open(Screen.Drive, true); break; // settings, which count at once
-            case Screen.Drive or Screen.Boards: Open(Screen.Home); break;
+            case Screen.Drive: Open(_viaShow ? Screen.Showroom : Screen.Home); break;
+            case Screen.Boards: Open(Screen.Drive, true); break;
+            case Screen.Showroom: (_car, _tyres) = _own; Open(Screen.Home); Room.Fit(_car, _tyres); break; // only looked
             default: (Track, _car, _tyres) = _before; Room.Fit(_car, _tyres); Open(Screen.Drive, true); break; // only looked
         }
     }
@@ -109,7 +119,7 @@ public partial class FrontEnd : MenuBase
     public override void _Process(double delta)
     {
         base._Process(delta);
-        if (Visible) _help.Content = (Focused?.Help ?? "{Accept} select") + (Now == Screen.Home ? "" : "   {Back} back");
+        if (Visible) _help.Content = (Focused?.Help ?? "{Accept} select") + (Now == Screen.Showroom ? "   {Rev} rev   " + (Prompts.Using == PadStyle.Keyboard ? "drag with the mouse to look round" : "{Look} look round") + "   {Tabs} cars" : "") + (Now == Screen.Home ? "" : "   {Back} back");
     }
 
     /// <summary>What is around every screen: stripes, title, what else is chosen, version. The arrow back reacts to the mouse.</summary>

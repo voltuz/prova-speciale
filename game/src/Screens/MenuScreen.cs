@@ -22,6 +22,9 @@ public abstract partial class MenuScreen : Control
     /// <summary>Settles from 0 to 1 after the choice changed, for what fades in anew.</summary>
     protected float Fresh => Look.Ease(_since / 0.25f);
 
+    /// <summary>L1 and R1.</summary>
+    public virtual void Turn(int by) { }
+
     /// <summary>Makes the rows.</summary>
     protected abstract void Build();
 
