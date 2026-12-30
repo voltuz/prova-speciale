@@ -196,9 +196,12 @@ public sealed class Controls(Settings settings)
         return state;
     }
 
+    /// <summary>Throttle, brake and clutch as they are pressed, also while the car is held at the start.</summary>
+    public System.Numerics.Vector3 Pedals { get; private set; }
+
     public CarInput Read(float dt, Vehicle car)
     {
-        var input = ReadFree(dt, car);
+        var input = ReadFree(dt, car); Pedals = new(input.Throttle, input.Brake, input.ClutchPedal);
         if (Held) { input.Handbrake = 1; input.Brake = 1; input.ClutchPedal = 1; } // clutch down, so the engine can idle or be revved
         return input;
     }

@@ -33,7 +33,7 @@ public sealed class ReplayCheck(Main main, string? shots, bool trace)
 
         // Watch all of it.
         var list = r.Tv.Shots; var frames = new int[list.Count]; var inside = new int[list.Count]; var clear = new int[list.Count]; var framing = new List<float>();
-        float nearest = 99, lowest = 99, drift = 0, hardest = 0; int blocked = 0, open = 0, last = -1, wide = 0; double late = 0; int lampsWrong = 0; double started = main.Run.HourAt(0), after = main.Run.HourAt(tape.Length); CameraPose was = default; Vector2 turning = default; string where = "";
+        float nearest = 99, lowest = 99, drift = 0, hardest = 0; int blocked = 0, open = 0, last = -1, wide = 0; double late = 0; int lampsWrong = 0; float feet = 0; var pressed = System.Numerics.Vector3.Zero; double started = main.Run.HourAt(0), after = main.Run.HourAt(tape.Length); CameraPose was = default; Vector2 turning = default; string where = "";
         var space = car.GetWorld3D().DirectSpaceState; var ray = new PhysicsRayQueryParameters3D { Exclude = [car.GetRid()] };
         var watch = System.Diagnostics.Stopwatch.StartNew(); r.Jump(0); var seenAt = new Dictionary<int, (int all, int seen)>(); int pictures = 0; float extreme = 0;
         // "--wav file" writes down everything that can be heard in the broadcast.
@@ -42,7 +42,7 @@ public sealed class ReplayCheck(Main main, string? shots, bool trace)
         {
             await Frames(1); if (wav != null) { r.Audio.Render(block); sound.AddRange(block); }
             int s = r.Shot; var m = tape.At(r.Time); var eye = main.Camera.GlobalPosition; var e = main.Camera.GlobalRotation; var pose = new CameraPose(new(eye.X, eye.Y, eye.Z), e.Y, e.X, e.Z, main.Camera.Fov);
-            late = Math.Max(late, Math.Abs(main.Sky.Hour - started - r.Time / 3600) * 3600); if (car.Lights.Mode != m.Lamps) lampsWrong++;
+            late = Math.Max(late, Math.Abs(main.Sky.Hour - started - r.Time / 3600) * 3600); if (car.Lights.Mode != m.Lamps) lampsWrong++; feet = Mathf.Max(feet, (car.Pedals - m.Pedals).Length()); pressed = System.Numerics.Vector3.Max(pressed, m.Pedals);
             drift = Mathf.Max(drift, car.GlobalPosition.DistanceTo(V(m.Position))); float d = eye.DistanceTo(V(m.Position)), off = pose.OffCentre(m.Position); bool ok = off < 1;
             ray.From = eye; ray.To = V(m.Position) + Vector3.Up * 0.3f; bool view = space.IntersectRay(ray).Count == 0 && world.Clear(eye, ray.To); frames[s]++; if (view) clear[s]++; if (ok && view) inside[s]++;
             if (list[s].Take.Seen((int)(r.Time / Editor.Beat))) { if (view) { open++; if (list[s].Take.Spot.Mount != Mount.Ground) framing.Add(off); } else blocked++; if (!ok && list[s].Take.Spot.Mount != Mount.Ground) wide++; }
@@ -83,6 +83,7 @@ public sealed class ReplayCheck(Main main, string? shots, bool trace)
         Expect(hardest < 60 && extreme < 7, $"tripods turn smoothly, at most {hardest:F0} rad/s² sudden, fastest pan {Mathf.RadToDeg(extreme):F0} deg/s");
         Expect(drift < 0.02f && total > 100, $"the car is where it was, within {drift * 100:F1} cm; watched {total} frames in {watch.Elapsed.TotalSeconds:F0} s");
 
+        Expect(feet < 0.1f && pressed is { X: > 0.9f, Y: > 0.3f, Z: > 0.9f }, $"the pedals move as they did, up to {pressed.X:F2} throttle, {pressed.Y:F2} brake and {pressed.Z:F2} clutch");
         // Controls and the other cameras
         await Frames(30); bool waits = r.Paused; await Tap(Key.Enter); await Frames(3); bool again = !r.Paused && r.Time < 1;
         await Tap(Key.Right); await Tap(Key.Right); bool skipped = r.Time is > 9.5f and < 11.5f; await Tap(Key.Space); float held = r.Time; await Frames(20); bool still = r.Paused && r.Time == held;

@@ -85,7 +85,7 @@ public partial class Menu : MenuBase
         var picture = Page("Picture");
         string[] icons = ["Auto", "PlayStation", "Xbox"];
         Choice(picture, "Button icons", icons, s => Array.IndexOf(icons, s.Icons), i => { Settings.Icons = icons[i]; Prompts.Refresh(); }, "pad", "Which buttons the hints show. Auto follows the gamepad you use.");
-        Toggle(picture, "Speed on screen", s => s.CockpitReadout, v => Settings.CockpitReadout = v, "revs", "Shows speed, gear and revs in the driver's view too. Off, only the real dials tell you.");
+        Toggle(picture, "Speed on screen", s => s.CockpitReadout, v => Settings.CockpitReadout = v, "revs", "Shows speed, gear, revs and pedals in the driver's view too. Off, only the real dials tell you.");
         Toggle(picture, "Show FPS", s => s.ShowFps, v => Settings.ShowFps = v, "clock", "Shows in the top left corner how many pictures a second the game draws.");
         Choice(picture, "Spectators", StageWorld.CrowdLevels, s => s.Crowd, i => Settings.Crowd = i, "crowd", "How many people stand beside the road.");
         Choice(picture, "In the road", RoadCrowd.Levels, s => s.InTheRoad, i => Settings.InTheRoad = i, "crowd", "How many spectators stand on the road itself and run aside at the last moment. Nobody can be hit.");

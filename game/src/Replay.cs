@@ -143,7 +143,7 @@ public partial class Replay : Control
         for (int k = 0; k < Run.Splits.Count; k++) if (clock >= Run.Splits[k] && clock < Run.Splits[k] + 5) { DrawRect(new Rect2(24, 83, 212, 20), dark); Write(new(34, 98), $"Split {k + 1}", 12, Colors.White); Write(new(130, 98), StageRun.Format(Run.Splits[k]), 13, Colors.White, HorizontalAlignment.Right, 98); }
 
         float show = Mathf.Clamp((float)_hints, 0, 1); if (show <= 0) return;
-        float y = size.Y - 62, w = size.X - (Camera.View == TvView ? 48 : 230); DrawRect(new Rect2(0, y - 12, w + 48, 74), new Color(0, 0, 0, 0.5f * show));
+        float y = size.Y - 62, w = size.X - (Camera.View == TvView ? 48 : Hud.ReadoutWide + 48); DrawRect(new Rect2(0, y - 12, w + 48, 74), new Color(0, 0, 0, 0.5f * show));
         DrawRect(new Rect2(24, y, w, 4), new Color(1, 1, 1, 0.25f * show)); DrawRect(new Rect2(24, y, w * Time / Mathf.Max(Tape.Length, 0.1f), 4), gold with { A = show });
         foreach (float s in Run.Splits.Append(Run.Clock)) DrawRect(new Rect2(24 + w * (Tape.StartsAt + s) / Mathf.Max(Tape.Length, 0.1f), y - 2, 2, 8), new Color(1, 1, 1, show));
         string play = _ended ? "from the start" : Paused ? "play" : "pause";

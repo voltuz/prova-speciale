@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.24.0 (2026-12-30)
+- **Pedals on screen:** three bars at the bottom right, left of the gear, show how far clutch (blue), brake (red) and throttle (green) are pressed, with triggers, pedals or keys. They show your foot, not what ABS or traction control make of it. The automatic clutch moves its bar too. In replays they move as you drove.
+
 ## 0.23.0 (2026-12-30)
 - **Showroom:** a new place in the main menu to look at the cars. Start the engine and rev it with your own throttle, with the real revs, turbo, bangs and flames; walk round the car, look at it from close up or sit in it; switch the lights and the tyres.
 - **About the cars:** the story of each car, its wins, its technology and your own best times with it.

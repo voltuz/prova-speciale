@@ -56,7 +56,7 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         int startGaps = audio.Gaps; // the first moments don't count
         Key(Godot.Key.Up, true);
         await Wait(3);
-        Expect(car.Sim.ForwardSpeed > 8, $"Up accelerates, {car.Sim.ForwardSpeed * 3.6f:F0} km/h");
+        var gas = car.Pedals; Expect(car.Sim.ForwardSpeed > 8, $"Up accelerates, {car.Sim.ForwardSpeed * 3.6f:F0} km/h");
         Key(Godot.Key.D, true);
         await Wait(0.4);
         Expect(car.Sim.YawRate > 0.1f && car.LastInput.Steer > 0, $"D turns right, {car.Sim.YawRate:F2} rad/s");
@@ -66,6 +66,10 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         await Wait(0.3);
         Expect(car.Sim.Wheels[2].Omega == 0, "Space locks the rear wheels");
         Key(Godot.Key.Space, false);
+        // The bars of the pedals. The automatic clutch presses its own; with the player's, only the player does.
+        car.Teleport(area.StartPose, 25); await Wait(0.3); Key(Godot.Key.Down, true); await Wait(0.15); float part = car.Pedals.Y; await Wait(0.4); var braking = car.Pedals; Key(Godot.Key.Down, false); await Wait(0.3); var off0 = car.Pedals;
+        Key(Godot.Key.Space, true); await Wait(0.2); float byItself = car.Pedals.Z; settings.AutoClutch = false; await Wait(0.1); float up = car.Pedals.Z; Key(Godot.Key.Shift, true); await Wait(0.1); float down = car.Pedals.Z; Key(Godot.Key.Shift, false); Key(Godot.Key.Space, false); settings.AutoClutch = true; await Wait(0.1);
+        Expect(gas is { X: 1, Y: 0 } && part is > 0.2f and < 0.8f && braking is { X: 0, Y: 1 } && off0 is { X: 0, Y: 0 } && byItself == 1 && up == 0 && down == 1, $"the bars show the pedals: throttle {gas.X:F2}, brake {part:F2} and then {braking.Y:F2}, let go {off0.X:F2} and {off0.Y:F2}, clutch {byItself:F2} by itself, {up:F2} and {down:F2} by the player");
         int view = camera.View;
         await Tap(Godot.Key.C);
         Expect(camera.View == view + 1, "C changes the camera once");

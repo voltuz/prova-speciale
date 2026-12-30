@@ -26,6 +26,8 @@ public struct CarMoment
     public float Rpm, Throttle, Boost, Brake, Handbrake, Steer;
     /// <summary>Steering wheel angle in the cabin, radians.</summary>
     public float Hands;
+    /// <summary>How far throttle, brake and clutch pedal are pressed. Throttle and Brake above are what the car makes of them.</summary>
+    public Vector3 Pedals;
     public float ForwardSpeed, SlipAngle, YawRate;
     public int Gear;
     public bool Shifting, IgnitionCut, Abs, Traction, Stability;
@@ -97,7 +99,7 @@ public sealed class ReplayTape
         m.Rotation = Quaternion.Slerp(a.Rotation, b.Rotation, t);
         m.Velocity = Vector3.Lerp(a.Velocity, b.Velocity, t); m.Push = Vector2.Lerp(a.Push, b.Push, t);
         m.Clock = L(a.Clock, b.Clock); m.Rpm = L(a.Rpm, b.Rpm); m.Throttle = L(a.Throttle, b.Throttle); m.Boost = L(a.Boost, b.Boost);
-        m.Brake = L(a.Brake, b.Brake); m.Handbrake = L(a.Handbrake, b.Handbrake); m.Steer = L(a.Steer, b.Steer); m.Hands = L(a.Hands, b.Hands);
+        m.Brake = L(a.Brake, b.Brake); m.Handbrake = L(a.Handbrake, b.Handbrake); m.Steer = L(a.Steer, b.Steer); m.Hands = L(a.Hands, b.Hands); m.Pedals = Vector3.Lerp(a.Pedals, b.Pedals, t);
         m.ForwardSpeed = L(a.ForwardSpeed, b.ForwardSpeed); m.SlipAngle = L(a.SlipAngle, b.SlipAngle); m.YawRate = L(a.YawRate, b.YawRate);
         for (int k = 0; k < 4; k++)
         {

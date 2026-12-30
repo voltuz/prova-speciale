@@ -11,6 +11,8 @@ public partial class PlayerCar : RigidBody3D, IGround
     /// <summary>Which car this is. Set before it enters the scene.</summary>
     public CarInfo Info = Cars.All[0];
     public CarInput LastInput { get; private set; }
+    /// <summary>How far throttle, brake and clutch pedal are down, for the bars on screen. The automatic clutch presses its pedal as a driver would.</summary>
+    public N.Vector3 Pedals { get; private set; }
     public Controls Controls = null!;
     public ForceFeedback Ffb = null!;
     public Settings Settings = null!;
@@ -121,7 +123,7 @@ public partial class PlayerCar : RigidBody3D, IGround
     public CarMoment Moment(float clock)
     {
         var q = GlobalBasis.GetRotationQuaternion(); var i = LastInput;
-        var m = new CarMoment { Position = V(GlobalPosition), Rotation = new(q.X, q.Y, q.Z, q.W), Velocity = V(LinearVelocity), Push = new(Push.X, Push.Y), Clock = clock, Brake = i.Brake, Handbrake = i.Handbrake, Steer = i.Steer, Hands = _hands, Lamps = Lights.Mode };
+        var m = new CarMoment { Position = V(GlobalPosition), Rotation = new(q.X, q.Y, q.Z, q.W), Velocity = V(LinearVelocity), Push = new(Push.X, Push.Y), Clock = clock, Brake = i.Brake, Handbrake = i.Handbrake, Steer = i.Steer, Hands = _hands, Pedals = Pedals, Lamps = Lights.Mode };
         Sim.Write(ref m); return m;
     }
 
@@ -130,7 +132,7 @@ public partial class PlayerCar : RigidBody3D, IGround
     {
         if (!Replaying) { Replaying = true; Freeze = true; PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; }
         GlobalTransform = new Transform3D(new Basis(new Quaternion(m.Rotation.X, m.Rotation.Y, m.Rotation.Z, m.Rotation.W).Normalized()), V(m.Position));
-        _motion = V(m.Velocity); Push = new(m.Push.X, m.Push.Y); _hands = m.Hands; LastInput = new CarInput { Brake = m.Brake, Handbrake = m.Handbrake, Steer = m.Steer, Throttle = m.Throttle };
+        _motion = V(m.Velocity); Push = new(m.Push.X, m.Push.Y); _hands = m.Hands; Pedals = m.Pedals; LastInput = new CarInput { Brake = m.Brake, Handbrake = m.Handbrake, Steer = m.Steer, Throttle = m.Throttle };
         Sim.Show(m); _lampsThen = m.Lamps;
     }
 
@@ -168,6 +170,7 @@ public partial class PlayerCar : RigidBody3D, IGround
         var input = Controls.Read(dt, Sim);
         LastInput = input;
         Sim.Step(dt, body, input, this, out var force, out var torque);
+        Pedals = Controls.Pedals; if (Sim.Assists.AutoClutch) Pedals = Pedals with { Z = Mathf.Max(Pedals.Z, 1 - Sim.ClutchGrip) };
 
         var flat = state.Transform.Basis.Inverse() * V(force) / Mass / 9.81f;
         Push = Push.Lerp(new Vector2(flat.X, -flat.Z), 1 - Mathf.Exp(-dt / 0.09f));

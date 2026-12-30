@@ -143,10 +143,20 @@ public partial class Hud : Control
         }
     }
 
+    /// <summary>How much of the right edge the readout takes, for whatever else lies at the bottom.</summary>
+    public const float ReadoutWide = 232;
     void DrawReadout(Vehicle car, float x, float y)
     {
+        float left = x + 176 - ReadoutWide;
         string gear = car.Gear switch { -1 => "R", 0 => "N", _ => car.Gear.ToString() };
-        Look.Board(this, new Rect2(x - 12, y - 68, 184, 86), 0.72f);
+        Look.Board(this, new Rect2(left, y - 68, ReadoutWide - 4, 86), 0.72f);
+        // The pedals as they lie in the car, clutch, brake and throttle, filling from below. What the player presses, whatever the driving helps make of it.
+        var feet = Car.Pedals; float px = left + 11;
+        foreach (var (pressed, colour) in new[] { (feet.Z, new Color("4f9dff")), (feet.Y, new Color("ff4030")), (feet.X, Look.Good) })
+        {
+            const float High = 66; float up = High * Mathf.Clamp(pressed, 0, 1);
+            DrawRect(new Rect2(px, y - 55, 9, High), new Color(1, 1, 1, 0.16f)); DrawRect(new Rect2(px, y - 55 + High - up, 9, up), colour); px += 13;
+        }
         Look.Title(this, x, y - 25, gear, 42, Look.Gold);
         Look.Digits(this, x + 124, y - 25, $"{Car.Motion.Length() * 3.6f:F0}", 42, Colors.White);
         Look.Text(this, x + 130, y - 25, "km/h", 13, Look.Soft);
@@ -155,14 +165,14 @@ public partial class Hud : Control
         Icons.Draw(this, lamp, new(x + 146, y - 50), 24, shade);
 
         // Driving helps: hidden when off, white when on, orange while stepping in.
-        float lx = x;
+        float lx = left;
         foreach (var (name, level, acting) in new[] { ("ABS", car.Assists.Abs, car.AbsActing), ("TC", car.Assists.Traction, car.TractionActing), ("STAB", car.Assists.Stability, car.StabilityActing) })
         {
             if (level > 0.01f)
             {
                 float w = name.Length * 9 + 8;
-                DrawRect(new Rect2(lx - 12, y - 86, w, 15), acting ? new Color("ff8a1e") : Look.Panel with { A = 0.72f });
-                DrawString(ThemeDB.FallbackFont, new(lx - 12, y - 74), name, HorizontalAlignment.Center, w, 12, acting ? new Color("1a1a1e") : Colors.White);
+                DrawRect(new Rect2(lx, y - 86, w, 15), acting ? new Color("ff8a1e") : Look.Panel with { A = 0.72f });
+                DrawString(ThemeDB.FallbackFont, new(lx, y - 74), name, HorizontalAlignment.Center, w, 12, acting ? new Color("1a1a1e") : Colors.White);
                 lx += w + 5;
             }
         }

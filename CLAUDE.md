@@ -127,6 +127,8 @@ A new stage also needs a line in `Stages.All` (`Session.cs`; the order is the ra
 
 **Views.** The camera button goes through `CarCamera.Order`: near, far, driver's seat, cockpit (`Close`: near the instruments, no steering wheel, `CloseEye` per car) and, in a replay, television. The numbers are saved, so a new view gets a new number; ask `Inside`, not for a number. Outside, the right stick turns the camera round the car, and a ray keeps it out of walls and ground.
 
+**Pedal bars.** `Hud.DrawReadout` shows clutch, brake and throttle from `PlayerCar.Pedals`: what is pressed (`Controls.Pedals`), before driving helps, the swap in reverse and the hold at the start. With the automatic clutch, the clutch bar is whichever is further down, the player's button or the automatic. `CarMoment.Pedals` records them; its `Throttle` and `Brake` are what the car makes of them. `Hud.ReadoutWide` is the room the whole readout takes at the right edge.
+
 **Side mirrors** (`SideMirrors`): the glass is the material "mirror" of the body model. Each has a small `SubViewport` whose camera stands where the eye seems to be behind a bulging mirror; they are set for the seat of the view and drawn only when on screen from inside, about 0.3 ms each. The glass is on a layer its own cameras leave out, or Godot complains of a picture showing itself.
 
 **Driving cameras** (`CarCamera`): the player wants them steady, with just a touch of movement from accelerating and braking (the head slides half a centimetre, as the player asked, and nods half a degree) and no zoom in the cabin; `--check-input` measures it.
