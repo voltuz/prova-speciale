@@ -44,8 +44,8 @@ public partial class CarScreen : MenuScreen
         float left = Mathf.Clamp(W * 0.26f, 226, 280); var box = new Rect2(X0, 70, left, 268); Look.Board(this, box, 0.8f); Look.Plate(this, new Rect2(X0 + 14 - slide, 86, 84, 66), car.Number);
         Look.Text(this, X0 + 110, 104, car.Maker.ToUpperInvariant(), 12, Look.Gold); Look.Title(this, X0 + 110, 130, car.Name, 26, Look.White with { A = a }); Look.Text(this, X0 + 110, 149, $"{car.Group}, {car.Year}", 12, Look.Soft);
         string full = spec.Name.Replace(car.Maker + " ", ""); Look.Text(this, X0 + 14, 174, full, Look.Fit(Look.Body, full, 13, left - 28), Look.White);
-        Chassis(new Rect2(X0 + 22, 190, 62, 132), spec); float x = X0 + 104; Look.Title(this, x, 205, spec.AllWheelDrive ? "ALL-WHEEL DRIVE" : "REAR-WHEEL DRIVE", Look.Fit(Look.Head, "REAR-WHEEL DRIVE", 14, left - 112), Look.White);
-        Look.Text(this, x, 220, spec.AllWheelDrive ? "engine in front" : "engine in the middle", 11, Look.Soft); Gate(new Rect2(x + 4, 240, 74, 62), car); Look.Text(this, x, 324, $"{spec.Gears.Length} gears", 11, Look.Soft);
+        Chassis(new Rect2(X0 + 22, 190, 62, 132), spec); float x = X0 + 104; Look.Title(this, x, 205, spec.AllWheelDrive ? "ALL-WHEEL DRIVE" : spec.FrontWheelDrive ? "FRONT-WHEEL DRIVE" : "REAR-WHEEL DRIVE", Look.Fit(Look.Head, "FRONT-WHEEL DRIVE", 14, left - 112), Look.White);
+        Look.Text(this, x, 220, spec.DrivesFront ? "engine in front" : "engine in the middle", 11, Look.Soft); Gate(new Rect2(x + 4, 240, 74, 62), car); Look.Text(this, x, 324, $"{spec.Gears.Length} gears", 11, Look.Soft);
         if (spec.Turbo) { Icons.Draw(this, "turbo", new(X0 + left - 26, 262), 26, Look.Gold); Look.Text(this, X0 + left - 52, 288, "turbo", 11, Look.Soft, HorizontalAlignment.Center, 52); }
 
         // Right: figures against the other cars.
@@ -63,11 +63,11 @@ public partial class CarScreen : MenuScreen
     /// <summary>The car from above without its body: driven wheels in gold, engine and shafts where they are.</summary>
     void Chassis(Rect2 r, CarSpec s)
     {
-        float cx = r.Position.X + r.Size.X / 2, front = r.Position.Y + 24, rear = r.End.Y - 24; bool all = s.AllWheelDrive; Color driven = Look.Gold, idle = new(1, 1, 1, 0.35f), body = new(1, 1, 1, 0.10f);
+        float cx = r.Position.X + r.Size.X / 2, front = r.Position.Y + 24, rear = r.End.Y - 24; bool all = s.AllWheelDrive, ahead = s.DrivesFront, behind = !s.FrontWheelDrive; Color driven = Look.Gold, idle = new(1, 1, 1, 0.35f), body = new(1, 1, 1, 0.10f);
         DrawColoredPolygon([new(cx - 17, r.Position.Y), new(cx + 17, r.Position.Y), new(cx + 25, front), new(cx + 25, rear), new(cx + 20, r.End.Y), new(cx - 20, r.End.Y), new(cx - 25, rear), new(cx - 25, front)], body);
-        DrawLine(new(cx - 27, front), new(cx + 27, front), all ? driven : idle, 2.5f); DrawLine(new(cx - 27, rear), new(cx + 27, rear), driven, 2.5f); if (all) DrawLine(new(cx, front), new(cx, rear), driven, 2.5f);
-        foreach (float side in new[] { -1f, 1f }) { DrawRect(new Rect2(cx + side * 28 - 5, front - 13, 10, 26), all ? driven : idle); DrawRect(new Rect2(cx + side * 28 - 5, rear - 13, 10, 26), driven); }
-        float e = all ? front - 9 : rear - 26; DrawRect(new Rect2(cx - 13, e - 9, 26, 18), Look.Red); for (int i = 0; i < 3; i++) DrawCircle(new(cx - 7 + i * 7, e), 2, Look.Cream, true, -1, true);
+        DrawLine(new(cx - 27, front), new(cx + 27, front), ahead ? driven : idle, 2.5f); DrawLine(new(cx - 27, rear), new(cx + 27, rear), behind ? driven : idle, 2.5f); if (all) DrawLine(new(cx, front), new(cx, rear), driven, 2.5f);
+        foreach (float side in new[] { -1f, 1f }) { DrawRect(new Rect2(cx + side * 28 - 5, front - 13, 10, 26), ahead ? driven : idle); DrawRect(new Rect2(cx + side * 28 - 5, rear - 13, 10, 26), behind ? driven : idle); }
+        float e = ahead ? front - 9 : rear - 26; DrawRect(new Rect2(cx - 13, e - 9, 26, 18), Look.Red); for (int i = 0; i < 3; i++) DrawCircle(new(cx - 7 + i * 7, e), 2, Look.Cream, true, -1, true);
     }
 
     /// <summary>The pattern of the gear lever.</summary>

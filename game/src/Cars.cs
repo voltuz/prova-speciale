@@ -96,6 +96,19 @@ public static class Cars
             RevScale = 8000,
             Colours = new() { ["seam"] = new("0b1230"), ["rim"] = new("c39a3f"), ["tube"] = new("1c3796"), ["floor"] = new("1a3288"), ["dash"] = new("57534f"), ["pad"] = new("3b3836"), ["cloth"] = new("27272b"), ["lining"] = new("242427"), ["belt"] = new("d02a24"), ["gold"] = new("eebc2c"), ["switch"] = new("1a1a1d"), ["fan"] = new("2b2c30"), ["alu"] = new("b9b9b6"), ["metal"] = new("8d8d92"), ["tape"] = new("3aa79c") },
         },
+        new("106", "106", "peugeot_106_gra")
+        {
+            Maker = "Peugeot", Year = 1994, Group = "Group A", Number = "27",
+            Body = "106", Wheel = "106_wheel", Livery = "livery_106", Cockpit = "106_cockpit", SteeringWheel = "106_steering_wheel", GearLever = "106_gear_lever", Dials = "dials_106", Cabin = "cockpit_106",
+            Boxes = [(new(1.58f, 0.52f, 3.46f), 0.50f, 0.22f), (new(1.10f, 0.44f, 1.6f), 1.08f, 0.69f)],
+            Lamps = [new(0.470f, 0.610f, -0.560f), new(0.560f, 0.322f, -0.610f)], TailLamp = new(0.67f, 0.638f, 2.76f), CloseEye = new(-0.34f, 0.985f, 1.080f), Dipped = 0.30f, Flaps = new(new("1c1c20"), 0.45f),
+            // No turbo and little fuel to burn: small, quick licks of orange while the engine brakes. [E]
+            Pipes = [new(new(-0.220f, 0.188f, 2.925f), new(0, 0, 1), 0.027f)],
+            Flames = new(0.30f, 0.10f, 0.085f, new("7f9bff"), new("ffe0a0"), new("ff7a2a"), 0.8f),
+            // Six-speed box, extension 07/06 VO of the FIA form: odd gears forward, reverse far right and back.
+            Gate = new() { [1] = (-1, -1), [2] = (-1, 1), [3] = (0, -1), [4] = (0, 1), [5] = (1, -1), [6] = (1, 1), [-1] = (2, 1) },
+            Colours = new() { ["rim"] = new("ecebe6"), ["belt"] = new("c4202a"), ["tube"] = new("d6d6d0"), ["lining"] = new("b9bab6"), ["floor"] = new("7d7e7c"), ["dash"] = new("3d3e42"), ["pad"] = new("2d2e32"), ["cloth"] = new("22346e"), ["metal"] = new("9a9ba0"), ["switch"] = new("1c1c1f") },
+        },
     ];
     /// <summary>The car with this id. Unknown ones give the first car.</summary>
     public static CarInfo Find(string? id) => All.FirstOrDefault(c => c.Id == id) ?? All[0];

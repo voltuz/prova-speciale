@@ -69,9 +69,11 @@ public partial class CarModel : Node3D
         _tailLens.SetShaderParameter("shine", brake ? 1.1f : on ? 0.4f : 0); _tailLens.SetShaderParameter("tint", brake ? new Color(1.7f, 0.75f, 0.5f) : on ? new Color(1.2f, 0.65f, 0.5f) : Colors.White);
     }
 
+    // Kept, not loaded anew for every wheel: now and then the garbage collector let go of a scene in the very moment Godot handed it out again.
+    static readonly Dictionary<string, PackedScene> Scenes = [];
     public static Node3D Load(CarInfo car, string model, Dictionary<string, ShaderMaterial> own)
     {
-        var root = GD.Load<PackedScene>($"res://models/{model}.glb").Instantiate<Node3D>();
+        if (!Scenes.TryGetValue(model, out var scene)) Scenes[model] = scene = GD.Load<PackedScene>($"res://models/{model}.glb"); var root = scene.Instantiate<Node3D>();
         foreach (var node in root.FindChildren("*", "MeshInstance3D", true, false))
         {
             var mi = (MeshInstance3D)node;

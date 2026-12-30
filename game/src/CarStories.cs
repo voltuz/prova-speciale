@@ -3,7 +3,7 @@ namespace RallyGame;
 /// <summary>
 /// What the showroom tells about a car. Checked for 0.23.0 against Wikipedia (season results 1992 and 1998, list of the Stratos's wins, Delta HF,
 /// Impreza WRC), Stellantis Heritage, Classic and Sports Car, evo ("The anatomy of a WRC car", about this very Impreza) and the FIA forms.
-/// Sources disagree on how many Stratos were built, so the number is left out. Figures of the game itself come from the car files.
+/// The 106 was added in 0.25.0 from supercars.net (1993 Peugeot 106 Rallye), juwra.com (Corsica 1994), Motor Sport (December 1994) and evo. Sources disagree on how many Stratos were built, so the number is left out. Figures of the game itself come from the car files.
 /// </summary>
 public sealed record CarStory(string Line, string[] Story, (string year, string what, string who)[] Wins, string Tally, string Engine, string Drive, string Listen)
 {
@@ -46,5 +46,17 @@ public sealed record CarStory(string Line, string[] Story, (string year, string 
             ],
             "3 WRC wins in 1998", "4-cylinder boxer, 2 litres, turbo", "all four wheels, three active differentials",
             "A boxer throbs unevenly. Off the throttle the anti-lag keeps burning fuel in the exhaust, so that the turbo never sleeps."),
+        ["106"] = new("Small, light and flat out",
+            [
+                "In 1993 Peugeot made a successor to the 205 Rallye for the class up to 1.3 litres: an engine of 1,294 cc that loves to rev, short gears, white steel wheels, red carpets, and little else. The FIA accepted it in January 1994.",
+                "Group A allowed it a six-speed gearbox without synchronisers, larger brakes and a locking differential. What it can't do is win speed back that you gave away. Keep it rolling.",
+                "This is the works car with start number 27, in which Fabien Doenlen and Hervé Sauvage won class A5 on the 1994 Tour de Corse. It has 118 hp here, like one that was driven privately. The works car is said to have had 130.",
+            ],
+            [
+                ("1994", "Tour de Corse, first in class A5", "Doenlen, Sauvage"), ("1994", "Catalunya, sixth overall", "Azcona, Billmaier"), ("94-96", "Italian touring cars, class N7 each year", "106 Rallye drivers"),
+                ("1997", "Florival, first in class N1 in his first rally", "Sébastien Loeb"),
+            ],
+            "13th overall in Corsica, with 1.3 litres", "4 cylinders, 1.3 litres, 8 valves, across the nose", "front wheels, plate-type locking differential",
+            "The smallest engine here works the hardest. It wakes up above 5,000 rpm and sings to 8,300. Lift off, and it crackles."),
     };
 }

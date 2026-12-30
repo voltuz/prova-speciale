@@ -1,5 +1,5 @@
 """Lays a car over the photos it was measured from, through the same cameras. Run with Blender, after build and paint scripts:
-     blender -b --factory-startup -P tools/match_photos.py -- impreza|delta|stratos [folder]
+     blender -b --factory-startup -P tools/match_photos.py -- impreza|delta|stratos|106 [folder]
 Writes for each photo <name>_outline.png (the car's edges in red on the photo) and <name>_pair.png (photo above, car below), by
 default into reference/<car>/match. Photos and pictures stay on this computer. The cameras come from points of the car seen in
 several photos, solved together with the places of the points: reference/tests/solve.py, with the points in <car>_points.py.
@@ -30,12 +30,21 @@ PHOTOS = {
         "1103850": ((0.0969, 0.8739, 8.2684), -0.7807, -0.7442, 0.4130, 3160.4, (215, 300, 1360, 980), 1.4, "tarmac", 0.300, 0.300),
         "1103607": ((1.7917, 1.1452, -22.7601), 184.0093, -0.9607, -0.3157, 11315.8, (320, 240, 1310, 860), 1.5, "tarmac", 0.310, 0.300),
     },
+    "106": {                                             # DROP is .050: these cameras saw road cars, so all heights are lowered with the car
+        "1995_Peugeot_106_Rallye": ((-1.9926, 1.4668, -1.7798), 140.2913, -17.4625, -2.5696, 3724.4, (230, 300, 3520, 2560), 0.55, "tarmac", 0.281, 0.247),
+        "1995_Peugeot_106_Rallye_2": ((-3.0121, 1.3902, 5.5803), 37.4479, -9.6607, 0.2071, 5273.4, (320, 320, 3480, 2160), 0.55, "tarmac", 0.291, 0.245),
+        "Peugeot_106_Rallye_5039181879": ((1.7265, 1.1256, -2.0579), 213.5123, -9.3082, 0.3679, 3664.4, (440, 580, 3580, 2620), 0.55, "tarmac", 0.265, 0.170),
+        "Peugeot_106_Rallye_5039182701": ((2.1355, 1.1398, 4.2083), -39.5660, -8.7708, 0.8604, 3611.2, (260, 640, 3420, 2660), 0.55, "tarmac", 0.271, 0.224),
+        "Peugeot_106_Dess_Gianclaudio": ((-4.3956, 2.5415, -0.6144), 111.0511, -23.4153, 2.2459, 2267.8, (120, 280, 1830, 1190), 1, "tarmac", 0.281, 0.262),
+        "31_Antonello_Nurra_Peugeot_106_Rallye_4": ((-3.5748, 1.2809, 2.9534), 65.1136, -12.3905, -0.3379, 1873.4, (50, 40, 1860, 930), 1, "tarmac", 0.294, 0.217),
+    },
 }
 # Car: script, livery, textured materials, wheel sets (function, arguments, width, radius, track front and rear), wheelbase, colours of the picture,
 # then, if it has them, a part laid on the body and another wheel for the back (function, arguments, width)
 CARS = {
     "impreza": ("build_impreza", "livery_555.png", ("paint", "lens", "taillens"), dict(tarmac=("wheel", (), .225, .325, 1.53, 1.53), gravel=("wheel", (.645,), .19, .32, 1.50, 1.50)), 2.52, dict(rim=(.72, .45, .12), seam=(.01, .015, .05))),
     "delta": ("build_delta", "livery_martini.png", ("paint", "lens", "taillens"), dict(tarmac=("wheel", (), .235, .315, 1.54, 1.53)), 2.48, dict(rim=(.9, .9, .88))),
+    "106": ("build_106", "livery_106.png", ("paint", "lens", "taillens"), dict(tarmac=("wheel", (), .165, .285, 1.415, 1.345)), 2.385, dict(rim=(.92, .92, .90), belt=(.8, .1, .1))),
     "stratos": ("build_stratos", "livery_alitalia.png", ("paint", "lens", "taillens"), dict(tarmac=("wheel", (), .225, .304, 1.43, 1.46)), 2.18, {}, "cover", ("wheel", (True,), .285)),
 }
 

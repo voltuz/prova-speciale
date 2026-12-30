@@ -23,12 +23,15 @@ game hills 110 --check --replay --track colle_della_ronda
 mkdir "$OUT/saved"; game menu 170 --check-menu "$(cygpath -m "$OUT/saved")"
 game delta4 110 --check --car delta --track colle_della_ronda
 game impreza4 110 --check --car impreza --track colle_della_ronda
+game peugeot4 110 --check --car 106 --track colle_della_ronda
 game coast 60 --check --replay --track costa_dei_corvi --hour 22
 game stage 60 --check --replay --track passo_del_falco
 game impreza2 60 --check --replay --car impreza --track passo_del_falco
+game peugeot2 60 --check --replay --car 106 --track passo_del_falco
 game ghost2 90 --check-ghost --track colle_della_ronda
 game delta3 60 --check --car delta --track costa_dei_corvi
 game impreza3 60 --check --car impreza --track costa_dei_corvi
+game peugeot3 60 --check --car 106 --track costa_dei_corvi
 game delta2 60 --check --car delta --track passo_del_falco
 { physics > "$OUT/physics.txt" 2>&1 || echo physics >> "$OUT/failed"; } & RUNNING=$((RUNNING + 1))
 game switch 60 --check-switch
@@ -37,13 +40,14 @@ game lap 60 --check --trace
 game lap2 60 --check --tyres tarmac
 game delta1 60 --check --car delta
 game impreza1 60 --check --car impreza
+game peugeot1 60 --check --car 106
 game keys 60 --check-input
 game pad 60 --check-pad
 [ "$1" = shots ] && (APPDATA="$PLAYER" timeout 60 "$GODOT" --fixed-fps 60 --disable-vsync --path game -- --check --shots "$2" > "$OUT/shots.txt" 2>&1) &
 [ "$1" = shots ] && (APPDATA="$PLAYER" timeout 40 "$GODOT" --path game -- --check-input --realtime > "$OUT/sound.txt" 2>&1) &
 wait
 grep -E 'FAIL|passed|error|warning' "$OUT/physics.txt"
-grep -E 'CHECK|SWITCH|GHOST|ERROR|Exception' "$OUT/lap.txt" "$OUT/lap2.txt" "$OUT/stage.txt" "$OUT/switch.txt" "$OUT/ghost.txt" "$OUT/ghost2.txt" "$OUT/coast.txt" "$OUT/hills.txt" "$OUT"/delta?.txt "$OUT"/impreza?.txt -h | sort -u | head -99
+grep -E 'CHECK|SWITCH|GHOST|ERROR|Exception' "$OUT/lap.txt" "$OUT/lap2.txt" "$OUT/stage.txt" "$OUT/switch.txt" "$OUT/ghost.txt" "$OUT/ghost2.txt" "$OUT/coast.txt" "$OUT/hills.txt" "$OUT"/delta?.txt "$OUT"/impreza?.txt "$OUT"/peugeot?.txt -h | sort -u | head -99
 grep -hE 'INPUT|PAD|ERROR|Exception' "$OUT/keys.txt" "$OUT/pad.txt" | sort -u | head -99
 grep -hE 'MENU|ERROR|Exception' "$OUT/menu.txt" | sort -u | head -99
 [ -f "$OUT/shots.txt" ] && grep -hE 'gaps in|starts silent' "$OUT/sound.txt"

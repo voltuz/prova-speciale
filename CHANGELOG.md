@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.0 (2026-12-30)
+- **New car: Peugeot 106 Rallye 1.3, Group A.** The works car with start number 27 that won class A5 on the 1994 Tour de Corse, with Doenlen and Sauvage. Its body is measured from six photos and the FIA form.
+- **Fenders:** the plastic wing extensions of the Rallye, with their raised edge, traced from the photos.
+- **The first front-wheel drive:** 118 hp, 960 kg with the crew, six short gears and 8,300 rpm. More throttle in a bend pushes it wide, lifting off turns it in, and in tight corners the inner rear wheel hangs in the air. 0 to 100 km/h takes 7.7 seconds on tarmac, top speed is 166 km/h. Keep it rolling.
+- **Sound:** a small four-cylinder engine without a turbo, which rasps and crackles when you lift off.
+- **Cabin:** the dashboard of the road car with the instrument panel and switch board of the works car, a bare painted shell and a roll cage. In the showroom you can read its story.
+
 ## 0.24.0 (2026-12-30)
 - **Pedals on screen:** three bars at the bottom right, left of the gear, show how far clutch (blue), brake (red) and throttle (green) are pressed, with triggers, pedals or keys. They show your foot, not what ABS or traction control make of it. The automatic clutch moves its bar too. In replays they move as you drove.
 

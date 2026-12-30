@@ -302,7 +302,7 @@ public sealed class Vehicle
         var teeth = Spec.GearTeeth;
         sound.GearTeethPerRev = teeth[Math.Clamp(Gear, 1, teeth.Length) - 1] / Spec.DropGear;
         // The Stratos has a drop gear on the crank; a gearbox without one is followed by the pinion of the final drive.
-        sound.DropTeethPerRev = Spec.AllWheelDrive ? Spec.DropTeeth / Spec.Gears[Math.Clamp(Gear, 1, Spec.Gears.Length) - 1] : Spec.DropTeeth;
+        sound.DropTeethPerRev = Spec.DrivesFront ? Spec.DropTeeth / Spec.Gears[Math.Clamp(Gear, 1, Spec.Gears.Length) - 1] : Spec.DropTeeth;
         sound.Boost = Boost;
         sound.AntiLag = Throttle < 0.25f || Shifting ? AntiLagWork(Rpm) : 0; // worked out here, so a replay has it too
         sound.Rpm = Rpm;
@@ -422,7 +422,9 @@ public sealed class Vehicle
                 // With the clutch down, as on the start line, the engine turns freely and its revs say nothing about the wheels.
                 float revs = ClutchGrip > 0.5f ? Rpm : 0;
                 _overRevTimer = revs > Spec.ShiftUpRpm - (_overRevTimer > 0 ? 700 : 0) ? _overRevTimer + dt : 0;
-                bool spinning = _overRevTimer > 0.35f;
+                // Spinning wheels are a reason for the next gear if the engine is strong enough to pull it, or nearly fast enough. A small one
+                // would fall off its revs and come straight back.
+                bool spinning = _overRevTimer > 0.35f && (rpm > Spec.ShiftUpRpm * 0.6f || Strong(Gear + 1));
                 bool overRev = revs > Spec.ShiftUpRpm && rpm > Spec.ShiftUpRpm * 0.72f;
                 if (Gear < Spec.Gears.Length && (rpm > Spec.ShiftUpRpm || overRev || spinning))
                 {
@@ -452,7 +454,7 @@ public sealed class Vehicle
         if (Assists.Traction > 0 && Gear != 0)
         {
             float tyreSlip = 0;
-            for (int i = Spec.AllWheelDrive ? 0 : 2; i < 4; i++)
+            for (int i = Spec.DrivesFront ? 0 : 2; i < (Spec.FrontWheelDrive ? 2 : 4); i++)
             {
                 var w = Wheels[i];
                 if (w.Grounded && w.SlipX * Gear > 0.15f) tyreSlip = MathF.Max(tyreSlip, w.SlipTotal);
@@ -478,7 +480,9 @@ public sealed class Vehicle
             ClutchGrip = (1 - Math.Clamp(input.ClutchPedal, 0, 1)) * Math.Clamp((Rpm - 450) / 350, 0, 1);
             return;
         }
-        if (_shiftTimer > 0 || Gear == 0 || input.Handbrake > 0.5f) { ClutchGrip = 0; return; }
+        // The handbrake locks the driven wheels of the other cars, so the clutch has to open. With front-wheel drive the engine goes on pulling
+        // through a hairpin, and only a car that is held in its place needs the clutch.
+        if (_shiftTimer > 0 || Gear == 0 || input.Handbrake > 0.5f && (!Spec.FrontWheelDrive || _roadSpeed < 2)) { ClutchGrip = 0; return; }
         float shaft = wheelRpm * MathF.Abs(Spec.Ratio(Gear));
         float lo = Spec.IdleRpm * 1.15f, hi = 2600 + 2600 * Throttle;
         if (Spec.Turbo)
@@ -488,6 +492,14 @@ public sealed class Vehicle
         }
         float slip = Smooth((Rpm - lo) / (hi - lo));
         ClutchGrip = MathF.Max(slip, Smooth((shaft - 1500) / 1500));
+    }
+
+    /// <summary>Whether the engine can overcome the grip of the driven wheels in this gear.</summary>
+    bool Strong(int gear)
+    {
+        if (gear > Spec.Gears.Length) return false;
+        float grip = 0; for (int i = Spec.DrivesFront ? 0 : 2; i < (Spec.FrontWheelDrive ? 2 : 4); i++) grip += Spec.On(Wheels[i].Surface).Mu * Wheels[i].Load;
+        return Spec.PeakTorque * Spec.Ratio(gear) * Spec.DriveEfficiency / Spec.WheelRadius > grip * 1.1f;
     }
 
     static float Smooth(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
@@ -530,6 +542,7 @@ public sealed class Vehicle
     /// <summary>
     /// Engine to four wheels: clutch, centre differential with its fixed split and coupling, then one differential per axle.
     /// The centre is an epicyclic gear, so its input turns at the axle speeds weighted by their share of the torque.
+    /// With a front share of 1 that leaves the front differential alone: the rear wheels get nothing and roll freely.
     /// </summary>
     void DriveAll(float h, float ratio, in CarInput input)
     {
@@ -595,9 +608,9 @@ public sealed class Vehicle
             // Engine
             float rpm = Rpm;
             if (!IgnitionCut && rpm > Spec.LimiterRpm) { IgnitionCut = true; _limiterTimer = 0.080f; }
-            float drag = (20 + rpm * 0.0070f) * (1 - Throttle);
+            float friction = (20 + rpm * 0.0070f) * Spec.EngineDrag, drag = friction * (1 - Throttle);
             if (Spec.AntiLag > 0) drag *= 1 - Spec.AntiLagPush * AntiLagWork(rpm);
-            float te = IgnitionCut ? -(20 + rpm * 0.0070f) : FullTorque(rpm) * Throttle - drag;
+            float te = IgnitionCut ? -friction : FullTorque(rpm) * Throttle - drag;
             if (rpm < Spec.IdleRpm) te += (Spec.IdleRpm - rpm) * 0.25f + drag;
             EngineOmega = MathF.Max(0, EngineOmega + te / ie * h);
 
@@ -609,7 +622,7 @@ public sealed class Vehicle
 
             // Clutch and gears: an impulse that locks the two sides, limited by what the clutch can hold.
             float carried = 0;
-            if (Spec.AllWheelDrive) DriveAll(h, ratio, input);
+            if (Spec.DrivesFront) DriveAll(h, ratio, input);
             else if (ratio != 0 && ClutchGrip > 0)
             {
                 float rel = EngineOmega - ratio * (rl.Omega + rr.Omega) / 2;
@@ -624,7 +637,7 @@ public sealed class Vehicle
             }
 
             // Plate-type limited-slip differential
-            if (!Spec.AllWheelDrive)
+            if (!Spec.DrivesFront)
             {
                 float cap = (Spec.DiffPreload + Spec.DiffLock * carried) * h;
                 float j = Math.Clamp((rl.Omega - rr.Omega) * iw / 2, -cap, cap);

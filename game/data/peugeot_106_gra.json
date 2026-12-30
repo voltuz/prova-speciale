@@ -1,0 +1,119 @@
+{
+  // Peugeot 106 Rallye 1.3, Group A (class A5). Looks: the works car number 27 of Doenlen and Sauvage, first in A5 on the 1994 Tour de Corse.
+  // [S] = sourced from FIA homologation form A-5505, in force from 1 January 1994 (page of the form, extension given)
+  // [W] = published elsewhere: tech-racingcars.wikidot.com (Peugeot 106 S1 Rally) unless named
+  // [E] = my estimate, free to tune for feel
+  "name": "Peugeot 106 Rallye Gr.A",
+
+  "mass": 960,               // [W] 785 kg, + [E] crew 150 kg and 25 kg fuel, counted as for the other cars
+  "frontWeight": 0.62,       // [E] engine and gearbox across the nose, nothing heavy behind but the tank and the spare wheel
+  "cgHeight": 0.49,          // [E] above ground on the tarmac setup; rideHeight in each setup adds to it
+  "inertiaPitch": 1080,      // [E]
+  "inertiaYaw": 1050,        // [E] short, but its weight sits at the end
+  "inertiaRoll": 300,        // [E]
+
+  "wheelbase": 2.385,        // [S p2]
+  "trackFront": 1.415,       // [W] body 1.619 m wide at the front axle and 1.583 m at the rear [S p2]
+  "trackRear": 1.345,        // [W]
+
+  // Pivots of the right-hand wheels, explained in stratos_gr4.json. No dimensions in the form, so every position is [E].
+  // Front [S p15 photo T, 05/04 VO photos 1, 2, 4]: strut and a lower wishbone, as on the Group A car, where it replaces the road car's
+  // arm and roll bar. The steering axis runs close to the middle of the wheel, or the engine would turn the steering.
+  // Rear [S p15 photo U, 04/03 VO photo 6]: trailing arms on a tube across the car, with torsion bars. An arm is a hinge about that tube.
+  // Rods from two spots on the hinge to the wheel carrier keep their lengths while it turns, so five of them are the arm: the wheel
+  // neither steers nor leans against the car as it moves, and leans with it in a bend.
+  "front": {
+    "hub": 0.285,
+    "links": [
+      [[0.345, 0.176, -0.010], [0.689, 0.168, -0.009]],  // lower wishbone, cross leg
+      [[0.370, 0.172, 0.270], [0.689, 0.168, -0.009]]    // and the leg that runs back
+    ],
+    "tie": [[0.296, 0.240, 0.125], [0.655, 0.239, 0.130]],
+    "strut": [[0.555, 0.760, 0.028], [0.618, 0.350, 0.005]]
+  },
+  "rear": {
+    "hub": 0.285,
+    "links": [
+      [[0.300, 0.250, -0.360], [0.640, 0.180, 0.000]],
+      [[0.590, 0.250, -0.360], [0.640, 0.180, 0.000]],
+      [[0.300, 0.250, -0.360], [0.600, 0.340, 0.020]],
+      [[0.590, 0.250, -0.360], [0.600, 0.340, 0.020]],
+      [[0.300, 0.250, -0.360], [0.640, 0.270, 0.090]]
+    ]
+  },
+
+  "maxSteerDeg": 35,         // [E]
+  "steerTurns": 2.25,        // [W] the quickest rack on p20 is 14.6:1
+  "steerLag": 0.030,         // [E] as on the Delta
+  "powerSteering": 0.62,     // [S 04/03 VO photos 28, 29 and 05/04 VO photo 8] hydraulic, homologated for the rally car; the road car has none [S p17]. Share [E]
+
+  "handbrake": 1250,         // [S 05/04 VO photo 15] hydraulic, on the tunnel, on the rear discs; [E] torque. The road car's works through a cable [S p17]
+
+  // 118 hp at 7600 rpm: what the seller of a real A5 car gives for its engine (gotothegrid.com, ad 4832). Other A5 cars are advertised with
+  // 132 to 135 hp. For the works car [W] has 130 hp at 7500 rpm and 140 Nm at 4000: to get that, multiply every torque by 1.10.
+  // Shape [E]: one camshaft, eight valves, 12:1 compression [W]; little below 3500 rpm.
+  "torque": [[0,50],[1000,60],[2000,80],[3000,97],[4000,111],[5000,121],[5600,124.5],[6200,123],[7000,117],[7600,110.6],[8000,103.5],[8400,94],[8800,80]],
+  "idleRpm": 1200,           // [E]
+  "limiterRpm": 8300,        // [E] sellers of A5 cars give their peaks at 7700 to 8400 rpm
+  "shiftUpRpm": 7900,        // [E]
+  "engineInertia": 0.085,    // [E] flywheel of 3.5 kg at least [S p4]
+  "engineDrag": 0.50,        // [E] 1294 cc [S p1] against the 2 to 2.4 litres of the others
+  "clutchTorque": 260,       // [E]
+  "engine": "I4 na",
+
+  "gears": [2.636, 2.083, 1.667, 1.350, 1.150, 1.043], // [S 07/06 VO] six-speed box, without synchronisers
+  "gearTeeth": [11, 12, 15, 20, 20, 23], "dropTeeth": 12, // [S] same page, and the final drive pinion
+  "reverse": 3.333,          // [S] 40/12
+  "dropGear": 1.0,
+  "finalDrive": 5.083,       // [S p20] 61/12, one of 24 listed; the choice is [E]: 168 km/h at the limiter
+  "driveEfficiency": 0.90,   // [E] gearbox across the car, no bevel gears
+
+  // Front-wheel drive: all of it goes through the plate-type differential between the front wheels. 40% lock [W]: the wheels may differ by
+  // 40% of the torque, and that is twice what the plates carry.
+  "frontShare": 1.0,
+  "frontDiffPreload": 30,    // [E]
+  "frontDiffLock": 0.20,     // [W]
+
+  "dragArea": 0.62,          // [E] m2, Cx 0.34 [W]
+  "downforceFront": 0.01,    // [E]
+  "downforceRear": 0.03,     // [E] only the lip of the tailgate
+
+  // One complete setup per surface, as for the other cars. All grip, spring and damper values are [E].
+  // Rear springs and bar are stiff for the little weight they carry, as on every front-drive rally car: the inner rear wheel lifts, the front
+  // ones stay on the road and the tail comes round. A bar for the rear is in [S 05/04 VO photo 19].
+  // Brakes, Nm per wheel: front wheels lock just before the rears. Discs [S 07/06 VO]: 281 mm with four pistons in front, 224 mm behind; a
+  // regulator with a screw on the cabin floor sets the rear ones [S 04/03 VO photo 23].
+  "setups": {
+    "tarmac": {
+      "tyre": "Tarmac",
+      "widthFront": 0.170, "widthRear": 0.170,   // [E] 16/57-14 on 6 inch wheels. The form allows 14 inches [S p16], [W] has 14 and 15
+      "wheelRadius": 0.285,                      // [E]
+      "wheelInertia": 0.80, "relaxX": 0.09, "relaxY": 0.22,
+      "gripFront": 1.00, "gripRear": 1.00, "stiffRear": 1.20,
+      "grip": { "tarmac": [1.27, 0.10, 0.13, 0.80], "gravel": [0.58, 0.20, 0.22, 0.86], "grass": [0.52, 0.16, 0.18, 0.90] },
+      "camberThrust": 0.10, "camberBest": 3.0, "camberLoss": 0.22,
+      "camberFront": -2.8, "camberRear": -1.4, "toeFront": 0.0, "toeRear": 0.05,
+      "rideHeight": 0.0, "bumpTravel": 0.08, "droopTravel": 0.08,
+      "springFront": 34000, "springRear": 30000,
+      "bumpFront": 2100, "bumpRear": 1500, "reboundFront": 3400, "reboundRear": 2500,
+      "antirollFront": 5000, "antirollRear": 22000,
+      "brakeFront": 2030, "brakeRear": 380
+    },
+    "gravel": {
+      "tyre": "Gravel",
+      "widthFront": 0.155, "widthRear": 0.155,   // [E] 14 inch
+      "wheelRadius": 0.290,                      // [E]
+      "wheelInertia": 0.90, "relaxX": 0.17, "relaxY": 0.35,
+      "gripFront": 1.01, "gripRear": 1.01, "stiffRear": 1.20,
+      "grip": { "tarmac": [0.96, 0.13, 0.17, 0.84], "gravel": [0.79, 0.22, 0.24, 0.94], "grass": [0.55, 0.22, 0.25, 0.90] },
+      "camberThrust": 0.08, "camberBest": 2.0, "camberLoss": 0.18,
+      "camberFront": -1.2, "camberRear": -0.8, "toeFront": 0.0, "toeRear": 0.05,
+      "hubDrop": 0.035,                          // [E] as on the Delta
+      "rideHeight": 0.06, "bumpTravel": 0.15, "droopTravel": 0.13,
+      "springFront": 17500, "springRear": 14500,
+      "bumpFront": 1450, "bumpRear": 1050, "reboundFront": 2350, "reboundRear": 1750,
+      "antirollFront": 1500, "antirollRear": 9500,
+      "brakeFront": 1290, "brakeRear": 370
+    }
+  }
+}

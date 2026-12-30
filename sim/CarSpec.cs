@@ -78,6 +78,8 @@ public sealed class CarSpec
     public float LimiterRpm { get; set; }
     public float ShiftUpRpm { get; set; }
     public float EngineInertia { get; set; }
+    /// <summary>Friction and pumping of the engine against those of one with two to two and a half litres. A smaller one holds the car back less.</summary>
+    public float EngineDrag { get; set; } = 1;
     public float ClutchTorque { get; set; }
     public float[] Gears { get; set; } = [];
     public float Reverse { get; set; }
@@ -88,7 +90,7 @@ public sealed class CarSpec
     public float DiffPreload { get; set; }
     public float DiffLock { get; set; }
 
-    /// <summary>Share of the torque the centre differential sends to the front. 0 is rear-wheel drive.</summary>
+    /// <summary>Share of the torque that goes to the front: 0 is rear-wheel drive, 1 front-wheel drive, between them a centre differential.</summary>
     public float FrontShare { get; set; }
     public float FrontDiffPreload { get; set; }
     public float FrontDiffLock { get; set; }
@@ -98,7 +100,10 @@ public sealed class CarSpec
     public float CentreViscous { get; set; }
     /// <summary>Share of that left while the handbrake is pulled, so the rear wheels can lock.</summary>
     public float CentreHandbrake { get; set; } = 1;
-    public bool AllWheelDrive => FrontShare > 0;
+    public bool AllWheelDrive => FrontShare is > 0 and < 1;
+    public bool FrontWheelDrive => FrontShare >= 1;
+    /// <summary>The engine turns the front wheels, alone or together with the rear ones.</summary>
+    public bool DrivesFront => FrontShare > 0;
     /// <summary>Differentials that a computer presses together with oil: Nm added at full throttle, and at full braking. Empty = none.</summary>
     public float[] ActiveCentre { get; set; } = [];
     public float[] ActiveFront { get; set; } = [];
@@ -125,7 +130,7 @@ public sealed class CarSpec
     public float AntiLagRpm { get; set; }
     public float AntiLagPush { get; set; }
 
-    /// <summary>Which engine to synthesise: "V6", "I4 turbo" or "B4 turbo".</summary>
+    /// <summary>Which engine to synthesise: "V6", "I4 na", "I4 turbo" or "B4 turbo".</summary>
     public string Engine { get; set; } = "V6";
     /// <summary>Teeth of the driving gear for each speed, for the gear whine. The second is the pair behind them.</summary>
     public int[] GearTeeth { get; set; } = [];
@@ -186,6 +191,8 @@ public sealed class CarSpec
             throw new InvalidDataException($"Car file '{spec.Name}' has a turbo but not all of its values");
         if (new[] { spec.ActiveCentre, spec.ActiveFront, spec.ActiveRear }.Any(a => a.Length is not (0 or 2)) || spec.ActiveDiffs && (spec.ActiveLag <= 0 || !spec.AllWheelDrive))
             throw new InvalidDataException($"Car file '{spec.Name}': active differentials need four-wheel drive, two values each and activeLag");
+        if (spec.FrontShare is < 0 or > 1 || spec.FrontWheelDrive && spec.CentrePreload + spec.CentreViscous + spec.DiffPreload + spec.DiffLock > 0)
+            throw new InvalidDataException($"Car file '{spec.Name}': with front-wheel drive nothing may hold the rear wheels together or to the front ones");
         if (spec.AntiLag > 0 && (!spec.Turbo || spec.AntiLagRpm <= 0)) throw new InvalidDataException($"Car file '{spec.Name}': anti-lag needs a turbo and antiLagRpm");
         if (spec.GearTeeth.Length != spec.Gears.Length) throw new InvalidDataException($"Car file '{spec.Name}' needs one gearTeeth value per gear");
         if (spec.Front == null || spec.Rear == null) throw new InvalidDataException($"Car file '{spec.Name}' needs the pivots of both axles, front and rear");
