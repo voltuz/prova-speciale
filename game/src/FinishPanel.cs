@@ -42,7 +42,7 @@ public partial class FinishPanel : MenuBase
             Add(new ButtonRow($"Next stage: {next.Title}", () => Next(_tyres), mark: "flag"));
             Add(new ButtonRow("Watch the replay", () => Watch(), mark: "replay"));
             Add(new ChoiceRow("Tyres", [.. Setups.Select(s => s.Capitalize())], Array.IndexOf(Setups, _tyres), i => _tyres = Setups[i], 60));
-            Add(new ButtonRow("Abandon the rally", () => Home(), confirm: "Really abandon it? Press again", mark: "home"));
+            Add(new ButtonRow("Abandon the rally", () => Home(), mark: "home"));
         }
         else
         {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.0 (2026-12-30)
+- **Pause menu:** Esc or Options now opens a menu of its own, with Continue, Restart the stage, Settings, Main menu and Quit the game. Beside it are the map with your place, the clock, the time to beat, car, tyres and local time. In a rally you can abandon it, but not start the stage again.
+- **Settings:** only settings now, without the stage and the buttons to drive and quit. Circle leads back to the pause menu, Options straight back to the car.
+- **Questions:** the game asks before you start a stage again, leave it, abandon a rally or quit, and says what would be lost. Cancel is selected.
+- **Automatic gearbox:** it waits in first gear on the start line, however you rev the engine. Before, it went back and forth between first and second, and the start could happen in second. It also no longer shifts up when you pull the handbrake with the throttle down.
+- **Fixed:** your settings could be lost after a new version, because a test on this PC saved its own over them. Tests can't save settings any more, and the first start of every new version keeps a copy of yours.
+
 ## 0.17.0 (2026-12-30)
 - **Show FPS:** a new line in the picture settings shows the frame rate in the top left corner, in the menus and while driving. It is off by default.
 - **Mouse:** it disappears after two still seconds of driving, and at once when you use a controller or a steering wheel, in the menus too. Moving it brings it back. A desk shaking from force feedback or a pedal that is never quite still makes no difference.

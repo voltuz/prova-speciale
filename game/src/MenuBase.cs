@@ -17,6 +17,11 @@ public abstract partial class MenuBase : PanelContainer
     protected virtual void Start() => Back();
     /// <summary>A screen that needs every press for itself, such as while setting a control, returns true.</summary>
     protected virtual bool Takes(InputEvent e) => false;
+    /// <summary>A question that has to be answered first. No other menu reacts while it is there.</summary>
+    protected static MenuBase? Modal;
+    bool Blocked => Modal != null && Modal != this;
+    /// <summary>The mouse selects rows by pointing. Only when it moves, so what appears under a resting mouse changes nothing.</summary>
+    protected virtual bool Hover => false;
     /// <summary>Seconds without reactions after the screen appears, for screens that pop up while driving.</summary>
     protected double Deaf;
 
@@ -80,6 +85,7 @@ public abstract partial class MenuBase : PanelContainer
     public override void _Process(double delta)
     {
         if (!Visible) return;
+        if (Blocked) { LetGo(); return; }
         if (Deaf > 0) { Deaf -= delta; return; }
         if (_held != Vector2I.Zero && (_repeat -= delta) <= 0) { _repeat = 0.085; Step(_held); }
     }
@@ -89,7 +95,12 @@ public abstract partial class MenuBase : PanelContainer
 
     public override void _Input(InputEvent e)
     {
-        if (!Visible || Deaf <= 0 && Takes(e)) return;
+        if (!Visible || Blocked || Deaf <= 0 && Takes(e)) return;
+        if (Hover && Deaf <= 0 && e is InputEventMouseMotion { ButtonMask: 0 } mouse && Rows.FirstOrDefault(r => r.GetGlobalRect().HasPoint(mouse.Position)) is { } under)
+        {
+            if (under != Focused) under.GrabFocus();
+            if (under.Point(mouse.Position - under.GlobalPosition)) MenuSound.Play(MenuSound.Kind.Move);
+        }
         // Wheels, pedals and levers never move a menu. Left alone, Godot would take a brake pedal for a stick and scroll with it.
         if (e is InputEventJoypadMotion a && (Deaf > 0 || !Prompts.IsGamepad(a.Device))) { GetViewport().SetInputAsHandled(); return; }
         if (Deaf > 0) return;

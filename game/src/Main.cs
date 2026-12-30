@@ -24,6 +24,7 @@ public partial class Main : Node3D
     bool _leaving;
     public FrontEnd? Front => _front;
     public Menu Menu => _menu;
+    public PauseMenu Pausing => _pause;
     public FinishPanel? Finish => _finish;
     public Replay? Replaying => _replay;
     public FpsMeter Fps { get; private set; } = null!;
@@ -40,7 +41,7 @@ public partial class Main : Node3D
     PlayerCar _car = null!;
     CarCamera _camera = null!;
     Hud _hud = null!;
-    Menu _menu = null!;
+    Menu _menu = null!; PauseMenu _pause = null!; CanvasLayer _ui = null!;
     Godot.Environment _env = null!;
     ShaderMaterial _post = null!;
     bool _checking;
@@ -81,7 +82,7 @@ public partial class Main : Node3D
         if (menus) MenuCheck.Current = this;
         if (_settings.Maximized && GetWindow().Mode == Window.ModeEnum.Windowed) GetWindow().Mode = Window.ModeEnum.Maximized;
         var ui = new CanvasLayer { Layer = 1 };
-        AddChild(ui);
+        AddChild(ui); _ui = ui;
         _post = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/post.gdshader") };
         var rect = new ColorRect { Material = _post, MouseFilter = Control.MouseFilterEnum.Ignore };
         ui.AddChild(rect);
@@ -120,15 +121,9 @@ public partial class Main : Node3D
             }
         }
 
-        bool rally = _rally != null;
-        _menu = new Menu { Settings = _settings, Ffb = _ffb, Changed = Apply, Resume = () => Pause(false), Visible = false };
-        _menu.Stage = rally
-            ? [new ButtonRow("Continue", () => Pause(false), mark: "drive"), new ButtonRow("Abandon the rally", Home, confirm: "Really abandon the rally? Press again", mark: "home")]
-            : [new ButtonRow("Continue", () => Pause(false), mark: "drive"), new ButtonRow(_run != null ? "Restart the stage" : "Back to the start", () => { Pause(false); Restart(); }, mark: "restart"), new ButtonRow("Main menu", Home, mark: "home")];
-        _menu.StageNote = rally ? "{Reset car} puts you back on the road; the clock keeps running. Stages can't be restarted during a rally."
-            : _run != null ? "Hold handbrake and clutch on the start line, and the five second countdown begins. {Reset car} puts you back on the road; the clock keeps running. Your best run is saved and can drive along as a blue ghost."
-            : "No clock here. {Reset car} puts you back on the road.";
-        _menu.Place = Whereabouts;
+        _menu = new Menu { Settings = _settings, Ffb = _ffb, Changed = Apply, Resume = () => { _menu.Visible = false; _pause.Visible = true; }, Drive = () => Pause(false), Visible = false };
+        _pause = new PauseMenu { Resume = () => Pause(false), Place = Whereabouts, Visible = false };
+        ui.AddChild(_pause);
         ui.AddChild(_menu);
 
         Apply();
@@ -141,7 +136,7 @@ public partial class Main : Node3D
         }
         if (ghost && _run != null) AddChild(new GhostCheck(_run, _car, _camera));
         if (lap) AddChild(new CheckRun(this, _car, _world, _controls, _camera, _hud, _menu, _run));
-        if (pad) AddChild(new PadCheck(_menu, _settings, _hud));
+        if (pad) AddChild(new PadCheck(this, _menu, _settings, _hud));
         if (keys) AddChild(new InputCheck(_car, _camera, _menu, _settings, _ffb, (TestArea)_world));
     }
 
@@ -159,7 +154,7 @@ public partial class Main : Node3D
         _front = new FrontEnd
         {
             Settings = _settings, Room = room, Go = Drive, OpenSettings = () => { _front!.Visible = false; _menu.Visible = true; },
-            Quit = () => { _settings.Save(); GetTree().Quit(); }, OpenUpdates = () => { _menu.Tab = _menu.Tabs - 1; _menu.Inside = true; _front!.OpenSettings(); },
+            Quit = AskQuit, OpenUpdates = () => { _menu.Tab = _menu.Tabs - 1; _menu.Inside = true; _front!.OpenSettings(); },
         };
         _menu.Resume = () => { _menu.Visible = false; _front.Visible = true; _settings.Save(); };
         ui.AddChild(_front); ui.AddChild(_menu);
@@ -171,15 +166,17 @@ public partial class Main : Node3D
     /// <summary>For the pause menu: the place, how far along, the clock and what is being driven.</summary>
     void Whereabouts(CanvasItem c, Rect2 r)
     {
-        var s = Stages.Find(_session!.Track); var art = StageArt.Of(s); float x = r.Position.X + 14, w = r.Size.X - 28, y = r.Position.Y + 14; var p = _car.GlobalPosition;
+        var s = Stages.Find(_session!.Track); var art = StageArt.Of(s); float x = r.Position.X + 16, w = r.Size.X - 32, y = r.Position.Y + 16; var p = _car.GlobalPosition;
         float? done = _world is StageWorld stage ? Mathf.Clamp(stage.Route.At(stage.Route.Nearest(p.X, p.Z)) / stage.Route.Length, 0, 1) : null;
-        Look.Sign(c, new Rect2(x, y, 54, 34), s.Number); Look.Title(c, x + 64, y + 17, s.Name, Look.Fit(Look.Head, s.Name, 17, w - 66), Look.White); Look.Text(c, x + 64, y + 32, _rally != null ? $"Rally, stage {Array.IndexOf(_rally.Route, s) + 1} of {_rally.Route.Length}" : _session.Mode == Mode.Free ? "Free drive" : "Time trial", 11, Look.Gold);
-        art.Map(c, new Rect2(x + 4, y + 50, w - 8, 150), 2.6f, done); if (!art.Loop) art.Profile(c, new Rect2(x, y + 212, w, 34), done);
-        float f = y + 272, half = w / 2; Look.Fact(c, x, f, "length", done is { } d ? $"{d * art.Length:F1} of {art.Length:F1} km" : $"{art.Length:F1} km", done != null ? "driven" : "loop", 20); if (_run != null) Look.Fact(c, x, f + 32, "trial", StageRun.Format(_run.Clock), "on the clock", 20); Look.Fact(c, x + half + 8, f + 32, SkyRow.Light(s.Sky, (float)_sky.Hour % 24).icon, Daylight.Clock((float)_sky.Hour), "local time", 20);
-        Look.Fact(c, x, f + 64, "car", _car.Info.Name, "car", 20); Look.Fact(c, x + half + 8, f + 64, _car.Setup, _car.Setup.Capitalize(), "tyres", 20);
+        Look.Sign(c, new Rect2(x, y, 60, 38), s.Number); Look.Title(c, x + 72, y + 19, s.Name, Look.Fit(Look.Head, s.Name, 23, w - 74), Look.White); Look.Text(c, x + 72, y + 36, _rally != null ? $"Rally, stage {Array.IndexOf(_rally.Route, s) + 1} of {_rally.Route.Length}" : _session.Mode == Mode.Free ? "Free drive" : "Time trial", 12, Look.Gold);
+        float side = Mathf.Clamp(w * 0.42f, 170, 230), wide = w - side - 18; bool hills = !art.Loop; art.Map(c, new Rect2(x + 6, y + 56, wide - 12, hills ? 164 : 224), 2.8f, done); if (hills) art.Profile(c, new Rect2(x, y + 234, wide, 44), done);
+        float fx = x + wide + 18, f = y + 68; void Fact(string icon, string value, string name) { Look.Fact(c, fx, f, icon, value, name, 22); f += 37; }
+        Fact("length", done is { } d ? $"{d * art.Length:F1} of {art.Length:F1} km" : $"{art.Length:F1} km", done != null ? "driven" : "loop");
+        if (_run != null) { Fact("trial", StageRun.Format(_run.Clock), "on the clock"); Fact("best", _run.Best is { } b ? StageRun.Format(b.Time) : "no time yet", "to beat"); }
+        Fact("car", _car.Info.Name, "car"); Fact(_car.Setup, _car.Setup.Capitalize(), "tyres"); Fact(SkyRow.Light(s.Sky, (float)_sky.Hour % 24).icon, Daylight.Clock((float)_sky.Hour), "local time");
     }
 
-    static Settings DefaultSettings() => new() { Bindings = Controls.Defaults() };
+    static Settings DefaultSettings() => new() { Bindings = Controls.Defaults(), Temporary = true };
 
     void Apply()
     {
@@ -197,11 +194,40 @@ public partial class Main : Node3D
     {
         GetTree().Paused = on;
         if (_finish != null) _finish.Visible = !on;
-        _menu.Visible = on;
+        _menu.Visible = false; if (on) FillPause(); _pause.Visible = on; _hud.Visible = !on && _finish == null;
         if (on) { _ffb.Force = 0; return; }
         _controls.Settle();
         if (!_checking) _settings.Save();
     }
+
+    /// <summary>The lines of the pause menu for this moment: a rally can't be started again, and one that is over can't be abandoned.</summary>
+    void FillPause()
+    {
+        bool rally = Rallying is { Next: not null }, stage = _run != null; var rows = new List<TileRow> { new("Continue", "drive", () => Pause(false), "Back to the car") };
+        if (_rally == null) rows.Add(stage ? new("Restart the stage", "restart", AskRestart, "From the start line, with a new countdown") : new("Back to the start", "restart", () => { Pause(false); Restart(); }, "The car goes back to where it began"));
+        rows.Add(new("Settings", "settings", () => { _pause.Visible = false; _menu.Visible = true; }, "Driving helps, controls, picture and sound"));
+        rows.Add(rally ? new("Abandon the rally", "home", AskLeave, "Back to the main menu") : new("Main menu", "home", AskLeave, stage ? "Leave the stage" : "Leave the free drive"));
+        rows.Add(new("Quit the game", "quit", AskQuit, "Back to Windows"));
+        _pause.Fill(rally ? "{Reset car} puts you back on the road; the clock keeps running. Stages can't be restarted during a rally." : stage ? "{Reset car} puts you back on the road; the clock keeps running. Your best run is saved and can drive along as a blue ghost." : "No clock here. {Reset car} puts you back on the road.", [.. rows]);
+    }
+
+    // --- Questions before something is lost ---
+
+    void Ask(string title, string text, string yes, string icon, Action act) => _ui.AddChild(new Dialog(title, text, yes, icon, act));
+
+    /// <summary>What leaving now would cost.</summary>
+    string Lost => _rally is { Next: not null } ? "The rally ends here, without a total time. Finished stages stay on their leaderboards."
+        : _run is { State: StageRun.Phase.Running } ? "This run is not finished, so it will not be saved." : _run is { State: StageRun.Phase.Finished } ? "Your time is saved." : "";
+
+    void AskRestart() => Ask("RESTART THE STAGE?", _run is { State: StageRun.Phase.Running } ? "The clock goes back to zero. " + Lost : "You go back to the start line. " + Lost, "Restart", "restart", () => { Pause(false); Restart(); });
+    void AskLeave()
+    {
+        bool rally = Rallying is { Next: not null };
+        Ask(rally ? "ABANDON THE RALLY?" : _run != null ? "LEAVE THE STAGE?" : "LEAVE THE FREE DRIVE?", (rally ? "" : "You go back to the main menu. ") + Lost, rally ? "Abandon" : "Leave", "home", Home);
+    }
+    void AskQuit() => Ask("QUIT THE GAME?", (Lost == "" ? "Your settings and best times are saved." : Lost), "Quit", "quit", () => { if (!_checking) _settings.Save(); if (Quitting != null) Quitting(); else GetTree().Quit(); });
+    /// <summary>What happens instead of quitting. For the automatic check.</summary>
+    public static Action? Quitting;
 
     public override void _UnhandledInput(InputEvent e)
     {
@@ -258,7 +284,7 @@ public partial class Main : Node3D
         _leaving = true; _next = next; _ffb.Force = 0;
         if (!_checking) _settings.Save();
         GetTree().Paused = true;
-        _menu.Visible = false; if (_front != null) _front.Visible = false; if (_finish != null) _finish.Visible = false;
+        _menu.Visible = false; if (_session != null) _pause.Visible = false; if (_front != null) _front.Visible = false; if (_finish != null) _finish.Visible = false;
         var cover = new CanvasLayer { Layer = 2 }; AddChild(cover);
         if (next != null) cover.AddChild(new LoadingCard(next, _rally));
         else { var dark = new ColorRect { Color = Look.Ink }; cover.AddChild(dark); dark.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); }
@@ -277,7 +303,7 @@ public partial class Main : Node3D
         if (_leaving || run.State != StageRun.Phase.Finished || _finish != null) return; // already driving again
         _finish = new FinishPanel
         {
-            Run = run, Rally = rally, RallyPlace = place, RallyBoard = board, Setups = _car.Setups, Home = Home, Pause = () => Pause(true), Watch = Watch,
+            Run = run, Rally = rally, RallyPlace = place, RallyBoard = board, Setups = _car.Setups, Home = () => { if (rally is { Next: not null }) AskLeave(); else Home(); }, Pause = () => Pause(true), Watch = Watch,
             Again = () => { if (rally != null) { _rally = new Rally(rally.Start); Load(_session! with { Track = _rally.Route[0].Id, Tyres = _car.Setup, Hour = _rally.Hour }); } else Restart(); },
             Next = tyres => Load(new(Mode.Rally, rally!.Next!.Id, tyres, _car.Info.Id, rally.Hour)),
         };

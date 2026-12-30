@@ -104,16 +104,7 @@ public partial class FrontEnd : MenuBase
     }
     protected override void Start() => Focused?.Accept();
 
-    public override void _Input(InputEvent e)
-    {
-        // The mouse picks rows and cards by pointing. Only when it moves, so what appears under a resting mouse changes nothing.
-        if (Visible && e is InputEventMouseMotion { ButtonMask: 0 } m && Rows.FirstOrDefault(r => r.GetGlobalRect().HasPoint(m.Position)) is { } under)
-        {
-            if (under != Focused) under.GrabFocus();
-            if (under.Point(m.Position - under.GlobalPosition)) MenuSound.Play(MenuSound.Kind.Move);
-        }
-        base._Input(e);
-    }
+    protected override bool Hover => true;
 
     public override void _Process(double delta)
     {

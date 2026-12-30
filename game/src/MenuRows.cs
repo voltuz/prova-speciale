@@ -69,25 +69,16 @@ public abstract partial class MenuRow : PanelContainer
 public partial class ButtonRow : MenuRow
 {
     readonly Action _do;
-    readonly string _text;
-    readonly string? _confirm;
     readonly string _help;
     readonly Label _label;
-    bool _asked;
-    /// <param name="confirm">When given, the first press only shows this text and the second one acts.</param>
-    public ButtonRow(string text, Action action, bool centred = false, string? confirm = null, string help = "{Accept} select", string mark = "") : base("")
+    public ButtonRow(string text, Action action, bool centred = false, string help = "{Accept} select", string mark = "") : base("")
     {
         if (mark != "") Line.AddChild(new Mark(mark));
-        _do = action; _text = text; _confirm = confirm; _help = help;
+        _do = action; _help = help;
         Line.AddChild(_label = new Label { Text = text, SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = centred ? HorizontalAlignment.Center : HorizontalAlignment.Left });
-        FocusExited += () => { _asked = false; _label.Text = _text; };
     }
     public override string State => _label.Text;
-    public override void Accept()
-    {
-        if (_confirm != null && !_asked) { _asked = true; _label.Text = _confirm; return; }
-        _do();
-    }
+    public override void Accept() => _do();
     public override string Help => _help;
 }
 

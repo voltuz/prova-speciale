@@ -3,7 +3,7 @@ using Godot;
 namespace RallyGame;
 
 /// <summary>
-/// Pause menu, and the settings of the main menu: driving help, control bindings, wheel, picture and sound. See MenuRows.cs
+/// The settings, the same from the main menu and from the pause menu: driving help, control bindings, wheel, picture and sound. See MenuRows.cs
 /// for its lines and MenuBase.cs for moving around. It has three levels: the categories on the left, the rows of one, and one
 /// setting being changed. Accept goes in, Back goes out.
 /// </summary>
@@ -13,16 +13,12 @@ public partial class Menu : MenuBase
     public ForceFeedback Ffb = null!;
     public Action Changed = () => { };
     public Action Resume = () => { };
-    /// <summary>First tab: what to do with the drive that is going on. Empty in the main menu.</summary>
-    public MenuRow[] Stage = [];
-    public string StageNote = "";
+    /// <summary>Opened while driving. Then Options leads straight back to the car, and there are no updates, as the game restarts for them.</summary>
+    public Action? Drive;
 
     public static readonly string[] LevelNames = ["Off", "Low", "Medium", "Full"];
     static readonly string[] OnOff = ["Off", "On"];
     public static readonly string[] GhostNames = ["Off", "This car", "Any car"];
-
-    /// <summary>Draws where the player is on the stage, for the first tab.</summary>
-    public Action<CanvasItem, Rect2>? Place;
 
     TabContainer _tabs = null!;
     readonly List<List<MenuRow>> _pages = [];
@@ -32,13 +28,12 @@ public partial class Menu : MenuBase
     readonly Side _side = new(); readonly List<Category> _list = [];
     static readonly Dictionary<string, (string icon, string about)> Kinds = new()
     {
-        ["Stage"] = ("flag", "Go on, start again or leave."), ["Driving"] = ("helmet", "Gears, clutch, driving helps and the ghost."), ["Setup"] = ("wrench", "How the car is set up."), ["Controls"] = ("pad", "Keys, buttons, pedals and levers for every action."),
+        ["Driving"] = ("helmet", "Gears, clutch, driving helps and the ghost."), ["Setup"] = ("wrench", "How the car is set up."), ["Controls"] = ("pad", "Keys, buttons, pedals and levers for every action."),
         ["Wheel"] = ("drive", "How a steering wheel turns and how strongly it pulls."), ["Picture"] = ("picture", "Hints, spectators, and how much it looks like a PlayStation."), ["Sound"] = ("sound", "How loud everything is, and when the co-driver speaks."), ["Updates"] = ("update", "Looks for a newer version of the game."),
     };
     const float NameWide = 128;
     /// <summary>How the game came.</summary>
     static readonly Settings Standard = new();
-    bool Driven => Stage.Length > 0;
 
     public override void _Ready()
     {
@@ -56,13 +51,6 @@ public partial class Menu : MenuBase
             for (int i = 0; i < _list.Count; i++) Put(_list[i], x0, 68 + i * 44, tabs, 38); Put(_tabs, x0 + tabs + 14, 68, x1 - x0 - tabs - side - 28, 326); Put(bottom, x0 + tabs + 14, 404, x1 - x0 - tabs - side - 28, 34); Put(_side, x1 - side, 68, side, 370); Put(_help, 28, h - 31, w - 56, 24);
         }
         Resized += () => { Arrange(); back.QueueRedraw(); };
-
-        if (Driven)
-        {
-            var stage = Page("Stage");
-            foreach (var row in Stage) Row(stage, row);
-            Note(stage, StageNote);
-        }
 
         var driving = Page("Driving");
         Toggle(driving, "Automatic gears", s => s.AutoGears, v => Settings.AutoGears = v, "auto", "The car changes gear by itself. Off, you change with the buttons, the paddles or an H-shifter.");
@@ -112,17 +100,14 @@ public partial class Menu : MenuBase
         Slider(sound, "Co-driver", 0, 1, s => s.CoDriver, v => Settings.CoDriver = v, 0.05f, "voice", "How loud he reads the pace notes. All the way down turns him off.");
         Choice(sound, "Pace notes", ["Late", "Normal", "Early"], s => s.CallEarly, i => Settings.CallEarly = i, "note", "How long before a bend he calls it. He follows your speed in any case.");
 
-        if (!Driven) // never during a drive: the game restarts
+        if (Drive == null)
         {
             var updates = Page("Updates");
             Row(updates, new UpdateRow(() => { Settings.Save(); GetTree().Quit(); })); updates.AddChild(new UpdateNews());
         }
 
-        foreach (var (text, action) in Driven ? new (string, Action)[] { ("Drive", () => Resume()), ("Quit", () => { Settings.Save(); GetTree().Quit(); }) } : [("Back", () => Resume())])
-        {
-            var r = new ButtonRow(text, action, true) { SizeFlagsHorizontal = SizeFlags.ExpandFill, Icon = text == "Quit" ? "quit" : Driven ? "drive" : "back", About = text == "Quit" ? "Leaves the game. Your settings are saved." : Driven ? "Back to the car." : "Back to the main menu. Your settings are saved." };
-            _bottom.Add(r); bottom.AddChild(r);
-        }
+        var leave = new ButtonRow("Back", () => Resume(), true) { SizeFlagsHorizontal = SizeFlags.ExpandFill, Icon = "back", About = "Your settings are saved." };
+        _bottom.Add(leave); bottom.AddChild(leave);
 
         for (int i = 0; i < Tabs; i++) { var c = new Category(this, i, _tabs.GetTabTitle(i)); _list.Add(c); back.AddChild(c); }
 
@@ -145,9 +130,9 @@ public partial class Menu : MenuBase
         public override void _Ready() { MouseFilter = MouseFilterEnum.Ignore; Resized += QueueRedraw; }
         public override void _Draw()
         {
-            float w = Size.X, x0 = Mathf.Max(28, (w - 1240) / 2); DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.03f, 0.04f, 0.055f, Menu.Driven ? 0.72f : 0.62f)); DrawRect(new Rect2(0, 0, w, 56), new Color(0.047f, 0.055f, 0.075f, 0.9f)); Look.Stripes(this, 0, 0, w, 0.8f);
+            float w = Size.X, x0 = Mathf.Max(28, (w - 1240) / 2); DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.03f, 0.04f, 0.055f, Menu.Drive != null ? 0.72f : 0.62f)); DrawRect(new Rect2(0, 0, w, 56), new Color(0.047f, 0.055f, 0.075f, 0.9f)); Look.Stripes(this, 0, 0, w, 0.8f);
             var middle = new Rect2(Menu._tabs.Position, new(Menu._tabs.Size.X, 370)); DrawRect(middle.Grow(6), new Color(0.03f, 0.035f, 0.05f, 0.66f));
-            Icons.Draw(this, Menu.Driven ? "flag" : "settings", new(x0 + 15, 33), 28, Look.Gold); Look.Title(this, x0 + 40, 42, Menu.Driven ? "PAUSED" : "SETTINGS", 28, Look.White);
+            Icons.Draw(this, "settings", new(x0 + 15, 33), 28, Look.Gold); Look.Title(this, x0 + 40, 42, "SETTINGS", 28, Look.White);
             DrawRect(new Rect2(0, Size.Y - 34, w, 34), new Color(0.03f, 0.035f, 0.05f, 0.8f)); Look.Text(this, 0, Size.Y - 13, $"v{ProjectSettings.GetSetting("application/config/version")}", 12, Look.Faint, HorizontalAlignment.Right, w - 28);
         }
     }
@@ -185,7 +170,6 @@ public partial class Menu : MenuBase
         public override void _Draw()
         {
             var all = new Rect2(Vector2.Zero, Size); Look.Board(this, all, 0.86f);
-            if (Menu.Driven && Menu.Tab == 0 && Menu.Place != null) { Menu.Place(this, all); return; }
             if (_shown is not { } row || row.Icon == "") return;
             string name = row switch { BindingRow b => b.Action, ButtonRow b => b.State, _ => row.Title }; Look.Slant(this, new Rect2(16, 20, 84, 60), Look.Gold); Icons.Draw(this, row.Icon, new(58, 50), 42, Look.Ink);
             Look.Lines(this, 16, 108, name, Look.Fit(Look.Body, name, 17, Size.X * 1.7f), Look.White, Size.X - 32); float used = Look.Body.GetMultilineStringSize(name, HorizontalAlignment.Left, Size.X - 32, 17).Y;
@@ -244,7 +228,7 @@ public partial class Menu : MenuBase
         if (Within(at)) Rows[Mathf.PosMod(Rows.ToList().IndexOf(at) + by, Rows.Count)].GrabFocus();
         else
         {
-            // The categories from top to bottom, then the buttons below, and round again.
+            // The categories from top to bottom, then the button below, and round again.
             int i = Mathf.PosMod((at is Category c ? c.Number : Tabs) + by, Tabs + 1);
             if (i < Tabs) { Tab = i; _list[i].GrabFocus(); } else _bottom[0].GrabFocus();
         }
@@ -265,20 +249,19 @@ public partial class Menu : MenuBase
         else if (Focused is { } row && Within(row)) _list[Tab].GrabFocus();
         else Resume();
     }
-    protected override void Start() => Resume();
+    protected override void Start() => (Drive ?? Resume)();
 
     /// <summary>The bottom line: what the buttons do here.</summary>
     string Hints()
     {
         if (_capture != null) return Focused?.Help ?? "";
-        string leave = Driven ? "drive" : "back";
         return Focused switch
         {
-            Category => $"{{Accept}} open   {{Tabs}} categories   {{Back}} {leave}",
+            Category => "{Accept} open   {Tabs} categories   {Back} back",
             { Editing: true } r => (r is BindingRow ? r.Help : "{Change} change   {Reset} default") + "   {Back} done",
             { Edits: true } => "{Accept} change   {Reset} default   {Tabs} categories   {Back} back",
             { } r when Within(r) => r.Help + "   {Tabs} categories   {Back} back",
-            { } r => r.Help + $"   {{Back}} {leave}",
+            { } r => r.Help + "   {Back} back",
             _ => "{Accept} select",
         };
     }

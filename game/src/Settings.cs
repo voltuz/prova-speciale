@@ -75,6 +75,11 @@ public sealed class Settings
 
     public Dictionary<string, List<Binding>> Bindings { get; set; } = [];
 
+    /// <summary>The game that saved them last. When a newer one starts, it first keeps a copy of them.</summary>
+    public string Version { get; set; } = "";
+    /// <summary>Made up for an automatic check. They are never saved, whoever asks: the player's own would be lost.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Temporary { get; init; }
+
     /// <summary>Another place for the file, so a check can test saving without touching the player's settings.</summary>
     public static string? FileOverride;
     /// <summary>Another place for everything that is saved: settings, best times and leaderboards. For the menu check.</summary>
@@ -109,7 +114,7 @@ public sealed class Settings
         Settings s = new();
         try
         {
-            if (File.Exists(FilePath)) s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? s;
+            if (File.Exists(FilePath)) { s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? s; KeepCopy(s); }
         }
         catch (Exception e) when (e is JsonException or IOException)
         {
@@ -118,6 +123,7 @@ public sealed class Settings
             try { File.Copy(FilePath, FilePath + ".bad", true); } catch (IOException) { }
             s = new();
         }
+        s.Version = Now;
         if (s.CrowdOnRoad == false) s.InTheRoad = 0;
         s.CrowdOnRoad = null;
         foreach (var (name, list) in Controls.Defaults()) s.Bindings.TryAdd(name, list);
@@ -125,9 +131,20 @@ public sealed class Settings
         return s;
     }
 
+    /// <summary>Before a new version touches them, the settings as the old one left them stay beside the file, one copy for each version.</summary>
+    static void KeepCopy(Settings s)
+    {
+        if (s.Version == Now) return;
+        string old = string.Concat((s.Version == "" ? "earlier" : s.Version).Where(c => char.IsLetterOrDigit(c) || c == '.'));
+        try { File.Copy(FilePath, Path.Combine(Path.GetDirectoryName(FilePath)!, $"settings_{old}.json"), true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.PushWarning($"Settings could not be copied: {e.Message}"); }
+    }
+    static string Now => (string)ProjectSettings.GetSetting("application/config/version");
+
     public void Save()
     {
-        try { File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); }
-        catch (IOException e) { GD.PushWarning($"Settings could not be saved: {e.Message}"); }
+        if (Temporary) return;
+        // Written beside the file first, so that a crash in the middle never leaves half of it.
+        try { string made = FilePath + ".new"; File.WriteAllText(made, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); File.Move(made, FilePath, true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.PushWarning($"Settings could not be saved: {e.Message}"); }
     }
 }

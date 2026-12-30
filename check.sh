@@ -14,7 +14,9 @@ job() { # name, seconds it may take, command
     if [ $RUNNING -ge $CORES ]; then wait -n; else RUNNING=$((RUNNING + 1)); fi
     { NAME=$1; LIMIT=$2; shift 2; timeout "$LIMIT" "$@" > "$OUT/$NAME.txt" 2>&1 || echo "$NAME" >> "$OUT/failed"; } &
 }
-game() { NAME=$1; LIMIT=$2; shift 2; job "$NAME" "$LIMIT" "$GODOT" --headless --fixed-fps 60 --path game -- "$@"; }
+# With a data folder of their own, so that nothing a check does can reach the settings and times of the player.
+mkdir "$OUT/player"; PLAYER=$(cygpath -w "$OUT/player")
+game() { NAME=$1; LIMIT=$2; shift 2; job "$NAME" "$LIMIT" env APPDATA="$PLAYER" "$GODOT" --headless --fixed-fps 60 --path game -- "$@"; }
 physics() { "$DOTNET" build -v q -c Release tests | grep -E 'error|warning' | sort -u; tests/bin/Release/net10.0/RallyTests.exe; }
 
 game hills 110 --check --replay --track colle_della_ronda
@@ -37,8 +39,8 @@ game delta1 60 --check --car delta
 game impreza1 60 --check --car impreza
 game keys 60 --check-input
 game pad 60 --check-pad
-[ "$1" = shots ] && (timeout 60 "$GODOT" --fixed-fps 60 --disable-vsync --path game -- --check --shots "$2" > "$OUT/shots.txt" 2>&1) &
-[ "$1" = shots ] && (timeout 40 "$GODOT" --path game -- --check-input --realtime > "$OUT/sound.txt" 2>&1) &
+[ "$1" = shots ] && (APPDATA="$PLAYER" timeout 60 "$GODOT" --fixed-fps 60 --disable-vsync --path game -- --check --shots "$2" > "$OUT/shots.txt" 2>&1) &
+[ "$1" = shots ] && (APPDATA="$PLAYER" timeout 40 "$GODOT" --path game -- --check-input --realtime > "$OUT/sound.txt" 2>&1) &
 wait
 grep -E 'FAIL|passed|error|warning' "$OUT/physics.txt"
 grep -E 'CHECK|SWITCH|GHOST|ERROR|Exception' "$OUT/lap.txt" "$OUT/lap2.txt" "$OUT/stage.txt" "$OUT/switch.txt" "$OUT/ghost.txt" "$OUT/ghost2.txt" "$OUT/coast.txt" "$OUT/hills.txt" "$OUT"/delta?.txt "$OUT"/impreza?.txt -h | sort -u | head -99

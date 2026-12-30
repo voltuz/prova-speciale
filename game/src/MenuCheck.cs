@@ -36,6 +36,19 @@ public partial class MenuCheck : Node
         if (accept) await Tap(JoyButton.A);
     }
 
+    string _asked = "";
+    /// <summary>Picks a row that asks first: turns the question down once, then agrees. Whatever the agreement leads to is up to the caller.</summary>
+    async Task Asked(string row, string yes)
+    {
+        await Pick(row); string from = $"{Current!.Driving?.Mode} {row}"; if (Focused?.State != "Cancel") { _asked += $" {from}: {Focused?.State} instead of a question;"; return; }
+        await Tap(JoyButton.DpadLeft); await Tap(JoyButton.A); if (Focused?.State.StartsWith(row) != true) _asked += $" {from}: back to {Focused?.State} after Cancel;";
+        await Tap(JoyButton.A); await Tap(JoyButton.B); if (Focused?.State.StartsWith(row) != true) _asked += $" {from}: back to {Focused?.State} after Circle;";
+        await Tap(JoyButton.A); await Tap(JoyButton.DpadRight); if (Focused?.State != yes) _asked += $" {from}: {Focused?.State} instead of {yes};";
+    }
+
+    /// <summary>Out of a drive through the pause menu and its question.</summary>
+    async Task Out(string row = "Main menu", string yes = "Leave") { if (!GetTree().Paused) await Tap(JoyButton.Start); await Asked(row, yes); await Leave(yes); }
+
     /// <summary>Picks a row that loads something and waits until it is there.</summary>
     async Task<double> Leave(string text)
     {
@@ -86,6 +99,13 @@ public partial class MenuCheck : Node
         File.WriteAllText(Path.Combine(to, "best_a.json"), "newer"); File.Delete(Path.Combine(to, "times_a.json")); Settings.MoveIn(to, old, older);
         Expect(all && Directory.GetFiles(old).Length == 4 && File.ReadAllText(Path.Combine(to, "best_a.json")) == "newer" && !File.Exists(Path.Combine(to, "times_a.json")), "settings, best times and leaderboards move in from the old folder once, with their dates, and stay there too");
 
+        // A new version keeps a copy of the settings before it changes anything.
+        {
+            string own = Path.Combine(folder, "settings.json"), copy = Path.Combine(folder, "settings_0.1.0.json"); var mine = Prompts.Settings; string then = mine.Version; float loud = mine.Pops; mine.Version = "0.1.0"; mine.Pops = 0.15f; mine.Save(); string left = File.ReadAllText(own);
+            var next = Settings.Load(); next.Pops = 0.9f; next.Save(); bool copied = File.Exists(copy) && File.ReadAllText(copy) == left && Settings.Load() is { Pops: 0.9f } again && again.Version == next.Version && next.Version != "0.1.0" && !File.Exists(own + ".new");
+            mine.Version = then; mine.Pops = loud; mine.Save(); Expect(copied, "the first start of a new version keeps a copy of the settings as they were");
+        }
+
         // --- Screens ---
         var front = Current!.Front;
         Expect(front is { Visible: true, Now: FrontEnd.Screen.Home } && Current.Driving == null && !GetTree().Paused, "the game starts in the main menu with no stage loaded");
@@ -113,6 +133,8 @@ public partial class MenuCheck : Node
         Expect(front.Visible && !Current.Menu.Visible && Focused?.State == "Settings" && Settings.Load().AutoGears != (gears == "On"), "a change there is saved, and Circle returns to the same row");
         Expect(MenuSound.Count >= clicks + 4, "moving, accepting and going back click");
         await Tap(JoyButton.B); Expect(Focused?.State == "Quit", "Circle on the first screen only points at Quit");
+        { int quits = 0; Main.Quitting = () => quits++; await Asked("Quit", "Quit"); bool not = quits == 0 && front.Visible; await Tap(JoyButton.A); Expect(not && quits == 1 && _asked == "", $"quitting the game asks first{_asked}"); }
+        front.Open(FrontEnd.Screen.Home);
         // The first screen is a grid: up and down stay in the column, and the row below doesn't slide away.
         {
             var modes = (CardRow)front.Rows[^2]; var below = (CardRow)front.Rows[^1]; string column = "", slid = "";
@@ -238,6 +260,9 @@ public partial class MenuCheck : Node
             Hold(Godot.Key.Space, true); await Wait(1); bool one = go.State == StageRun.Phase.Waiting; Hold(Godot.Key.Shift, true); await Wait(0.25); Hold(Godot.Key.Shift, false); await Wait(1); bool brief = go.State == StageRun.Phase.Waiting;
             Hold(Godot.Key.Shift, true); await Wait(0.8); bool held2 = go.State == StageRun.Phase.Countdown; Hold(Godot.Key.Shift, false); Hold(Godot.Key.Space, false); await Wait(1); bool runsOn = go.State == StageRun.Phase.Countdown && go.CountdownLeft < 4.2f;
             Expect(one && brief && held2 && runsOn, $"the countdown waits until handbrake and clutch are both held for a moment, then runs on: {one} {brief} {held2} {runsOn}");
+            // The throttle held down until the clock runs: the automatic gearbox has to wait in first.
+            bool byItself = set.AutoGears; set.AutoGears = true; Hold(Godot.Key.Up, true); int others = 0; float revved = 0, counted = go.CountdownLeft; while (go.State == StageRun.Phase.Countdown) { await Frames(1); if (Current.Car.Sim.Gear != 1 || Current.Car.Sim.Shifting) others++; revved = Mathf.Max(revved, Current.Car.Sim.Rpm); }
+            Hold(Godot.Key.Up, false); set.AutoGears = byItself; Expect(counted > 3 && others == 0 && revved > Current.Car.Sim.Spec.ShiftUpRpm, $"with the throttle down for {counted:F1} s of countdown the gearbox stays in first, at up to {revved:F0} rpm; {others} frames in another gear");
             go.Restart(); set.AutoClutch = true; await Turn(0); set.Bindings[Controls.Wheel] = []; Binding.PretendWheel = null;
         }
         await DriveToFinish();
@@ -249,18 +274,21 @@ public partial class MenuCheck : Node
         float rolling = _pushed.after; Expect(rolling == 0, $"the steering wheel is left alone once the car drives itself after the finish: force up to {_pushed.before:F2} before, {rolling:F2} after");
         await Pick("Watch the replay"); bool watching = Current.Replaying is { Tv: not null } && !end!.Visible && Current.Camera.View == Replay.TvView && !GetTree().Paused; await Key(Godot.Key.C); int other = Current.Camera.View; await Tap(JoyButton.A); bool waits = Current.Replaying!.Paused; await Tap(JoyButton.B);
         Expect(watching && other == 0 && waits && Current.Replaying == null && end!.Visible && Focused?.State == "Watch the replay" && Settings.Load() is { ReplayView: 0, View: 0 }, "the replay opens from the results, its camera changes and is remembered apart from the driving one, the pad pauses it, and Circle leads back to the same row");
-        await Tap(JoyButton.Start); bool paused = GetTree().Paused && Current.Menu.Visible && !end!.Visible; await Tap(JoyButton.B); string held = Focused?.State ?? ""; await Pick("Main menu", false); await Tap(JoyButton.Start); await Tap(JoyButton.B);
+        await Tap(JoyButton.Start); bool paused = GetTree().Paused && Current.Pausing.Visible && !end!.Visible; await Tap(JoyButton.B); string held = Focused?.State ?? ""; await Pick("Main menu", false); await Tap(JoyButton.Start); await Tap(JoyButton.B);
         Expect(paused && end!.Visible && !GetTree().Paused && held == "Watch the replay" && Focused?.State == "Main menu", $"the pause menu opens over the result and closes again, and the selection stays: {held}, {Focused?.State}");
         Current.Sky.Set(23); await Pick("Drive it again"); await Frames(4); bool ownAgain = Current.Car.Controls.Takeover == null;
         Expect(Mathf.Abs(Current.Sky.Hour - 21) < 0.01, "a new start goes back to the chosen hour");
         // The run just driven has a ghost now, but it was turned off before the start. The car stands still, so a ghost would soon be seen.
         bool compared = run.PreviousBest == 171.25f; await Begin(); for (int i = 0; i < 160 && run.State == StageRun.Phase.Countdown; i++) await Wait(0.05);
         float unseen = 0, seen = 0, gone = 0; for (int i = 0; i < 8; i++) { await Wait(0.05); unseen = Mathf.Max(unseen, run.GhostShown); }
-        async Task Switch(string want, double wait) { await Tap(JoyButton.Start); await Tap(JoyButton.RightShoulder); await Tap(JoyButton.A); for (int i = 0; i < 12 && Focused?.Icon != "ghost"; i++) await Tap(JoyButton.DpadDown); await Tap(JoyButton.A); for (int i = 0; i < 2; i++) await Tap(JoyButton.DpadLeft); for (int i = 0; i < 2 && Focused?.State != want; i++) await Tap(JoyButton.DpadRight); await Tap(JoyButton.B); await Tap(JoyButton.B); await Tap(JoyButton.LeftShoulder); await Tap(JoyButton.B); await Wait(wait); }
+        async Task Switch(string want, double wait) { await Tap(JoyButton.Start); await Pick("Settings"); await Tap(JoyButton.A); for (int i = 0; i < 12 && Focused?.Icon != "ghost"; i++) await Tap(JoyButton.DpadDown); await Tap(JoyButton.A); for (int i = 0; i < 2; i++) await Tap(JoyButton.DpadLeft); for (int i = 0; i < 2 && Focused?.State != want; i++) await Tap(JoyButton.DpadRight); await Tap(JoyButton.B); await Tap(JoyButton.B); await Tap(JoyButton.B); await Tap(JoyButton.B); await Wait(wait); }
         bool ready = run.Best is { Ghost.Length: > 14 }; await Switch("This car", 0.4); seen = run.GhostShown; bool saved = !Settings.Load().GhostOff; await Switch("Any car", 0); await Switch("Off", 0.4); gone = run.GhostShown; bool underWay = run.Clock < run.Best!.Ghost.Length / 7 * 0.1f - 0.2f; saved &= Settings.Load().GhostOff; await Switch("This car", 0); run.Restart(); await Frames(4);
         Expect(off0 && compared && ready && underWay && unseen == 0 && seen > 0.1f && gone == 0 && saved && !Prompts.Settings.GhostOff, $"the ghost can be turned off before the start, while the result still compares with the best run; the pause menu turns it on and off at once: {unseen:F2}, {seen:F2}, {gone:F2}");
         Expect(Current.Finish == null && ownAgain && run is { State: StageRun.Phase.Waiting } && Current.Car.GlobalPosition.DistanceTo(run.World.StartPose.Origin) < 2, "Drive it again goes back to the start line");
-        await Tap(JoyButton.Start); await Leave("Main menu");
+        // Starting again, in the middle of a run.
+        await Begin(); for (int i = 0; i < 160 && run.State == StageRun.Phase.Countdown; i++) await Wait(0.05); await Wait(0.5); await Tap(JoyButton.Start); await Asked("Restart the stage", "Restart"); bool runs = run.State == StageRun.Phase.Running && GetTree().Paused; await Tap(JoyButton.A); await Frames(4);
+        Expect(runs && _asked == "" && run is { State: StageRun.Phase.Waiting, Clock: 0 } && !GetTree().Paused && !Current.Pausing.Visible, $"starting the stage again asks first, and Cancel leaves the run as it was{_asked}");
+        await Out(); Expect(_asked == "", $"leaving a stage asks first{_asked}");
         Expect(Current.Front is { Now: FrontEnd.Screen.Home } && !GetTree().Paused, "the pause menu leads back to the main menu"); front = Current.Front!;
 
         // --- Rally ---
@@ -274,10 +302,10 @@ public partial class MenuCheck : Node
         await Begin(); for (int i = 0; i < 160 && Current.Run!.State == StageRun.Phase.Countdown; i++) await Wait(0.05);
         await Wait(1); await Key(Godot.Key.F); await Key(Godot.Key.R); await Wait(0.3);
         Expect(Current.Run!.State == StageRun.Phase.Running && Current.Run.Clock > 1 && Current.Car.Setup == "tarmac", "the tyre and reset buttons don't stop the rally clock");
-        await Tap(JoyButton.Start); bool restart = Current.Menu.Rows.Any(r => r.State.StartsWith("Restart")); await Pick("Abandon"); var asked = Current;
-        Expect(!restart && Current.Rallying != null && Focused!.State.StartsWith("Really") && Current.Menu.Visible, "no restart in a rally, and abandoning asks first"); await Tap(JoyButton.B); await Tap(JoyButton.B); await Frames(5);
+        await Tap(JoyButton.Start); bool restart = Current.Pausing.Rows.Any(r => r.State.StartsWith("Restart")); await Pick("Abandon"); var asked = Current;
+        Expect(!restart && Current.Rallying != null && Focused?.State == "Cancel" && Current.Pausing.Visible, "no restart in a rally, and abandoning asks first"); await Tap(JoyButton.B); await Tap(JoyButton.B); await Frames(5);
         await DriveToFinish(); bool half = Current.Finish != null && Current.Rallying is { Done.Count: 1 } && Boards.Rally().List.Count == 0;
-        await Pick("Watch the replay"); half &= Current.Replaying != null; await Tap(JoyButton.B); await Leave("Next stage");
+        await Pick("Watch the replay"); half &= Current.Replaying != null; await Tap(JoyButton.B); await Asked("Abandon the rally", "Abandon"); await Tap(JoyButton.B); half &= _asked == "" && Current.Rallying != null; await Leave("Next stage");
         Expect(half && Current.Driving?.Track == Stages.All[1].Id && Current.Rallying is { Done.Count: 1 } && Current.Run != null, $"the next stage follows: {Current.Driving?.Track}");
         var hours = new List<float> { Current.Driving!.Hour }; for (int k = 2; k < Stages.All.Length; k++) { await DriveToFinish(); await Leave("Next stage"); hours.Add(Current.Driving!.Hour); }
         await DriveToFinish(); var sum = Boards.Rally().List; var done = Current.Rallying!.Done;
@@ -293,10 +321,10 @@ public partial class MenuCheck : Node
         Expect(front!.Choice is { Mode: Mode.Rally, Car: "delta" } && Focused?.State == "Rally", "the mode driven last is preselected");
         await Pick("Free drive"); await Pick("Stage"); await Pick("PS2"); await Leave("Start");
         Expect(Current.Driving is { Mode: Mode.Free } && Current.Run == null && !Current.IsStage, "free drive on a stage has no clock");
-        await Key(Godot.Key.Escape); await Leave("Main menu"); await Pick("Free drive"); await Pick("Stage"); await Pick("Test area"); await Leave("Start");
+        await Key(Godot.Key.Escape); await Out(); await Pick("Free drive"); await Pick("Stage"); await Pick("Test area"); await Leave("Start");
         Expect(Current.Driving is { Mode: Mode.Free, Track: Stages.Test } && Current.Car.Setup == "gravel", "free drive in the test area starts on gravel tyres");
-        await Tap(JoyButton.Start); await Leave("Main menu"); await Tap(JoyButton.A); await Leave("Start");
-        Expect(Current.Driving is { Mode: Mode.Free, Track: Stages.Test } && Current.Car.Setup == "gravel", "two presses drive the same again"); await Tap(JoyButton.Start); await Leave("Main menu");
+        await Out(); await Tap(JoyButton.A); await Leave("Start");
+        Expect(Current.Driving is { Mode: Mode.Free, Track: Stages.Test } && Current.Car.Setup == "gravel", "two presses drive the same again"); await Out(); Expect(_asked == "", $"every question can be turned down and leads back to its line{_asked}");
         Expect(Current.Front != null && Boards.Stage(falco).List.Count == 3, "back in the main menu, and free drives leave no times");
         Expect(Saved() == player, "the player's own saved files were not touched");
         GetTree().Quit(_failed == 0 ? 0 : 1);

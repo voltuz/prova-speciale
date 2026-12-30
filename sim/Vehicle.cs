@@ -419,9 +419,11 @@ public sealed class Vehicle
             {
                 // Judge by road speed in any direction, so neither wheelspin nor a slide confuses it.
                 float roadRpm = _roadSpeed / Spec.WheelRadius * RpmPerRad, rpm = roadRpm * Spec.Ratio(Gear);
-                _overRevTimer = Rpm > Spec.ShiftUpRpm - (_overRevTimer > 0 ? 700 : 0) ? _overRevTimer + dt : 0;
+                // With the clutch down, as on the start line, the engine turns freely and its revs say nothing about the wheels.
+                float revs = ClutchGrip > 0.5f ? Rpm : 0;
+                _overRevTimer = revs > Spec.ShiftUpRpm - (_overRevTimer > 0 ? 700 : 0) ? _overRevTimer + dt : 0;
                 bool spinning = _overRevTimer > 0.35f;
-                bool overRev = Rpm > Spec.ShiftUpRpm && rpm > Spec.ShiftUpRpm * 0.72f;
+                bool overRev = revs > Spec.ShiftUpRpm && rpm > Spec.ShiftUpRpm * 0.72f;
                 if (Gear < Spec.Gears.Length && (rpm > Spec.ShiftUpRpm || overRev || spinning))
                 {
                     ShiftUp();

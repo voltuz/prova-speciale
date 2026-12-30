@@ -19,7 +19,7 @@ rm -rf "$DIR" "$OUT/$NAME.zip"; mkdir -p "$DIR"
 ! grep -q "Failed to build project" "$OUT/export.log" || stop "the code does not compile, see $OUT/export.log" # Godot reports success all the same
 # A copy of the finished game drives a stage while the zip is made. Nothing is uploaded before it has passed.
 TRIAL="$OUT/trial"; rm -rf "$TRIAL"; mkdir -p "$TRIAL"; cp "$DIR/Prova Speciale.exe" "$TRIAL/"
-timeout 90 "$TRIAL/Prova Speciale.exe" --headless --fixed-fps 60 -- --check --track passo_del_falco > "$OUT/check.log" 2>&1 & CHECK=$!
+APPDATA="$(cygpath -aw "$TRIAL")" timeout 90 "$TRIAL/Prova Speciale.exe" --headless --fixed-fps 60 -- --check --track passo_del_falco > "$OUT/check.log" 2>&1 & CHECK=$!
 cp THIRD-PARTY.txt "$DIR/"
 printf 'Prova Speciale %s\r\n\r\nStart "Prova Speciale.exe". Nothing needs to be installed.\r\nThe file is not signed, so Windows may ask the first time: choose "More info", then "Run anyway".\r\nSettings and best times are kept in %%APPDATA%%\\Prova Speciale.\r\n' "$V" > "$DIR/README.txt"
 # Windows may hold on to a new exe for some seconds. Compress-Archive then leaves it out and reports success, so look inside.

@@ -253,6 +253,23 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         var r = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel)); r.Run(4, _ => new CarInput { Brake = 1 });
         return (r.Car.Gear == -1 && r.Car.ForwardSpeed < -3, $"gear {r.Car.Gear}, {r.Car.ForwardSpeed:F1} m/s");
     }),
+    ("the automatic gearbox waits in first on the start line, however the engine is revved, then goes up gear by gear", () =>
+    {
+        // As in the game: five seconds with brake, handbrake and clutch held, and the throttle floored, blipped or half open.
+        string bad = "", seen = "";
+        foreach (var (name, car) in new[] { ("Stratos", g4), ("Delta", delta), ("Impreza", impreza) })
+            foreach (var s in new[] { Surface.Tarmac, Surface.Gravel })
+                foreach (var (how, gas) in new (string, Func<float, float>)[] { ("floored", _ => 1), ("blipped", t => t % 0.9f < 0.6f ? 1 : 0), ("half", _ => 0.5f) })
+                {
+                    var r = new Rig(G4(s, car), Flat(s)); int shifts = 0, last = r.Car.Gear; string way = "";
+                    void Watch() { if (r.Car.Gear == last) return; way += $" {last}-{r.Car.Gear} at {r.Time - 5:F1} s, {r.Kmh:F0} km/h"; last = r.Car.Gear; shifts++; }
+                    r.Run(5, q => { Watch(); return new CarInput { Throttle = gas(q.Time), Brake = 1, Handbrake = 1, ClutchPedal = 1 }; }); Watch(); int waiting = shifts; float revs = r.Car.Rpm;
+                    int down = 0; r.Run(9, q => { int was = last; Watch(); if (last < was) down++; return Straight(q, 1); });
+                    if (waiting > 0 || down > 0) bad += $" {name}, {s}, {how}: {waiting} shifts waiting, {down} down after the start:{way};";
+                    if (how == "floored") seen += $" {name} {s}{way}, {r.Kmh:F0} km/h;";
+                }
+        return (bad == "", bad == "" ? "never leaves first before the start:" + seen : bad);
+    }),
     ("lands a 1.5 m drop at 90 km/h upright", () =>
     {
         var r = new Rig(G4(Surface.Gravel), Flat(Surface.Gravel), 25, 1.5f); r.Car.RequestGear(3); float low = 9;

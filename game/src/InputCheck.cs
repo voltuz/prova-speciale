@@ -128,10 +128,11 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         await Tap(Godot.Key.Escape);
         var at = car.GlobalPosition;
         await Wait(0.3);
-        Expect(menu.Visible && GetTree().Paused && car.GlobalPosition.IsEqualApprox(at), "Esc opens the menu and freezes the car");
+        Expect(!menu.Visible && GetTree().Paused && car.GlobalPosition.IsEqualApprox(at), "Esc opens the pause menu and freezes the car");
+        for (int i = 0; i < 6 && menu.Focused?.State != "Settings"; i++) await Tap(Godot.Key.Down); await Tap(Godot.Key.Enter);
 
         // Click every level of every driving help with the mouse; the car must get exactly that value.
-        menu.Tab = 1;
+        menu.Tab = 0;
         await Wait(0.1);
         var levels = menu.FindChildren("*", "Button", true, false).OfType<Button>().Where(b => Menu.LevelNames.Contains(b.Text) && b.GetParent().GetChildren().OfType<Button>().Count() == 4).ToList();
         bool stuck = levels.Count != 12; string seen = "";
@@ -144,7 +145,7 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         }
         Expect(!stuck, $"ABS, traction and stability each switch through off, low, medium and full: {seen}");
 
-        menu.Tab = 3;
+        menu.Tab = 2;
         await Wait(0.1);
         menu.Rows.OfType<BindingRow>().First(r => r.Action == "Handbrake").GrabFocus();
         await Tap(Godot.Key.Enter);
@@ -187,8 +188,8 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         }
         settings.Bindings["Throttle"].RemoveAll(b => b.Device == "pretend"); Binding.PretendWheel = null;
         Expect(wrong == "", $"wheel pedals work whichever way they report{wrong}");
-        int outs = 0; while (menu.Visible && outs < 9) { await Tap(Godot.Key.Escape); outs++; }
-        Expect(outs == 3 && !GetTree().Paused, $"Esc leaves the setting, the category and the menu: {outs} presses");
+        int outs = 0; while (GetTree().Paused && outs < 9) { await Tap(Godot.Key.Escape); outs++; }
+        Expect(outs == 4 && !GetTree().Paused, $"Esc leaves the setting, the category, the settings and the pause menu: {outs} presses");
         await Wait(0.1);
         var help = car.Sim.Assists;
         Expect(help.Abs == 1 && help.Traction == 1 && help.Stability == 1, "the car uses the new settings straight away");

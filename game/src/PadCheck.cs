@@ -6,7 +6,7 @@ namespace RallyGame;
 /// Started with "-- --check-pad". Works through the whole menu with a pretend gamepad and requires that every row reacts to
 /// the accept button. With "--shots folder" it photographs every tab with PlayStation, Xbox and keyboard icons.
 /// </summary>
-public partial class PadCheck(Menu menu, Settings settings, Hud hud) : Node
+public partial class PadCheck(Main main, Menu menu, Settings settings, Hud hud) : Node
 {
     int _failed;
     async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
@@ -24,8 +24,13 @@ public partial class PadCheck(Menu menu, Settings settings, Hud hud) : Node
         var args = OS.GetCmdlineUserArgs(); int at = Array.IndexOf(args, "--shots");
         if (at >= 0) { await Photograph(args[at + 1]); GetTree().Quit(); return; }
 
-        await Tap(JoyButton.Start);
-        Expect(menu.Visible && GetTree().Paused && Prompts.Using == PadStyle.PlayStation, $"Options opens the menu, icons are {Prompts.Using}");
+        string file = System.IO.Path.Combine(Settings.Folder, "settings.json"); string Now() => File.Exists(file) ? $"{File.GetLastWriteTimeUtc(file).Ticks} {File.ReadAllText(file).GetHashCode()}" : "none"; string mine = Now(); settings.Save();
+        Expect(settings.Temporary && Now() == mine, "the settings of a check can't be saved over the player's");
+        var pause = main.Pausing; async Task ToSettings() { for (int i = 0; i < 6 && pause.Focused?.State != "Settings"; i++) await Tap(JoyButton.DpadDown); await Tap(JoyButton.A); }
+        await Tap(JoyButton.Start); string lines = string.Join(", ", pause.Rows.Select(r => r.State)), order = "";
+        Expect(pause.Visible && !menu.Visible && GetTree().Paused && Prompts.Using == PadStyle.PlayStation && lines == "Continue, Back to the start, Settings, Main menu, Quit the game", $"Options opens the pause menu, icons are {Prompts.Using}: {lines}");
+        for (int i = 0; i <= pause.Rows.Count; i++) { if (pause.Focused != pause.Rows[i % pause.Rows.Count]) order += $" {i}"; await Tap(JoyButton.DpadDown); } await Tap(JoyButton.DpadUp); await Tap(JoyButton.A); bool on = !pause.Visible && !GetTree().Paused; await Tap(JoyButton.Start); await Tap(JoyButton.B); on &= !GetTree().Paused; await Tap(JoyButton.Start); await Tap(JoyButton.Start); on &= !GetTree().Paused;
+        Expect(order == "" && on, $"every line of it can be reached; Continue, Circle and Options all lead back to the car{order}"); await Tap(JoyButton.Start); await ToSettings(); Expect(menu.Visible && !pause.Visible && GetTree().Paused, "the settings open from it");
         // Three levels: the categories, the rows of one, and one setting. Accept goes in, Circle goes out, one step at a time.
         int rows = 0, resets = 0; var dead = new List<string>(); var lost = new List<string>(); var stuck = new List<string>(); bool InList(int t) => menu.Focused is { } f && !menu.Rows.Contains(f) && f.State == Names()[t] && menu.Tab == t; string[] Names() => [.. menu.FindChildren("*", "TabContainer", true, false).OfType<TabContainer>().First().GetChildren().Select(c => (string)c.Name)];
         for (int t = 0; t < menu.Tabs; t++)
@@ -81,22 +86,22 @@ public partial class PadCheck(Menu menu, Settings settings, Hud hud) : Node
         Expect(rows > 45 && lost.Count == 0, $"down reaches every one of {menu.Tabs} categories and {rows} rows in order{(lost.Count > 0 ? ", but not " + string.Join(", ", lost.Take(5)) : "")}");
         Expect(dead.Count == 0 && resets > 45, dead.Count == 0 ? $"every setting is entered with accept, changed with left and right or the stick, and goes back to its marked default with one button; {resets} tried" : "no reaction at: " + string.Join(", ", dead.Take(8)));
         Expect(stuck.Count == 0, stuck.Count == 0 ? "nothing changes before it is entered, and Circle goes out one step at a time" : string.Join(", ", stuck.Take(8)));
-        await Tap(JoyButton.DpadDown); bool below = menu.Focused is ButtonRow { State: "Drive" }; await Tap(JoyButton.DpadRight); below &= menu.Focused is ButtonRow { State: "Quit" }; await Tap(JoyButton.DpadDown); Expect(below && InList(0), "below the categories are Drive and Quit, then it goes round");
+        await Tap(JoyButton.DpadDown); bool below = menu.Focused is ButtonRow { State: "Back" }; await Tap(JoyButton.DpadDown); Expect(below && InList(0) && !Names().Contains("Stage"), "below the categories is only Back, then it goes round");
         await Tap(JoyButton.LeftShoulder); Expect(InList(menu.Tabs - 1), "L1 goes to the category before"); await Tap(JoyButton.RightShoulder); Expect(InList(0), "R1 to the next");
 
-        while (menu.Tab != 3) await Tap(JoyButton.RightShoulder);
+        while (menu.Tab != 2) await Tap(JoyButton.RightShoulder);
         await Tap(JoyButton.A); await Tap(JoyButton.RightShoulder); await Tap(JoyButton.LeftShoulder); Expect(menu.Focused == menu.Rows[0], "inside a category, L1 and R1 stay inside");
         var first = menu.Focused; Send(JoyButton.DpadDown, true); await Frames(60); Send(JoyButton.DpadDown, false); await Frames(2);
         int far = menu.Rows.ToList().IndexOf(menu.Focused!); Expect(menu.Focused != first && far > 4, $"holding down keeps moving, {far} rows in a second");
         first = menu.Focused; await Stick(JoyAxis.LeftY, -1); await Stick(JoyAxis.LeftY, -0.9f); await Stick(JoyAxis.LeftY, 0);
         Expect(far - menu.Rows.ToList().IndexOf(menu.Focused!) == 1, "one push of the stick moves exactly one row");
-        await Tap(JoyButton.B); bool list = InList(3) && menu.Visible; await Tap(JoyButton.B); Expect(list && !menu.Visible && !GetTree().Paused, "Circle returns to the categories, then to the car");
+        await Tap(JoyButton.B); bool list = InList(2) && menu.Visible; await Tap(JoyButton.B); list &= !menu.Visible && pause.Visible && pause.Focused?.State == "Settings" && GetTree().Paused; await Tap(JoyButton.B); Expect(list && !pause.Visible && !GetTree().Paused, "Circle returns to the categories, then to the pause menu, then to the car");
 
         settings.Icons = "Auto"; Prompts.Pretend = PadStyle.Xbox; await Tap(JoyButton.DpadLeft); Expect(Prompts.Using == PadStyle.Xbox && Prompts.For("Accept")[0].Code == (int)JoyButton.A, "an Xbox pad shows Xbox icons");
         await Key(Godot.Key.Shift); Expect(Prompts.Using == PadStyle.Keyboard && Prompts.For("Handbrake")[0].Kind == BindKind.Key, "touching the keyboard shows keys again");
-        await Key(Godot.Key.Escape); while (menu.Tab != 1) await Key(Godot.Key.Down);
+        await Key(Godot.Key.Escape); while (pause.Focused?.State != "Settings") await Key(Godot.Key.Down); await Key(Godot.Key.Enter); while (menu.Tab != 0) await Key(Godot.Key.Down);
         await Key(Godot.Key.Enter); string gears = menu.Focused!.State; await Key(Godot.Key.Enter); await Key(Godot.Key.Left); if (menu.Focused!.State == gears) await Key(Godot.Key.Right); bool typed = menu.Focused!.State != gears; await Key(Godot.Key.Backspace); await Key(Godot.Key.Escape); typed &= menu.Focused is { AtDefault: true, Editing: false } && menu.Visible; Expect(typed, "arrows, Enter, Backspace and Esc do the same on the keyboard");
-        await Tap(JoyButton.Start); Expect(!menu.Visible, "Start closes the menu");
+        await Tap(JoyButton.Start); Expect(!menu.Visible && !pause.Visible && !GetTree().Paused, "Options leads from the settings straight back to the car");
         GetTree().Quit(_failed == 0 ? 0 : 1);
     }
 
@@ -116,13 +121,14 @@ public partial class PadCheck(Menu menu, Settings settings, Hud hud) : Node
             if (hud.Run == null) hud.Say("{Throttle} {Brake} {Steer} drive   {Handbrake} handbrake   {Camera} camera\n{Next surface} next surface   {Reset car} reset   {Menu} menu", 9);
             await Shot($"{style}_hud");
             if (style == PadStyle.Keyboard) await Key(Godot.Key.Escape); else await Tap(JoyButton.Start);
+            await Shot($"{style}_pause"); while (main.Pausing.Focused?.State != "Settings") if (style == PadStyle.Keyboard) await Key(Godot.Key.Down); else await Tap(JoyButton.DpadDown); if (style == PadStyle.Keyboard) await Key(Godot.Key.Enter); else await Tap(JoyButton.A);
             for (int t = 0; t < menu.Tabs; t++)
             {
                 if (style == PadStyle.Keyboard) await Key(Godot.Key.Down); else await Tap(JoyButton.DpadDown);
                 await Shot($"{style}_menu{t}");
                 if (style == PadStyle.Keyboard) await Key(Godot.Key.E); else await Tap(JoyButton.RightShoulder);
             }
-            if (style == PadStyle.Keyboard) await Key(Godot.Key.Escape); else await Tap(JoyButton.B);
+            while (GetTree().Paused) if (style == PadStyle.Keyboard) await Key(Godot.Key.Escape); else await Tap(JoyButton.B);
         }
     }
 }
