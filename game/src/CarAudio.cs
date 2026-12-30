@@ -93,7 +93,6 @@ public partial class CarAudio : AudioStreamPlayer
         bool ready = _frames > 8 && _shown > 0.4;
         _silent = GetTree().Paused || Mute || !ready;
         _sound.Pops = Settings.Pops;
-        VolumeDb = Settings.Volume > 0.01f ? Mathf.LinearToDb(Settings.Volume) : -80;
         if (Roadside != null) _track.Hear(Roadside);
         _away = Roadside != null; _sound.Away = _away ? 1 : 0; _sound.Behind = Behind;
         Car.Sim.Feed(_sound, Car.Motion.Length(), Camera.Inside ? 1 : 0);

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.22.1 (2026-12-30)
+- **Master audio:** the first slider of the sound settings has a new name and sets the loudness of the whole game: car, surroundings, co-driver and menus. Before, the co-driver did not follow it. Your co-driver setting is converted once, so he stays as loud as he was.
+
 ## 0.22.0 (2026-12-30)
 - **Fenders of the Stratos:** the wide Group 4 flares are parts of their own now, as on the real car: round shoulders behind that meet the flat body in a sharp line, and a raised area with a step in front.
 - **Fenders of the Delta:** box arches with a flat shelf, a sharp edge and an upright wall. The rear one starts as a wedge in the back door, the front one ends abruptly before the door. The rear is 27 mm narrower, as in the FIA form, and the tyres sit flush. The handling is the same.

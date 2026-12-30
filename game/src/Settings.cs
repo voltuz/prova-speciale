@@ -49,7 +49,10 @@ public sealed class Settings
     public float ForceFeedback { get; set; } = 0.6f;
     public bool InvertForce { get; set; }
 
+    /// <summary>Master of everything the game plays. Every other loudness counts on top of it.</summary>
     public float Volume { get; set; } = 0.8f;
+    /// <summary>False in files from before 0.22.1, when the co-driver did not follow the master.</summary>
+    public bool MasterForAll { get; set; }
     public float Pops { get; set; } = 0.4f;
     /// <summary>Loudness of the co-driver, 0 = none, and how early the calls come: 0 late, 1 normal, 2 early.</summary>
     public float CoDriver { get; set; } = 0.8f;
@@ -126,6 +129,8 @@ public sealed class Settings
         s.Version = Now;
         if (s.CrowdOnRoad == false) s.InTheRoad = 0;
         s.CrowdOnRoad = null;
+        if (!s.MasterForAll && s.Volume > 0.01f) s.CoDriver = Mathf.Min(1, s.CoDriver * new Settings().Volume / s.Volume); // as loud as he was
+        s.MasterForAll = true;
         foreach (var (name, list) in Controls.Defaults()) s.Bindings.TryAdd(name, list);
         foreach (string gone in s.Bindings.Keys.Except(Controls.Actions).ToArray()) s.Bindings.Remove(gone); // actions of older versions
         return s;

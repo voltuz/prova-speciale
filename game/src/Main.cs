@@ -183,6 +183,7 @@ public partial class Main : Node3D
         RenderingServer.GlobalShaderParameterSet("ps1_wobble", _settings.Wobble);
         RenderingServer.GlobalShaderParameterSet("ps1_warp", _settings.Warp);
         _post.SetShaderParameter("strength", _settings.Dither);
+        AudioServer.SetBusMute(0, _settings.Volume < 0.01f); AudioServer.SetBusVolumeDb(0, Mathf.LinearToDb(Mathf.Max(_settings.Volume, 0.001f))); // the master: everything goes through this bus
         _ffb.Use(_settings.ForceFeedback > 0 ? _controls.WheelDevice : null);
         if (_session == null) return; // the rest is about the place being driven
         _env.FogDepthEnd = Mathf.Lerp(900, 170, _settings.Fog) * _world.FogScale;

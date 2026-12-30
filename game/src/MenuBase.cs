@@ -173,7 +173,7 @@ public partial class MenuSound : AudioStreamPlayer
     {
         Count++;
         if (_now is not { } p || Prompts.Settings.Volume < 0.01f) return;
-        p.Stream = p._clicks[(int)kind]; p.VolumeDb = Mathf.LinearToDb(Prompts.Settings.Volume);
+        p.Stream = p._clicks[(int)kind];
         p.Play();
     }
 

@@ -53,7 +53,7 @@ public partial class CoDriverVoice : AudioStreamPlayer
     void Shape()
     {
         PitchScale = 1 + 0.035f * Mathf.Min(1, Run.Car.Motion.Length() / 40) + 0.045f * _jolt;
-        VolumeDb = Mathf.LinearToDb(Settings.CoDriver * 1.875f) + 1.5f * _jolt;
+        VolumeDb = Mathf.LinearToDb(Settings.CoDriver * 2.34375f) + 1.5f * _jolt;
     }
 
     void Ride(float dt)
