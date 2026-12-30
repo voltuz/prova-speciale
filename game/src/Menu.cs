@@ -96,7 +96,7 @@ public partial class Menu : MenuBase
 
         var sound = Page("Sound");
         Slider(sound, "Volume", 0, 1, s => s.Volume, v => Settings.Volume = v, 0.05f, "sound", "How loud the whole game is.");
-        Slider(sound, "Exhaust pops", 0, 1, s => s.Pops, v => Settings.Pops = v, 0.05f, "flame", "Burble and bangs from the exhaust when you lift off.");
+        Slider(sound, "Exhaust pops", 0, 1, s => s.Pops, v => Settings.Pops = v, 0.05f, "flame", "Burble and bangs from the exhaust when you lift off, and the flames that come with them. 0 turns both off.");
         Slider(sound, "Co-driver", 0, 1, s => s.CoDriver, v => Settings.CoDriver = v, 0.05f, "voice", "How loud he reads the pace notes. All the way down turns him off.");
         Choice(sound, "Pace notes", ["Late", "Normal", "Early"], s => s.CallEarly, i => Settings.CallEarly = i, "note", "How long before a bend he calls it. He follows your speed in any case.");
 

@@ -928,6 +928,32 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         bool whole = alone[0].From == 0 && alone[^1].To > tape.Length && alone.Zip(alone.Skip(1)).All(p => p.First.To == p.Second.From);
         return (Row(both) <= Editor.SameSide && whole, $"{left} shots from the hillside, {both.Count - left} from below, at most {Row(both)} in a row; with cameras on one side only, their {alone.Count} shots still cover everything");
     }),
+    ("flames follow what is heard, and each engine has its own", () =>
+    {
+        // Two seconds flat out, then off the throttle for two while the revs fall; before that idling, and after it five quick gear changes.
+        const int Fs = 44100; var l = new float[147]; var r = new float[147];
+        (List<(float at, Bang b)> lift, List<(float at, Bang b)> shifts, int wrong) Drive(string engine, bool antiLag, float pops)
+        {
+            var e = new EngineSound(Fs, engine) { Pops = pops }; bool turbo = engine != "V6"; float time = 0; var lift = new List<(float, Bang)>(); var shifts = new List<(float, Bang)>(); int wrong = 0;
+            void Run(float seconds, float gas, Func<float, float> rpm, Func<float, float> boost, List<(float, Bang)>? into)
+            {
+                for (float t = 0; t < seconds; t += 147f / Fs)
+                {
+                    e.Rpm = rpm(t); e.Throttle = e.Load = gas; e.Boost = turbo ? boost(t) : 0; e.AntiLag = antiLag && gas < 0.25f && rpm(t) > 3500 ? 1 : 0; e.Fill(l, r); time += 147f / Fs;
+                    while (e.Fired.TryDequeue(out var b)) if (into == null) wrong++; else into.Add((t, b));
+                }
+            }
+            Run(1, 0, _ => 1100, _ => 0, null); Run(2, 1, t => 4500 + 1200 * t, _ => 1, null);
+            Run(2, 0, t => 6900 - 2000 * t, t => MathF.Exp(-t / (antiLag ? 2 : 0.15f)), lift); Run(1, 0, _ => 1100, _ => 0, []);
+            for (int i = 0; i < 5; i++) { Run(1.2f, 1, t => 5500 + 1200 * t, _ => 1, i > 0 ? shifts : null); Run(0.16f, 0, _ => 6200, _ => 0.95f, shifts); }
+            return (lift, shifts, wrong);
+        }
+        var v6 = Drive("V6", false, 0.4f); var i4 = Drive("I4 turbo", false, 0.4f); var b4 = Drive("B4 turbo", true, 0.4f); var off = Drive("B4 turbo", true, 0); var loud = Drive("V6", false, 1);
+        static string Tell((List<(float at, Bang b)> lift, List<(float at, Bang b)> shifts, int wrong) d) => $"{d.lift.Count} on lifting ({string.Join(" ", d.lift.Take(12).Select(x => $"{x.at:F2}:{x.b.Size:F2}{(x.b.Pipe > 0 ? "R" : "")}"))}), {d.shifts.Count} in five gear changes ({string.Join(" ", d.shifts.Take(6).Select(x => $"{x.b.Size:F2}"))}), {d.wrong} at idle or under power";
+        bool quiet = v6.wrong + i4.wrong + b4.wrong == 0 && off.lift.Count + off.shifts.Count == 0, shifting = new[] { v6, i4, b4 }.All(d => d.shifts.Count >= 5) && MathF.Abs(v6.lift[0].b.Size - loud.lift[0].b.Size) < 0.02f;
+        bool stratos = v6.lift.Count is >= 2 and <= 8 && v6.lift.Concat(v6.shifts).Select(x => x.b.Pipe).Distinct().Count() == 2, delta1 = i4.lift[0] is { at: < 0.08f, b.Size: > 0.45f } && i4.lift.Skip(1).All(x => x.b.Size < 0.28f), volley = b4.lift.Count >= 10 && b4.lift[0] is { at: < 0.05f, b.Size: 1 } && b4.lift.Count(x => x.b.Size > 0.4f) is >= 3 and <= 9;
+        return (quiet && shifting && stratos && delta1 && volley, $"V6 {Tell(v6)}; I4 {Tell(i4)}; B4 {Tell(b4)}; without pops {off.lift.Count + off.shifts.Count}; loud V6 {Tell(loud)}");
+    }),
     ("beside the road the note drops as a car goes past, and a cut makes no click", () =>
     {
         // A steady 1000 Hz note at 30 m/s: 1096 Hz coming, 920 Hz going.

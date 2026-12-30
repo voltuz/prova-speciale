@@ -343,9 +343,7 @@ def body():
 
     # --- Exhaust, mud flaps, wipers ---
     for a, b, ra, rb in (((.300, .262, 3.02), (.318, .258, 3.30), .044, .044), ((.318, .258, 3.30), (.345, .252, 3.475), .044, .041)): m.tube("alu", a, b, ra, rb, 14)
-    m.tube("well", (.336, .254, 3.42), (.3448, .252, 3.473), .036, .038, 14); m.disc("well", (.340, .253, 3.44), .037, (.15, 0, 1), 14)
-    for i in range(14):
-        t, w_ = math.tau * i / 14, math.tau * (i + 1) / 14; q_ = lambda r_, t: (.345 + r_ * math.cos(t), .252 + r_ * math.sin(t), 3.476); m.face("alu", [q_(.037, t), q_(.041, t), q_(.041, w_), q_(.037, w_)], (.345, .25, 3))
+    m.mouth("alu", (.318, .258, 3.30), (.345, .252, 3.475), .037, .041, 14); m.tube("metal", (.3165, .2583, 3.284), (.3205, .2574, 3.317), .0468, .0468, 14, cap="metal")   # a clamp over the bend
     for z, x, y0, z1 in ((.395, .880, .044, .425), (2.925, .885, .064, 2.945)): both(m, "black", [(.60, .33, z), (x, .33, z), (x + .008, y0, z1), (.59, y0 + .015, z1)], lambda p: (p[0], p[1], 9)); both(m, "black", [(.60, .33, z + .003), (x, .33, z + .003), (x + .008, y0, z1 + .003), (.59, y0 + .015, z1 + .003)], lambda p: (p[0], p[1], -9))
     def screen(x, y):
         """The spot on the windscreen at this width and height, a finger's breadth in front of it."""

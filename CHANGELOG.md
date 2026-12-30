@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.19.0 (2026-12-30)
+- **Flames from the exhausts:** every bang you hear can now be seen, in replays too. At night each flame lights the road and the back of the car for a moment.
+- **Stratos:** soft yellow and orange flames from the left and the right pipe in turn, after lifting off and when changing gear.
+- **Delta:** one large orange burst as the throttle shuts under full boost, and little after that.
+- **Impreza:** the anti-lag fires a volley of short, bright white flashes for as long as you are off the throttle.
+- "Exhaust pops" in the sound settings is for both now; 0 turns off bangs and flames.
+- **Fixed:** the ends of the exhausts could be seen through from behind, on all three cars. They have a rim, a wall inside and a dark end now.
+
 ## 0.18.0 (2026-12-30)
 - **Pause menu:** Esc or Options now opens a menu of its own, with Continue, Restart the stage, Settings, Main menu and Quit the game. Beside it are the map with your place, the clock, the time to beat, car, tyres and local time. In a rally you can abandon it, but not start the stage again.
 - **Settings:** only settings now, without the stage and the buttons to drive and quit. Circle leads back to the pause menu, Options straight back to the car.

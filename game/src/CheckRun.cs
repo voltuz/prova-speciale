@@ -32,6 +32,8 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
         int fit = Array.IndexOf(args, "--tyres");
         if (fit >= 0 && fit + 1 < args.Length) { car.Fit(args[fit + 1]); car.Teleport(area.StartPose); }
         controls.AutoDriver = Drive;
+        // The laps of the test area also listen to the engine at the pace of the check, so its flames come when they should.
+        if (run == null && !_shotsOnly) { _audio = (CarAudio)main.FindChild("CarAudio", true, false); _audio.ByHand(); }
         // "--tape file" keeps the drive, and once the file is there goes straight to the replay.
         if (Array.IndexOf(args, "--tape") is var tape and >= 0 && run != null && File.Exists(args[tape + 1]))
         {
@@ -41,6 +43,8 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
         // Headless there is nothing to look at, so run faster than real time.
         if (DisplayServer.GetName() == "headless") Engine.TimeScale = 1;
     }
+
+    CarAudio? _audio; readonly Vector2[] _heard = new Vector2[44100 / 60]; bool _shotsOnly => DisplayServer.GetName() != "headless";
 
     string _plants = "";
     bool _plantsBad;
@@ -165,6 +169,7 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
 
     public override void _Process(double delta)
     {
+        _audio?.Render(_heard);
         if (_shots != null && area is not StageWorld && _shot < 9 && _time > 3 + _shot * 7) { camera.View = _shot % 3; Capture($"drive{_shot++}"); }
         int n = _start < 0 ? int.MaxValue : Goal;
         // Pictures of people running, two of each: just starting and nearly clear.
@@ -191,6 +196,11 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
         string tops = string.Join(", ", _top.Select(t => $"{t.Key} {t.Value:F0}"));
         bool ok = lap && !_plantsBad && _worstTilt > 0.8f && _maxOff < 6 && (run != null || _maxAir > 0.1f) && _maxAir < 1.5f && (run == null || run.State == StageRun.Phase.Finished && run.Splits.Count == run.World.Route.File.Splits.Length);
         if (!OS.GetCmdlineUserArgs().Contains("--portraits")) GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: {car.Info.Name}, {car.Setup} tyres, lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / Goal}%")}, length {Goal * area.Spacing:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps{_plants}");
+        if (_audio != null && lap)
+        {
+            var f = car.Fire; float share = f.Burning / _time; bool fine = f.Count.All(c => c >= 3) && f.Longest <= car.Info.Flames.Reach * 1.16f && share is > 0.002f and < 0.15f; ok &= fine;
+            GD.Print($"CHECK {(fine ? "PASS" : "FAIL")}: flames, {string.Join(" and ", f.Count)} from the {(f.Count.Length > 1 ? "left and right pipe" : "pipe")}, up to {f.Longest * 100:F0} cm long, burning {share:P1} of the lap");
+        }
         if (main.Voice is { } voice && !OS.GetCmdlineUserArgs().Contains("--portraits") && lap)
         {
             var calls = voice.Calls; int notes = ((StageWorld)area).Route.Calls.Count, late = calls.Count(q => q.Missed); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

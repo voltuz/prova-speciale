@@ -31,6 +31,7 @@ public partial class PlayerCar : RigidBody3D, IGround
     public Vector2 Push { get; private set; }
     float _teleportSpeed;
     public CarLights Lights { get; private set; } = null!;
+    public ExhaustFire Fire { get; private set; } = null!;
     bool _lampsThen;
     /// <summary>A recorded moment is shown instead of driving.</summary>
     public bool Replaying { get; private set; }
@@ -65,7 +66,7 @@ public partial class PlayerCar : RigidBody3D, IGround
         AddChild(Model);
         Cockpit = new Cockpit(Info, spec) { Visible = false };
         AddChild(Cockpit);
-        AddChild(Lights = new CarLights(Info, spec, Model));
+        AddChild(Lights = new CarLights(Info, spec, Model)); AddChild(Fire = new ExhaustFire(Info, spec));
         CarLights.Claim(Model); CarLights.Claim(Cockpit);
         for (int i = 0; i < 4; i++)
         {
@@ -185,7 +186,7 @@ public partial class PlayerCar : RigidBody3D, IGround
     public override void _Process(double delta)
     {
         if (!Replaying && Controls.Pressed("Headlights")) Lights.Switch();
-        Lights.Update(World.Dark, LastInput.Brake > 0.05f, Replaying ? _lampsThen : null); Cockpit.Lamps(Lights.On);
+        Lights.Update(World.Dark, LastInput.Brake > 0.05f, Replaying ? _lampsThen : null); Cockpit.Lamps(Lights.On); Fire.Update((float)delta, Motion.Length(), World.Dark);
         // The wheel in the cabin: exact with a real steering wheel, calm hands with a gamepad or keyboard.
         if (!Replaying)
         {

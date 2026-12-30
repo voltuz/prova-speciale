@@ -59,6 +59,10 @@ public partial class CarAudio : AudioStreamPlayer
         }
     }
 
+    readonly System.Collections.Concurrent.ConcurrentQueue<Bang> _bangs = new();
+    /// <summary>The next bang from the exhausts, for the flames.</summary>
+    public bool NextBang(out Bang bang) => _bangs.TryDequeue(out bang);
+
     float _gain, _mix; float[] _l = [], _r = [], _tl = [], _tr = [];
 
     /// <summary>The check takes the sound from here at its own pace instead of from the loudspeaker.</summary>
@@ -68,6 +72,7 @@ public partial class CarAudio : AudioStreamPlayer
     {
         int n = frames.Length; if (_l.Length != n) { _l = new float[n]; _r = new float[n]; _tl = new float[n]; _tr = new float[n]; }
         _sound.Fill(_l, _r);
+        while (_sound.Fired.TryDequeue(out var bang)) if (!_silent && _bangs.Count < 32) _bangs.Enqueue(bang);
         bool track = _away || _mix > 0.001f;
         if (track) { _l.CopyTo(_tl, 0); _r.CopyTo(_tr, 0); _track.Process(_tl, _tr); }
         float target = _silent ? 0 : 1, ease = _started ? 0.002f : 0.00005f; // the first time it fades in over about a second

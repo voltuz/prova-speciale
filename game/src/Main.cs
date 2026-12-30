@@ -105,7 +105,7 @@ public partial class Main : Node3D
         _camera = new CarCamera { Car = _car, Controls = _controls, View = Math.Clamp(_settings.View, 0, 2), ViewChanged = v => { if (_replay != null) _settings.ReplayView = v; else _settings.View = v; if (!_checking) _settings.Save(); } };
         world.AddChild(_camera);
         _camera.MakeCurrent();
-        AddChild(_audio = new CarAudio { Car = _car, Camera = _camera, Settings = _settings, Name = "CarAudio" });
+        AddChild(_audio = new CarAudio { Car = _car, Camera = _camera, Settings = _settings, Name = "CarAudio" }); _car.Fire.Sound = _audio;
 
         _hud = new Hud { Car = _car, Camera = _camera, Settings = _settings };
         ui.AddChild(_hud);

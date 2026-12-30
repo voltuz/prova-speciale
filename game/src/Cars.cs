@@ -19,6 +19,9 @@ public sealed class CarInfo(string id, string name, string data)
     /// <summary>Headlamps in the coordinates of the body model, one side only, and the tail lamp.</summary>
     public Vector3[] Lamps = [];
     public Vector3 TailLamp;
+    /// <summary>Exhausts, left bank first, and what comes out of them when fuel goes off inside.</summary>
+    public Pipe[] Pipes = [];
+    public FlameLook Flames = null!;
     /// <summary>Where the lever stands in each gear: columns to the right, -1 forward and 1 back.</summary>
     public Dictionary<int, (int x, int z)> Gate = [];
     /// <summary>End of the rev bar on screen.</summary>
@@ -51,6 +54,9 @@ public static class Cars
             Body = "stratos", Wheel = "wheel", FrontWheel = "wheel_front", Cover = "stratos_cover", Livery = "livery_alitalia", Cockpit = "cockpit", SteeringWheel = "steering_wheel", GearLever = "gear_lever", Dials = "dials", Cabin = "cockpit",
             Boxes = [(new(1.70f, 0.46f, 3.6f), 0.46f, 0), (new(1.15f, 0.42f, 1.4f), 0.88f, 0.05f)], // the low wedge body and the cabin
             Lamps = [new(0.557f, 0.588f, -0.66f), new(0.106f, 0.556f, -0.82f), new(0.322f, 0.556f, -0.80f)], TailLamp = new(0.668f, 0.642f, 2.88f),
+            // Carburettors go on feeding fuel when the throttle shuts, and a metre of open pipe is all there is behind each bank: soft, lazy, yellow and orange. [E]
+            Pipes = [new(new(-0.405f, 0.279f, 2.735f), new(0, -0.02f, 1), 0.038f), new(new(0.405f, 0.279f, 2.735f), new(0, -0.02f, 1), 0.038f)],
+            Flames = new(0.50f, 0.22f, 0.13f, new("ff9a30"), new("ffe08a"), new("ff5a12"), 1.0f),
             // Dog-leg gate: first is left and back, second to fifth form the H, reverse is left and forward.
             Gate = new() { [-1] = (-1, -1), [1] = (-1, 1), [2] = (0, -1), [3] = (0, 1), [4] = (1, -1), [5] = (1, 1) },
         },
@@ -60,6 +66,9 @@ public static class Cars
             Body = "delta", Wheel = "delta_wheel", FrontWheel = "delta_wheel_front", Livery = "livery_martini", Cockpit = "delta_cockpit", SteeringWheel = "delta_steering_wheel", GearLever = "delta_gear_lever", Dials = "dials_delta", Cabin = "cockpit_delta",
             Boxes = [(new(1.72f, 0.56f, 3.85f), 0.54f, 0.09f), (new(1.22f, 0.42f, 1.9f), 1.10f, 0.66f)],
             Lamps = [new(0.470f, 0.656f, -0.69f), new(0.608f, 0.656f, -0.68f)], TailLamp = new(0.68f, 0.71f, 3.08f),
+            // No anti-lag: the rich mixture under full boost burns in one large orange burst as the throttle shuts, and little after that. [E]
+            Pipes = [new(new(0.400f, 0.258f, 3.120f), new(0, 0, 1), 0.035f)],
+            Flames = new(0.85f, 0.28f, 0.16f, new("7f86ff"), new("ffd27a"), new("ff4a10"), 1.15f),
             // The six-speed gate on page 6 of the FIA form: odd gears forward, reverse far right and forward.
             Gate = new() { [1] = (-1, -1), [2] = (-1, 1), [3] = (0, -1), [4] = (0, 1), [5] = (1, -1), [6] = (1, 1), [-1] = (2, -1) },
             RevScale = 8000,
@@ -71,6 +80,9 @@ public static class Cars
             Body = "impreza", Wheel = "impreza_wheel", GravelWheel = "impreza_wheel_gravel", Livery = "livery_555", Cockpit = "impreza_cockpit", SteeringWheel = "impreza_steering_wheel", GearLever = "impreza_gear_lever", Dials = "dials_impreza", Cabin = "cockpit_impreza",
             Boxes = [(new(1.74f, 0.58f, 4.20f), 0.53f, 0.13f), (new(1.24f, 0.42f, 1.9f), 1.08f, 0.60f)],
             Lamps = [new(0.440f, 0.578f, -0.775f), new(0.565f, 0.584f, -0.740f)], TailLamp = new(0.60f, 0.71f, 3.34f),
+            // Anti-lag burns with extra air, so hot and quick: short, sharp flashes, white with a blue root, one after the other. [E]
+            Pipes = [new(new(0.344f, 0.252f, 3.465f), new(0.15f, 0, 1), 0.037f)],
+            Flames = new(0.70f, 0.40f, 0.075f, new("4f78ff"), new("fff2d8"), new("ff8a2c"), 1.45f),
             // The gate in extension 06/04 VO of the FIA form: reverse far left and forward, odd gears forward.
             Gate = new() { [-1] = (-1, -1), [1] = (0, -1), [2] = (0, 1), [3] = (1, -1), [4] = (1, 1), [5] = (2, -1), [6] = (2, 1) },
             RevScale = 8000,

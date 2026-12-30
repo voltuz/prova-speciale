@@ -88,6 +88,16 @@ class Mesh:
             j = (i + 1) % n; f(mat, [ra_[i], ra_[j], rb_[j], rb_[i]], tuple((A + B) / 2))
         if cap: f(cap, rb_, tuple(A)); f(cap, ra_, tuple(B))
 
+    def mouth(self, lip, a, b, r, R, n=12, depth=.08, mirror=False):
+        """The open end of a pipe made with tube(lip, a, b, ..., R, n): a rim as thick as R - r, the wall inside, and the dark at the bottom."""
+        A, B = V(a), V(b); d = (B - A).normalized(); u = d.orthogonal().normalized(); w = d.cross(u); C = B - d * depth
+        ring = lambda c, r: [c + u * r * math.cos(t) + w * r * math.sin(t) for t in (math.tau * i / n for i in range(n))]
+        out, edge, deep = ring(B, R), ring(B, r), ring(C, r); f = self.sym if mirror else self.face
+        for i in range(n):
+            j = (i + 1) % n; f(lip, [tuple(p) for p in (out[i], out[j], edge[j], edge[i])], tuple(B - d))
+            mid = (edge[i] + edge[j]) / 2; f("well", [tuple(p) for p in (edge[i], edge[j], deep[j], deep[i])], tuple(mid + (mid - B) * 9))   # seen from inside, so it faces the middle
+        f("well", [tuple(p) for p in deep], tuple(C - d))
+
     def build(self, name, smooth_deg=26):
         me = bpy.data.meshes.new(name)
         # game (x, y, z) -> Blender (x, -z, y); the glTF exporter turns it back

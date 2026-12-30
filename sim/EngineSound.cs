@@ -1,5 +1,8 @@
 namespace RallySim;
 
+/// <summary>Fuel going off in an exhaust: in which pipe, and how hard, 0 to 1.</summary>
+public readonly record struct Bang(int Pipe, float Size);
+
 /// <summary>
 /// Synthesises the car's sound from what is physically happening, sample by sample.
 /// Exhaust and intake are pressure waves travelling back and forth in pipes (digital waveguides), so the note, rasp and
@@ -26,6 +29,9 @@ public sealed class EngineSound
     public volatile float Pops = 0.5f;
     /// <summary>Heard from the roadside, 0 to 1: tyres instead of the wind around your own ears. Behind: -1 in front of the car, 1 behind its exhausts.</summary>
     public volatile float Away, Behind;
+    /// <summary>The bangs since they were last taken from here, for the flames. Filled by Fill, so both belong to the same thread.</summary>
+    public readonly Queue<Bang> Fired = new();
+    void Tell(int pipe, float size) { if (Fired.Count < 32) Fired.Enqueue(new(pipe, Math.Clamp(size, 0, 1))); }
     volatile float _thump;
     /// <summary>A landing or knock, 0 to 1.</summary>
     public void Thump(float strength) => _thump = MathF.Max(_thump, strength);
@@ -90,6 +96,8 @@ public sealed class EngineSound
             {
                 _popWait = 0.16f + 0.55f * (Noise() * 0.5f + 0.5f) / (0.4f + overrun);
                 _popAge = 0; _popSide = Noise() > 0 ? 0 : 1; _popSize = overrun * (0.9f + 1.1f * (Noise() * 0.5f + 0.5f)); _popRise = 0.0006f + 0.0007f * (Noise() * 0.5f + 0.5f);
+                // What burns is the fuel, however loud the player wants it. Behind a turbo it takes the pressure of a moment ago to fill the pipe with it.
+                float fuel = _popSize / Pops * 0.5f; if (!_boxer) Tell(_popSide, _turbo ? fuel * (0.30f + 0.85f * _hot) : fuel); else if (!_burning) Tell(0, fuel * 0.5f);
             }
             _popAge += 1 / _fs;
             float px = _popAge / _popRise, pop = px < 14 ? _popSize * px * MathF.Exp(1 - px) : 0;
@@ -237,7 +245,7 @@ public sealed class EngineSound
         {
             float luck = Noise() * 0.5f + 0.5f;
             _bangSize = first ? 1 : _burn * (0.35f + 0.6f * luck * luck) * (0.35f + 0.65f * MathF.Exp(-_burnt / 0.6f)); _bangAge = 0; _bangPitch = 62 + 34 * (Noise() * 0.5f + 0.5f);
-            _bangWait = first ? 0.09f : 0.055f + 0.13f * (Noise() * 0.5f + 0.5f);
+            _bangWait = first ? 0.09f : 0.055f + 0.13f * (Noise() * 0.5f + 0.5f); if (Pops > 0) Tell(0, _bangSize);
         }
         if (_bangAge > 0.35f || Pops <= 0) return 0;
         _crack += (Noise() - _crack) * 0.55f;
