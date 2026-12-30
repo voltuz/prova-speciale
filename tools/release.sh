@@ -19,7 +19,13 @@ UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1 "$GODOT" --headless --path 
 timeout 90 "$DIR/Prova Speciale.exe" --headless --fixed-fps 60 -- --check --track passo_del_falco > "$OUT/check.log" 2>&1 || stop "the finished game failed its check, see $OUT/check.log"
 cp THIRD-PARTY.txt "$DIR/"
 printf 'Prova Speciale %s\r\n\r\nStart "Prova Speciale.exe". Nothing needs to be installed.\r\nThe file is not signed, so Windows may ask the first time: choose "More info", then "Run anyway".\r\nSettings and best times are kept in %%APPDATA%%\\Prova Speciale.\r\n' "$V" > "$DIR/README.txt"
-powershell -NoProfile -Command "Compress-Archive -Path '$DIR/*' -DestinationPath '$OUT/$NAME.zip' -CompressionLevel Optimal" || stop "no zip"
+# Windows may hold on to the exe for some seconds after its check. Compress-Archive then leaves it out and reports success, so look inside.
+pack() {
+    rm -f "$OUT/$NAME.zip"
+    powershell -NoProfile -Command "\$ErrorActionPreference = 'Stop'; Compress-Archive -Path '$DIR/*' -DestinationPath '$OUT/$NAME.zip' -CompressionLevel Optimal" > "$OUT/zip.log" 2>&1 || return 1
+    [ "$(unzip -Z1 "$OUT/$NAME.zip" | grep -c '\.exe$')" = 1 ] && unzip -p "$OUT/$NAME.zip" "Prova Speciale.exe" | cmp -s - "$DIR/Prova Speciale.exe"
+}
+TRY=1; until pack; do [ $TRY -lt 10 ] || { rm -f "$OUT/$NAME.zip"; stop "the zip lacks the game, see $OUT/zip.log"; }; TRY=$((TRY + 1)); sleep 3; done
 awk -v v="$V" '/^## /{on = index($0, "## " v " ") == 1; next} on' CHANGELOG.md | sed '/./,$!d' > "$OUT/notes.md"; [ -s "$OUT/notes.md" ] || stop "no changelog entry for $V"
 echo "RELEASE $TAG ready: $OUT/$NAME.zip, $(($(stat -c %s "$OUT/$NAME.zip") / 1000000)) MB"
 
