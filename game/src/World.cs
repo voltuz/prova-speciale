@@ -15,6 +15,8 @@ public abstract partial class World : Node3D
     /// <summary>Adds what the collision shape can't hold, such as small bumps and dirt.</summary>
     public virtual void Refine(ref GroundHit hit) { }
     public virtual float FogScale => 1;
+    /// <summary>Colour of the dust at a place, and how much of it wheels throw up, 0 to 1. Below 0 they are in water.</summary>
+    public virtual (Color Colour, float Much) DustAt(Vector3 at, Surface ground) => (new("cdb082"), ground == Surface.Gravel ? 0.8f : 0.12f);
     /// <summary>0 by day, 1 in the dark. SkyLight keeps it up to date.</summary>
     public float Dark;
     /// <summary>How high hills reach in a direction, seen from a point: degrees above level. Below that the sun is hidden.</summary>

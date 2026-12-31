@@ -305,7 +305,7 @@ public partial class Main : Node3D
         _finish = new FinishPanel
         {
             Run = run, Rally = rally, RallyPlace = place, RallyBoard = board, Setups = _car.Setups, Home = () => { if (rally is { Next: not null }) AskLeave(); else Home(); }, Pause = () => Pause(true), Watch = Watch,
-            Again = () => { if (rally != null) { _rally = new Rally(rally.Start); Load(_session! with { Track = _rally.Route[0].Id, Tyres = _car.Setup, Hour = _rally.Hour }); } else Restart(); },
+            Again = () => { if (rally != null) { _rally = new Rally(rally.Start); Load(_session! with { Track = _rally.Route[0].Id, Tyres = rally.Done[0].Tyres, Hour = _rally.Hour }); } else Restart(); },
             Next = tyres => Load(new(Mode.Rally, rally!.Next!.Id, tyres, _car.Info.Id, rally.Hour)),
         };
         _hud.Visible = false; // the panel says it all

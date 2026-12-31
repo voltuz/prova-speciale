@@ -29,6 +29,7 @@ public sealed class StageLand
     // And sorted into squares, so that the nearest one is found without looking at the rest.
     const float Square = 48; readonly Dictionary<(int, int), int[]> _squares; readonly int _sx0, _sx1, _sz0, _sz1;
     readonly float[] _shore; readonly float _seaward;
+    readonly float[,] _bank = new float[0, 0];   // height of the cut bank on each side, where the road was dug into the hill
     public readonly bool HasSea;
     readonly bool _tame;                         // valley sides stay as smooth far from the stream as near it
     readonly bool _folded;                       // a road so full of twists that cliffs must blend into each other
@@ -49,8 +50,18 @@ public sealed class StageLand
         }
         _rise = Make(p => p.Rise == "L" ? 1 : p.Rise == "R" ? -1 : 0, 14);
         _cliff = Make(p => p.Cliff ? 1 : 0, 8);
-        _wild = Make(p => p.Look switch { "meadow" => 0.25f, "village" => 0.25f, "forest" or "chestnut" => 0.8f, "rock" => 1f, "coast" => 0.42f, "harbour" => 0.38f, "olive" => 0.5f, "inland" => 0.3f, _ => 0.55f }, 30);
-        HasSea = route.File.SeaSide != "none"; _tame = route.File.Theme == "liguria"; _folded = HasSea || route.File.Theme == "liguria"; _seaward = route.File.SeaSide == "L" ? -1 : 1; Sea = -route.File.SeaBelow;
+        _wild = Make(p => p.Look switch { "meadow" => 0.25f, "village" => 0.25f, "forest" or "chestnut" => 0.8f, "rock" => 1f, "coast" => 0.42f, "harbour" => 0.38f, "olive" => 0.5f, "inland" => 0.3f, "fir" => 0.85f, "bare" => 0.7f, "mine" => 0.65f, "pine" => 0.6f, _ => 0.55f }, 30);
+        HasSea = route.File.SeaSide != "none"; _tame = route.File.Theme is "liguria" or "greece"; _folded = HasSea || _tame;
+        if (route.Piece.Any(p => p.Left == "bank" || p.Right == "bank"))
+        {
+            _bank = new float[2, n];
+            for (int s = 0; s < 2; s++)
+            {
+                var b = Make(p => (s == 0 ? p.Left : p.Right) == "bank" ? 1 : 0, 4);
+                for (int i = 0; i < n; i++) _bank[s, i] = b[i] * (0.9f + 1.9f * Noise(i * 0.045f, 5.5f + 20 * s)); // never the same height for long
+            }
+        }
+        _seaward = route.File.SeaSide == "L" ? -1 : 1; Sea = -route.File.SeaBelow;
         _shore = Make(p => p.Shore, 16);
         _coarse = Enumerable.Range(0, n).Where(i => i % 6 == 0).ToArray();
         int lanes = Vector<float>.Count, room = (_coarse.Length + lanes - 1) / lanes * lanes;
@@ -100,7 +111,12 @@ public sealed class StageLand
         return (best, MathF.Sqrt(d2));
     }
 
-    public float RoadHeight(int i, float side) => Route.Pos[i].Y + Route.Shape(i * StageRoute.Step, side, Route.Width[i] / 2, Route.Bank[i], Route.Rough[i]);
+    public float RoadHeight(int i, float side) => Route.Pos[i].Y + Route.Shape(i * StageRoute.Step, side, Route.Width[i] / 2, Route.Bank[i], Route.Rough[i]) + Route.Worn(i, side);
+
+    /// <summary>Height of the cut bank beside the road, 0 where there is none. side: -1 left, 1 right.</summary>
+    public float BankAt(int i, int side) => _bank.Length == 0 ? 0 : _bank[side < 0 ? 0 : 1, i];
+    /// <summary>Metres from the edge of the road to the foot of a bank and to its top.</summary>
+    public const float BankFoot = 1.6f, BankTop = 3.3f;
 
     /// <summary>Ground height without ditches. Next to the road it meets the road's edge.</summary>
     public float Height(float x, float z)
@@ -133,6 +149,7 @@ public sealed class StageLand
         float edge = RoadHeight(i, MathF.CopySign(half, sideways)) - 0.05f - 0.03f * Math.Clamp(off, 0, 4);
         // Halfway between two stretches of road neither may own the ground, or it would jump where they meet.
         float alone = Ease(0, 18, MathF.Sqrt(other) - d);
+        if (_bank.Length > 0 && off > BankFoot) edge += _bank[sideways < 0 ? 0 : 1, i] * alone * Ease(BankFoot, BankTop, off);
         // Right beside the road its own cliff counts; further out a blend of the whole neighbourhood, so bends full of twists don't tear.
         float cliff = (_folded ? _cliff[i] + (rocky - _cliff[i]) * Ease(half + 4, half + 20, d) : _cliff[i]) * Ease(0, 60, MathF.Sqrt(other) - d), start = DitchEnd + 0.4f;
         float t = 1 - alone * (1 - Ease(start, start + 34 - 20 * cliff, off));

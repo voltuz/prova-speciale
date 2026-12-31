@@ -26,6 +26,8 @@ public partial class StageWorld
     static readonly Color[] Tops = [new("c8322c"), new("2f62b5"), new("e8c23a"), new("efece0"), new("2f7d45"), new("d9742b"), new("7a4a90"), new("2c2f38"), new("6fb0d0"), new("d98aa6"), new("8a6b4a"), new("566247")];
     static readonly Color[] Legs = [new("2d3850"), new("3d5478"), new("25262b"), new("6b5a45"), new("8b8574"), new("4a4f58"), new("a08c6a")];
 
+    /// <summary>Whether the flags they wave are Greek.</summary>
+    static bool GreekFlags;
     public enum Act { Own, RunA, RunMid, RunB, Cheer, Look }
 
     /// <summary>One person at the origin, facing -Z, about 45 choices rolled from the random numbers.</summary>
@@ -103,11 +105,20 @@ public partial class StageWorld
         if (pose == 8) { Box(0, 1.57f, -0.30f, 0.17f, 0.11f, 0.08f, new("1e1f24")); Box(0, 1.57f, -0.36f, 0.08f, 0.08f, 0.07f, new("50545e")); }
         if (pose == 9)
         {
-            Limb(new(0.30f, 1.35f, -0.30f), new(0.36f, 2.35f, -0.34f), 0.03f, new("8b6b45")); Color[] flag = extra.NextDouble() < 0.6 ? [new("1c7a46"), new("f0efe8"), new("ce2024")] : [Tops[extra.Next(Tops.Length)], Tops[extra.Next(Tops.Length)], Tops[extra.Next(Tops.Length)]];
+            Limb(new(0.30f, 1.35f, -0.30f), new(0.36f, 2.35f, -0.34f), 0.03f, new("8b6b45"));
+            if (GreekFlags && extra.NextDouble() < 0.75)
+            {
+                Color blue = new("1c5aa8"), white = new("f4f4f0"); void Cloth(float x0, float x1, float y0, float y1, float up, Color c) { foreach (var f in new[] { Vector3.Forward, Vector3.Back }) { Vector3 o = new(0.36f + x0, 1.95f + y0, -0.34f), z = f * up; m.Quad(t * (o + z), t * (o + new Vector3(x1 - x0, 0, 0.05f) + z), t * (o + new Vector3(0, y1 - y0, 0) + z), t * (o + new Vector3(x1 - x0, y1 - y0, 0.05f) + z), c, t.Basis * f); } }
+                for (int k = 0; k < 9; k++) Cloth(0, 0.63f, k * 0.047f, (k + 1) * 0.047f, 0, k % 2 == 0 ? blue : white);
+                Cloth(0, 0.235f, 0.188f, 0.423f, 0.004f, blue); Cloth(0.094f, 0.141f, 0.188f, 0.423f, 0.008f, white); Cloth(0, 0.235f, 0.282f, 0.329f, 0.008f, white);
+                goto Head;
+            }
+            Color[] flag = extra.NextDouble() < 0.6 ? [new("1c7a46"), new("f0efe8"), new("ce2024")] : [Tops[extra.Next(Tops.Length)], Tops[extra.Next(Tops.Length)], Tops[extra.Next(Tops.Length)]];
             for (int k = 0; k < 3; k++) foreach (var f in new[] { Vector3.Forward, Vector3.Back }) { Vector3 o = new(0.36f + 0.2f * k, 1.98f, -0.34f + 0.04f * (k % 2)), w = new(0.2f, 0, 0.04f - 0.08f * (k % 2)), h = new(0, 0.38f, 0); m.Quad(t * o, t * (o + w), t * (o + h), t * (o + w + h), flag[k], t.Basis * f); }
         }
 
         // Head
+        Head:
         const float Y = 1.62f; float look = (R() - 0.5f) * 0.7f; var turn = new Transform3D(Basis.FromEuler(new((R() - 0.5f) * 0.2f, look, 0)), new(0, Y, 0));
         var body = t; t *= turn; // from here on, relative to the head
         Box(0, -0.16f, 0, 0.11f, 0.10f, 0.11f, skin); Box(0, 0, 0, 0.20f, 0.25f, 0.21f, skin); Box(0, -0.01f, -0.115f, 0.04f, 0.06f, 0.04f, skin.Darkened(0.08f));
@@ -155,7 +166,7 @@ public partial class StageWorld
         Crowd = Math.Clamp(level, 0, CrowdLevels.Length - 1);
         _crowd?.QueueFree(); _crowd = null; Standing.Clear(); People = 0;
         float size = CrowdSize[Crowd];
-        Daring = null;
+        Daring = null; GreekFlags = Greece;
         if (size == 0) return;
         AddChild(_crowd = new Node3D { Name = "Crowd" });
         var rng = new Random(33); float R() => (float)rng.NextDouble(); var spots = new Dictionary<(int, int), List<(Transform3D at, int seed)>>();
@@ -165,7 +176,7 @@ public partial class StageWorld
         {
             i = Math.Clamp(i, 3, Route.Count - 4);
             string edge = Land.Edge(i, s); if (edge == "bridge" || Route.Bridge[i + 3] > 0 || Route.Bridge[i - 3] > 0) return false;
-            if (edge == "ditch") off = Mathf.Max(off, 3.5f);
+            if (edge == "ditch") off = Mathf.Max(off, 3.5f); else if (edge == "bank") off = Mathf.Max(off, 3.9f); // on top, with the best view
             var p = Foot(i, s * (Half(i) + off)); p.X += (R() - 0.5f) * 1.4f; p.Z += (R() - 0.5f) * 1.4f; p.Y = GroundHeight(p.X, p.Z);
             var (n, d) = Land.Nearest(p.X, p.Z);
             // Firm, fairly level ground, clear of the road, of houses and of each other, and not too far below or above to see.
@@ -202,9 +213,9 @@ public partial class StageWorld
             if (R() < (home ? 0.75f : 0.13f) * more) Group(i, R() < 0.5f ? -1 : 1, home ? 2.5f * size : 1 + 2.4f * R() * more, home ? 2.6f : 3.4f, home ? 2.5f : 5, home ? 4 : 1);
         }
 
-        if (OnRoad > 0) _crowd.AddChild(Daring = new RoadCrowd(this, OnRoad, Coast));
+        if (OnRoad > 0) _crowd.AddChild(Daring = new RoadCrowd(this, OnRoad, Coast || Greece));
 
-        bool summer = Coast; var tiles = spots.ToArray(); var meshes = new MeshBuffer[tiles.Length];
+        bool summer = Coast || Greece; var tiles = spots.ToArray(); var meshes = new MeshBuffer[tiles.Length];
         Parallel.For(0, tiles.Length, k => { var m = meshes[k] = new MeshBuffer(); var (cx, cz) = tiles[k].Key; var centre = new Vector3(cx * 40 + 20, 0, cz * 40 + 20); foreach (var (at, seed) in tiles[k].Value) Person(m, at.Translated(-centre), new Random(seed), summer); });
         for (int k = 0; k < tiles.Length; k++)
             _crowd.AddChild(new MeshInstance3D { Mesh = meshes[k].Mesh(Textures.Plain), Position = new(tiles[k].Key.Item1 * 40 + 20, 0, tiles[k].Key.Item2 * 40 + 20), VisibilityRangeEnd = 330 });

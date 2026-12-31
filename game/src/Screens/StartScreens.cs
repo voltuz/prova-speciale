@@ -49,12 +49,20 @@ public partial class HomeScreen : MenuScreen
     {
         Look.Blend(this, new Rect2(0, 0, W * 0.5f, H), new Color(0, 0, 0, 0.55f), new Color(0, 0, 0, 0), false); Look.Blend(this, new Rect2(0, H * 0.55f, W, H * 0.45f), new Color(0, 0, 0, 0), new Color(0, 0, 0, 0.7f));
         // Best times, as they hang in the service park.
-        var r = new Rect2(X1 - BoardWide, 62, BoardWide, 50 + 34 * _best.Length); Look.Board(this, r); Icons.Draw(this, "best", new(r.Position.X + 20, 83), 20, Look.Gold); Look.Title(this, r.Position.X + 36, 89, "YOUR BEST TIMES", 15, Look.White); float y = 102;
-        foreach (var (stage, best) in _best) { Best(stage, best, r, y); y += 34; }
+        var r = new Rect2(X1 - BoardWide, 62, BoardWide, 44 + Row * _best.Length); Look.Board(this, r); Icons.Draw(this, "best", new(r.Position.X + 20, 83), 20, Look.Gold); Look.Title(this, r.Position.X + 36, 89, "YOUR BEST TIMES", 15, Look.White); float y = 102;
+        foreach (var (stage, best) in _best) { Best(stage, best, r, y); y += Row; }
     }
+
+    /// <summary>The list ends above the cards; from five stages on, each has a single line.</summary>
+    float Row => Mathf.Min(34, 120f / _best.Length);
 
     void Best(StageInfo stage, Result? best, Rect2 r, float y)
     {
+        if (Row < 30)
+        {
+            float mid = y + Row / 2 - 2; Look.Sign(this, new Rect2(r.Position.X + 10, y, 32, Row - 5), stage.Number); float car = 0; if (best != null) { var q = Cars.Of(best).Picture; float high = Row - 3; car = high * q.GetWidth() / q.GetHeight(); DrawTextureRect(q, new Rect2(r.End.X - car - 8, y - 2, car, high), false); }
+            Look.Title(this, r.Position.X, mid + 5, best != null ? StageRun.Format(best.Time) : "no time yet", 13, best != null ? Look.White : Look.Faint, HorizontalAlignment.Right, r.Size.X - car - 14); Look.Text(this, r.Position.X + 48, mid + 4, stage.Name, Look.Fit(Look.Body, stage.Name, 11, r.Size.X - 164), Look.Soft); return;
+        }
         Look.Sign(this, new Rect2(r.Position.X + 10, y, 38, 25), stage.Number); Look.Text(this, r.Position.X + 56, y + 11, stage.Name, 11, Look.Soft);
         Look.Title(this, r.Position.X + 56, y + 25, best != null ? StageRun.Format(best.Time) : "no time yet", 14, best != null ? Look.White : Look.Faint); if (best == null) return;
         var p = Cars.Of(best).Picture; float wide = 28f * p.GetWidth() / p.GetHeight(); DrawTextureRect(p, new Rect2(r.End.X - wide - 8, y - 2, wide, 28), false);
@@ -108,8 +116,8 @@ public partial class DriveScreen : MenuScreen
         var r = new Rect2(X1 - Side, 68, Side, 170); Look.Board(this, r); float x = r.Position.X, right = Side - 14;
         if (F.Mode == Mode.Rally)
         {
-            float step = Mathf.Min(36, 104f / Stages.All.Length), ry = 80;
-            foreach (var s in Stages.All) { var art = StageArt.Of(s); Look.Sign(this, new Rect2(x + 12, ry, 40, 26), s.Number); Look.Title(this, x + 60, ry + 18, s.Name, Look.Fit(Look.Head, s.Name, 15, Side - 130), Look.White); Look.Text(this, x, ry + 17, $"{art.Length:F1} km", 12, Look.Soft, HorizontalAlignment.Right, right); ry += step; }
+            float step = Mathf.Min(36, 110f / Stages.All.Length), ry = 78, sign = Mathf.Min(26, step - 3);
+            foreach (var s in Stages.All) { var art = StageArt.Of(s); Look.Sign(this, new Rect2(x + 12, ry, 40, sign), s.Number); Look.Title(this, x + 60, ry + sign / 2 + 5, s.Name, Look.Fit(Look.Head, s.Name, 15, Side - 130), Look.White); Look.Text(this, x, ry + sign / 2 + 4, $"{art.Length:F1} km", 12, Look.Soft, HorizontalAlignment.Right, right); ry += step; }
             DrawRect(new Rect2(x + 12, 193, Side - 24, 1), Look.Line); Icons.Draw(this, "best", new(x + 22, 215), 20, Look.Gold); Look.Title(this, x + 40, 221, _times.Count > 0 ? StageRun.Format(_times[0].Time) : "no total yet", 18, _times.Count > 0 ? Look.White : Look.Faint); Look.Text(this, x, 220, $"{Stages.All.Sum(s => s.Route!.Length) / 1000:F1} km in all", 12, Look.Soft, HorizontalAlignment.Right, right); return;
         }
         var stage = Stages.Find(F.Track); var road = StageArt.Of(stage); road.Map(this, new Rect2(x + 14, 84, Side * 0.38f, 138), 2.4f); float tx = x + Side * 0.38f + 32, wide = r.End.X - tx - 12;

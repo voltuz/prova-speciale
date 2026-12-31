@@ -35,6 +35,8 @@ public partial class PlayerCar : RigidBody3D, IGround
     public CarLights Lights { get; private set; } = null!;
     public ExhaustFire Fire { get; private set; } = null!;
     public SideMirrors Mirrors { get; private set; } = null!;
+    public Dust Dust { get; private set; } = null!;
+    readonly Vector3[] _feet = new Vector3[4]; // where the wheels touch the ground
     int _lampsThen;
     /// <summary>A recorded moment is shown instead of driving.</summary>
     public bool Replaying { get; private set; }
@@ -69,7 +71,7 @@ public partial class PlayerCar : RigidBody3D, IGround
         AddChild(Model);
         Cockpit = new Cockpit(Info, spec) { Visible = false };
         AddChild(Cockpit);
-        AddChild(Lights = new CarLights(Info, spec, Model)); AddChild(Fire = new ExhaustFire(Info, spec)); AddChild(Mirrors = new SideMirrors(Info, spec, Model));
+        AddChild(Lights = new CarLights(Info, spec, Model)); AddChild(Fire = new ExhaustFire(Info, spec)); AddChild(Mirrors = new SideMirrors(Info, spec, Model)); AddChild(Dust = new Dust());
         CarLights.Claim(Model); CarLights.Claim(Cockpit);
         for (int i = 0; i < 4; i++)
         {
@@ -206,5 +208,7 @@ public partial class PlayerCar : RigidBody3D, IGround
             _hubs[i].Transform = CarModel.Stand(Sim, i);
             _spin[i].Rotation = new Vector3(-w.Angle, 0, 0);
         }
+        for (int i = 0; i < 4; i++) _feet[i] = _hubs[i].GlobalPosition + Vector3.Down * Sim.Spec.WheelRadius;
+        Dust.Update((float)delta, Sim, _feet, Motion, World);
     }
 }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.26.0 (2026-12-30)
+- **Two gravel stages in the spirit of the Acropolis Rally**, PS4 and PS5. Both are invented, but built from what is known about the real stages, their stone, plants, villages and weather.
+- **Aetorachi** (7.3 km, 1,180 to 1,365 m): from a mountain village through a dark wood of Greek firs with five hairpins, along a ledge of pale limestone, over a bare plateau with goats and a chapel, through a stream on a hairpin, down a narrow track over bedrock, and out on the red road of a bauxite mine.
+- **Xeropetra** (6.9 km, 130 to 305 m): dry hills above the Gulf of Corinth in June. Olive groves on red earth, a climb over bare rock, a hamlet with a strip of old asphalt, a fast ridge above the sea with the ruin of a temple, a ledge with a double hairpin and a dry riverbed.
+- **Gravel you can read:** pale limestone, red earth, brown forest soil and bedrock. The two swept wheel tracks grip best and move to the inside of bends, the stones between them roll under the tyres, and the edge is loosest. Every stone you see lying in the road can be felt, and so can ruts, washboard before and after bends, gutters across the road and steps in the rock.
+- **Dust:** a long plume in the colour of the road hangs behind the car, stones fly from sliding wheels, and the stream splashes. In replays, mirrors and on the test area's gravel too.
+- **Along the road:** firs, black and Aleppo pines, kermes oak, thyme, broom, olives and oleander; shrines, chapels, beehives, flocks with their shepherd, sheepfolds, springs under plane trees, parked cars with tents and parasols, Greek signs and flags.
+- **Rally:** it now has five stages and starts a new leaderboard for them. Where the road changes from asphalt to gravel, gravel tyres are selected for the next stage; you can still choose others.
+
 ## 0.25.0 (2026-12-30)
 - **New car: Peugeot 106 Rallye 1.3, Group A.** The works car with start number 27 that won class A5 on the 1994 Tour de Corse, with Doenlen and Sauvage. Its body is measured from six photos and the FIA form.
 - **Fenders:** the plastic wing extensions of the Rallye, with their raised edge, traced from the photos.

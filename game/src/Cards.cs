@@ -86,7 +86,7 @@ public partial class BoardCard : Control
             float name = X(at[2]); if (roomy) { float h = row - 4, k = h * car.Picture.GetWidth() / car.Picture.GetHeight(); DrawTextureRect(car.Picture, new Rect2(name - 4, y + 2, k, h), false); name += k + 2; }
             Look.Text(this, name, line, car.Name, size - 1, c); Look.Text(this, X(at[3]), line, r.Date.Year < 2000 ? "?" : r.Date.ToString(roomy ? "d MMM yyyy" : "d MMM yy"), size - 1, Look.Soft);
             Icons.Draw(this, r.Hour is not { } h0 || h0 is > 6.5f and < 20 ? "sun" : "moon", new(X(at[4]) + 6, mid), 12, Look.Soft); Look.Text(this, X(at[4]) + 16, line, r.Hour is { } hour ? Daylight.Clock(hour) : "day", size - 1, Look.Soft);
-            if (r.Tyres is "tarmac" or "gravel") { Icons.Draw(this, r.Tyres, new(X(at[5]) + 7, mid), 16, c); if (!tight) Look.Text(this, X(at[5]) + 17, line, r.Tyres.Capitalize(), size - 2, Look.Soft); } else Look.Text(this, X(at[5]), line, r.Tyres == "" ? "?" : r.Tyres.Capitalize(), size - 2, Look.Soft);
+            if (r.Tyres is "tarmac" or "gravel") { Icons.Draw(this, r.Tyres, new(X(at[5]) + 7, mid), 16, c); if (!tight) Look.Text(this, X(at[5]) + 17, line, r.Tyres.Capitalize(), size - 2, Look.Soft); } else Look.Text(this, X(at[5]), line, r.Tyres == "" ? "?" : tight && r.Tyres == "mixed" ? "Mix" : r.Tyres.Capitalize(), size - 2, Look.Soft);
             if (r.AutoGears is { } auto) Icons.Draw(this, auto ? "auto" : "manual", new(X(at[6]) + 10, mid), 17, c); else Look.Text(this, X(at[6]) + 6, line, "?", size - 1, Look.Soft);
             for (int k = 0; k < 3; k++)
             {

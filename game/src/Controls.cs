@@ -144,6 +144,7 @@ public sealed class Controls(Settings settings)
 
     public float Value(string action)
     {
+        if (Deaf) return 0;
         float best = 0;
         foreach (var b in settings.Bindings[action])
         {
@@ -172,6 +173,9 @@ public sealed class Controls(Settings settings)
     public bool WheelSilent => RealWheel && Usable(Wheel) && !settings.Bindings[Wheel].Any(b => Binding.Joysticks.Any(id => Binding.GuidOf(id) == b.Device && Binding.Awake(id, b.Code)));
     /// <summary>Degrees from the middle up to which a wheel counts as straight.</summary>
     public const float Straight = 20;
+
+    /// <summary>For photographs: whoever touches a wheel or gamepad meanwhile changes nothing.</summary>
+    public bool Deaf;
 
     /// <summary>True once per press. Call exactly once per tick for each action.</summary>
     public bool Pressed(string action)

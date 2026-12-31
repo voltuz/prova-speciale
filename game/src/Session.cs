@@ -38,6 +38,8 @@ public static class Stages
         new("passo_del_falco", "Alpine pass: river valley, village, forest climb, four hairpins and a cliff road."),
         new("costa_dei_corvi", "Old coast road, very twisty: cliffs above the sea, a fishing village and olive terraces."),
         new("colle_della_ronda", "Hills behind the Ligurian coast in October: olive terraces, a stone village, chestnut woods and a high pass."),
+        new("aetorachi", "Gravel in the mountains of central Greece: a slow climb through firs, a bare plateau, a stream, a rocky drop and a red mine road."),
+        new("xeropetra", "Gravel above the Gulf of Corinth in June: olive groves, bare rock, a fast ridge over the sea, a ledge and a dry riverbed."),
     ];
     public static readonly StageInfo TestArea = new(Test, "A loop of tarmac and gravel with two jumps, and a skidpad in the middle.");
     public static StageInfo Find(string id) => All.FirstOrDefault(s => s.Id == id) ?? TestArea;

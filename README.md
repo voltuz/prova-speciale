@@ -1,6 +1,6 @@
 # Prova Speciale
 
-A PS1-inspired simcade rally game with three cars, the Lancia Stratos HF Group 4, the Lancia Delta HF Integrale Evoluzione Group A and the Subaru Impreza WRC98. Personal project.
+A PS1-inspired simcade rally game with four cars, the Lancia Stratos HF Group 4, the Lancia Delta HF Integrale Evoluzione Group A, the Subaru Impreza WRC98 and the Peugeot 106 Rallye 1.3 Group A, on three tarmac and two gravel stages. Personal project.
 
 - **Play:** double-click `play.bat`. It builds `build/Prova Speciale/Prova Speciale.exe` when something changed, then starts it. The exe also works on its own.
 - **Update:** the finished game looks for a newer release at every start and fetches it under Settings, Updates. It needs GitHub's command line tool, signed in once: `winget install GitHub.cli`, then `gh auth login`.

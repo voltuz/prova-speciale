@@ -38,7 +38,8 @@ public partial class FinishPanel : MenuBase
 
         if (Rally?.Next is { } next)
         {
-            _tyres = Run.Car.Setup;
+            // The same tyres again, unless the road changes from asphalt to gravel or back.
+            _tyres = next.Tyres != Stages.Find(Run.World.Id).Tyres && Setups.Contains(next.Tyres) ? next.Tyres : Run.Car.Setup;
             Add(new ButtonRow($"Next stage: {next.Title}", () => Next(_tyres), mark: "flag"));
             Add(new ButtonRow("Watch the replay", () => Watch(), mark: "replay"));
             Add(new ChoiceRow("Tyres", [.. Setups.Select(s => s.Capitalize())], Array.IndexOf(Setups, _tyres), i => _tyres = Setups[i], 60));
@@ -77,7 +78,8 @@ public partial class FinishPanel : MenuBase
                 foreach (var (s, i) in rally.Route.Select((s, i) => (s, i)))
                 {
                     bool done = i < rally.Done.Count, next = i == rally.Done.Count; var box = new Rect2(at + i * each, 18, each - 3, 27); Look.Slant(this, box, done ? new Color("22503a") : next ? Look.Gold : new Color(1, 1, 1, 0.08f), 0.3f);
-                    Look.Title(this, box.Position.X + 13, 37, s.Number, 14, next ? Look.Ink : done ? Look.White : Look.Faint); Look.Text(this, box.Position.X, 36, done ? StageRun.Format(rally.Done[i].Time) : next ? "next" : "", 12, next ? Look.Ink : Look.White, HorizontalAlignment.Right, box.Size.X - 13);
+                    bool tight = each < 100; float inset = tight ? 8 : 13; // five stages on a 16:9 monitor
+                    Look.Title(this, box.Position.X + inset, 37, s.Number, tight ? 12 : 14, next ? Look.Ink : done ? Look.White : Look.Faint); Look.Text(this, box.Position.X, 36, done ? StageRun.Format(rally.Done[i].Time) : next ? "next" : "", tight ? 11 : 12, next ? Look.Ink : Look.White, HorizontalAlignment.Right, box.Size.X - inset);
                 }
             }
 

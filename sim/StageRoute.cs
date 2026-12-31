@@ -15,15 +15,20 @@ public sealed class StagePiece
     public float Width { get; set; } = 6;
     public float Rough { get; set; } = 0.3f;
     public string Look { get; set; } = "meadow";
+    /// <summary>What the road is made of. Asphalt: "lines", "edge" or "none". Gravel: "pale" limestone, "red" bauxite earth, "earth" in the woods, "stony" where the bedrock comes through.</summary>
     public string Paint { get; set; } = "lines";
     public string Left { get; set; } = "none";
     public string Right { get; set; } = "none";
     public string Rise { get; set; } = "none";
     public bool Cliff { get; set; }
     public string Poles { get; set; } = "none";
+    /// <summary>A gutter across the road that lets the rain run off, in the middle of the piece: its depth in metres. Gravel only.</summary>
+    public float Dip { get; set; }
+    /// <summary>A stream across the road in a hollow, in the middle of the piece: "water", or "dry" with only its round stones. Gravel only.</summary>
+    public string Ford { get; set; } = "none";
     public float Bridge { get; set; }
     public string River { get; set; } = "none";
-    /// <summary>"lighthouse" puts one between the road and the sea here, "arch" a stone arch over the road between two houses.</summary>
+    /// <summary>"lighthouse" puts one between the road and the sea here, "arch" a stone arch over the road between two houses. In Greece: "chapel", "shrine", "hives", "flock", "fold", "mine", "ruin", "trough", "church", "camp".</summary>
     public string Landmark { get; set; } = "none";
 }
 
@@ -32,7 +37,7 @@ public sealed class StageFile
     public string Name { get; set; } = "";
     public string Surface { get; set; } = "tarmac";
     public float StartAltitude { get; set; }
-    /// <summary>"alps", "coast" or "liguria": decides ground, plants, houses and what is on the horizon.</summary>
+    /// <summary>"alps", "coast", "liguria" or "greece": decides ground, plants, houses and what is on the horizon.</summary>
     public string Theme { get; set; } = "alps";
     /// <summary>Which side the sea is on, R or L, and its height below the start line in metres.</summary>
     public string SeaSide { get; set; } = "none";
@@ -49,6 +54,8 @@ public sealed class StageFile
     public float Latitude { get; set; } = 45.9f;
     public float Longitude { get; set; } = 7.4f;
     public float North { get; set; }
+    /// <summary>Hours the local clock is ahead of UTC: 2 is Italian summer time, 3 Greek.</summary>
+    public float Zone { get; set; } = 2;
     public float[] Splits { get; set; } = [];
     public StagePiece[] Pieces { get; set; } = [];
 }
@@ -78,6 +85,15 @@ public sealed class StageRoute
     public readonly float[] Curve;       // 1/m, + = right
     public readonly float[] Width, Bank, Rough, Bridge; // Bridge: 0 none, 1 fully on a bridge
     public readonly StagePiece[] Piece;
+    /// <summary>Whether the road is gravel at a sample. A gravel stage may have asphalt in its villages.</summary>
+    public readonly bool[] Loose;
+    /// <summary>How far the swept wheel tracks lie to the right of the middle: everybody cuts to the inside of a bend. And how deep they are worn, metres.</summary>
+    public readonly float[] Swept, Rut;
+    /// <summary>Where streams cross the road, and whether they carry water. How deep the hollow is and how deep the water in it, metres.</summary>
+    public readonly List<(int Index, bool Water)> Fords = [];
+    public const float FordDeep = 0.32f, FordWater = 0.10f;
+    readonly float[] _dip, _ripple;      // gutters, and how much of a washboard braking and accelerating has made of the road
+    public readonly bool AnyLoose;
     /// <summary>Every bend of the road by its shape. Scenery and spectators go by these; what the driver is told is in Calls.</summary>
     public readonly List<PaceNote> Notes = [];
     List<PaceCall>? _calls;
@@ -138,6 +154,8 @@ public sealed class StageRoute
         Width = Smooth([.. width], 9);
         Rough = Smooth([.. rough], 8);
         Bridge = [.. bridge];
+        Loose = [.. Piece.Select(p => IsLoose(p.Paint))]; AnyLoose = Loose.Any(l => l);
+        Swept = new float[Count]; Rut = new float[Count]; _dip = new float[Count]; _ripple = new float[Count];
         Bank = Smooth([.. Curve.Select(c => Math.Clamp(c * 1.5f, -0.065f, 0.065f))], 8);
         for (int i = 0; i < Count; i++) if (Bridge[i] > 0) Bank[i] *= 0.3f;
 
@@ -152,7 +170,86 @@ public sealed class StageRoute
             var mid = new Vector2(MathF.Sin(heading - Curve[i] * Step / 2), -MathF.Cos(heading - Curve[i] * Step / 2));
             at += new Vector3(mid.X, g[i], mid.Y) * Step;
         }
+        if (AnyLoose) WearDown();
         WriteNotes();
+    }
+
+    public static bool IsLoose(string paint) => paint is "pale" or "red" or "earth" or "stony";
+    /// <summary>Half the distance between the wheel tracks, and half the width of one.</summary>
+    public const float Track = 0.76f, TrackWide = 0.27f;
+
+    /// <summary>What hundreds of cars have done to the gravel: swept tracks, ruts, washboard before and after bends, and the gutters somebody dug.</summary>
+    void WearDown()
+    {
+        for (int i = 0; i < Count; i++)
+        {
+            if (!Loose[i] || Bridge[i] > 0) continue;
+            float s = i * Step, room = MathF.Max(0, Width[i] / 2 - 1.45f), soft = Piece[i].Paint switch { "red" => 1f, "earth" => 0.85f, "stony" => 0.35f, _ => 0.55f };
+            Swept[i] = Math.Clamp(Curve[i] * 34, -1, 1) * room + (Noise(s / 60, 33.5f) - 0.5f) * 0.5f * MathF.Min(1, room);
+            Rut[i] = 0.055f * soft * (0.25f + 0.75f * Rough[i]) * (0.3f + 1.4f * Noise(s / 48, 41.5f));
+            // Cars brake before a bend and spin their wheels after it.
+            float ahead = 0, behind = 0; for (int k = 3; k < 20; k++) { ahead = MathF.Max(ahead, MathF.Abs(Curve[Math.Min(i + k, Count - 1)])); behind = MathF.Max(behind, MathF.Abs(Curve[Math.Max(i - k, 0)])); }
+            _ripple[i] = Math.Clamp((MathF.Max(ahead, behind) - MathF.Abs(Curve[i])) * 32 - 0.25f, 0, 1) * (0.4f + 0.8f * Rough[i]) * (Noise(s / 37, 52.5f) > 0.38f ? 1 : 0);
+        }
+        for (int i = 1; i < Count; i++)
+            if (Piece[i] != Piece[i - 1] && (Piece[i].Dip > 0 || Piece[i].Ford != "none") && Loose[i])
+            {
+                int n = 0; while (i + n < Count && Piece[i + n] == Piece[i]) n++;
+                int mid = i + n / 2; if (Piece[i].Dip <= 0) { Fords.Add((mid, Piece[i].Ford == "water")); for (int k = -5; k <= 5; k++) if (mid + k > 0 && mid + k < Count) _dip[mid + k] = FordDeep * 0.5f * (1 + MathF.Cos(MathF.PI * k / 5.5f)); continue; }
+                _dip[mid] = Piece[i].Dip; if (mid + 1 < Count) _dip[mid + 1] = Piece[i].Dip * 0.8f;
+            }
+        float[] a = Smooth(Swept, 9), b = Smooth(Rut, 5), c = Smooth(_ripple, 5);
+        var firm = Smooth([.. Enumerable.Range(0, Count).Select(i => Loose[i] && Bridge[i] == 0 ? 1f : 0)], 4); // ruts run out before asphalt and bridges begin
+        for (int i = 0; i < Count; i++)
+        {
+            float on = Loose[i] ? Math.Clamp(2.4f * firm[i] - 1.4f, 0, 1) : 0, room = MathF.Max(0, Width[i] / 2 - 1.4f);
+            Swept[i] = Math.Clamp(a[i], -room, room) * on; Rut[i] = b[i] * on; _ripple[i] = c[i] * on;
+        }
+    }
+
+    /// <summary>How far gravel lies above or below the plain shape of the road, metres: two tracks, the loose ridge between them, gutters.</summary>
+    public float Worn(int i, float side)
+    {
+        if (!AnyLoose || !Loose[i]) return 0;
+        float a = MathF.Abs(MathF.Abs(side - Swept[i]) - Track) / 0.34f, half = Width[i] / 2, rim = Math.Clamp((MathF.Abs(side) - half + 0.7f) / 0.7f, 0, 1);
+        return (a < 1 ? -Rut[i] * (1 - a * a) * (1 - a * a) : 0) - _dip[i] + 0.35f * Rut[i] * rim * (1 - rim) * 4;
+    }
+
+    /// <summary>A stone the grader left in the road, or the tip of a rock: at most one in every square of this size. False if there is none.</summary>
+    public const float StoneCell = 1.15f;
+    public bool Stone(int cx, int cz, int i, out Vector2 at, out float radius, out float height)
+    {
+        at = new((cx + 0.2f + 0.6f * Hash(cx, cz + 7001)) * StoneCell, (cz + 0.2f + 0.6f * Hash(cx + 9001, cz)) * StoneCell); radius = height = 0;
+        if (!Loose[i] || Bridge[i] > 0) return false;
+        float off = MathF.Abs(MathF.Abs(Side(i, at.X, at.Y) - Swept[i]) - Track), often = (Piece[i].Paint == "stony" ? 0.17f : 0.055f) * (0.35f + Rough[i]) * (off < TrackWide + 0.1f ? 0.45f : 1); // most have been kicked out of the tracks
+        if (Hash(cx + 311, cz + 977) > often) return false;
+        float big = Hash(cx + 57, cz + 113); radius = 0.11f + 0.15f * big; height = 0.026f + 0.042f * big * (Piece[i].Paint == "stony" ? 1.25f : 1);
+        return true;
+    }
+
+    /// <summary>Everything on gravel that the road mesh is too coarse for, in metres of height, felt by each wheel.</summary>
+    public float LooseTexture(int i, float x, float z)
+    {
+        float rough = Rough[i], side = Side(i, x, z), along = (x - Pos[i].X) * Dir[i].X + (z - Pos[i].Z) * Dir[i].Y, s = i * Step + along;
+        float y = (Piece[i].Paint == "stony" ? 3.2f : 2.5f) * Texture(x, z, 0.35f + 0.65f * rough);
+        if (_ripple[i] > 0.02f) y += _ripple[i] * 0.016f * MathF.Sin(s * MathF.Tau / 0.82f + 0.8f * MathF.Sin(side * 1.3f)) * (0.5f + Noise(s / 6, side));
+        if (Piece[i].Paint == "stony") { float n = Noise(x * 0.9f + 13, z * 0.9f + 71) * 4; y += 0.030f * (MathF.Floor(n) + Math.Clamp((n % 1) * 5, 0, 1)) * rough; } // beds of limestone, one above the other
+        int cx = (int)MathF.Floor(x / StoneCell), cz = (int)MathF.Floor(z / StoneCell);
+        if (Stone(cx, cz, i, out var at, out float radius, out float height)) { float d = Vector2.DistanceSquared(at, new(x, z)) / (radius * radius); if (d < 1) y += height * (1 - d); }
+        return y;
+    }
+
+    /// <summary>
+    /// Grip of gravel against the figure in the car file. The tracks are swept down to the hard base; beside them the stones roll under
+    /// the tyres like marbles, and toward the edge they lie deep. Bare rock with dust on it holds less than it looks.
+    /// </summary>
+    public float LooseGrip(int i, float side)
+    {
+        float off = MathF.Abs(MathF.Abs(side - Swept[i]) - Track), half = Width[i] / 2, track = 1 - Math.Clamp((off - TrackWide) / 0.35f, 0, 1);
+        float edge = Math.Clamp((MathF.Abs(side) - half * 0.55f) / (half * 0.45f), 0, 1), s = i * Step, deep = 0.5f + Noise(s / 21, 61.5f);
+        foreach (var f in Fords) if (Math.Abs(f.Index - i) < 5) deep *= f.Water ? 1.6f : 1.3f;   // washed stones
+        float grip = 0.88f + 0.12f * track - (0.05f + 0.10f * edge) * deep * (1 - track);
+        return Piece[i].Paint switch { "stony" => grip - 0.03f, "earth" => grip + 0.02f, _ => grip };
     }
 
     /// <summary>Gaussian smoothing, sigma in metres.</summary>

@@ -219,3 +219,126 @@ def lit(name, panes, cross, shut=()):
 for k in range(3): lit(f"house{k}_lit", ((34, 94), (30, 88), (10, 14, 14)), True)
 for k in range(4): lit(f"coast_house{k}_lit", ((34, 94), (28, 90), (10, 15, 15)), False)
 for k in range(4): lit(f"hill_house{k}_lit", ((32, 96), (28, 90), (7, 12, 13)), False, [n for n, (cx, cy) in enumerate(((a, b) for a in (32, 96) for b in (28, 90))) if (cx + cy + k) % 3 == 0])
+
+# --- Greece: the gravel roads and mountains of the Acropolis Rally, in June ---
+def gravel(name, soil, stone, seed, size=(1, 4), count=900, dust=.35, slabs=0, n=128):
+    """Two pictures: loose stones, 4 m wide and long, and the two swept wheel tracks, 3.2 m across and 6.4 m along."""
+    def field(w, h, seed, tracks):
+        rng = random.Random(seed); im = Image.new("RGB", (w, h)); px = im.load(); big, small, wavy = blotch(w, 5, rng), blotch(w, 17, rng), blotch(w, 4, rng); m = w / (3.2 if tracks else 4)
+        def swept(x, y):                                                                              # 1 in the middle of a track, 0 beside it, with ragged edges
+            if not tracks: return 0
+            off = abs(abs((x + .5) / m - 1.6 + .10 * (wavy(x, y % w) - .5)) - .76); return max(0, min(1, (.36 + .10 * (small(x, y % w) - .5) - off) / .13))
+        keep = [[swept(x, y) for x in range(w)] for y in range(h)]
+        for y in range(h):
+            for x in range(w):
+                t = .5 * big(x, y % w) + .35 * small(x, y % w) + .15 * rng.random(); c = mix(soil[0], soil[1], min(1, t * 1.1)); s = keep[y][x]
+                c = mix(c, mix(soil[1], (255, 250, 238), dust * .5), .55 * s); k = 1 + (rng.random() - .5) * (.22 - .12 * s); px[x, y] = tuple(clamp(v * k) for v in c)
+        if slabs:                                                                                      # beds of bare rock with cracks between them
+            for _ in range(int(slabs * h / w)):
+                x, y, a = rng.randrange(w), rng.randrange(h), rng.uniform(-.4, .4); l, b = rng.randrange(12, 34), rng.randrange(5, 13); tone = mix(stone[0], stone[1], rng.random())
+                for u in range(-l, l):
+                    e = b * math.sqrt(max(0, 1 - (u / l) ** 2)) * rng.uniform(.8, 1.1)
+                    for v in range(int(-e), int(e) + 1):
+                        q = (int(x + u * math.cos(a) - v * math.sin(a)) % w, int(y + u * math.sin(a) + v * math.cos(a)) % h); k = rng.uniform(.93, 1.06) * (.70 if v >= int(e) - 1 else 1.10 if v <= int(-e) + 1 else 1); px[q] = tuple(clamp(c * k) for c in tone)
+        for _ in range(int(count * h / w)):                                                            # chips of stone, lit on top, with a shadow
+            x, y = rng.randrange(w), rng.randrange(h); r = rng.choice((size[0],) * 7 + ((size[0] + size[1]) // 2,) * 3 + (size[1],))
+            if rng.random() < .88 * keep[y][x]: continue
+            tone = mix(px[x, y], mix(stone[0], stone[1], rng.random()), .62 if r > 1 else .5)                # they carry the dust of the road
+            for v in range(r + 1):
+                for u in range(r + (v < r)):
+                    q = ((x + u) % w, (y + v) % h); px[q] = mix(px[q], (40, 32, 24), .26) if v == r else tuple(clamp(c * (1.08 if v == 0 and r > 1 else .96)) for c in tone)
+        return im
+    save(field(n, n, seed, False), name)
+    if name != "riverbed": save(field(n, n * 2, seed + 500, True), name + "_t")
+gravel("gravel_pale", ((176, 160, 136), (214, 200, 180)), ((160, 150, 132), (238, 230, 214)), 60, size=(1, 3), count=1500)
+gravel("gravel_red", ((158, 112, 86), (202, 154, 124)), ((150, 120, 100), (226, 210, 190)), 61, size=(1, 3), count=900, dust=.14)
+gravel("gravel_earth", ((112, 94, 72), (152, 132, 104)), ((132, 124, 112), (206, 198, 182)), 62, size=(1, 3), count=1000, dust=.2)
+gravel("gravel_stony", ((164, 148, 122), (198, 184, 156)), ((156, 150, 140), (232, 226, 212)), 63, size=(1, 4), count=1200, slabs=13)
+gravel("riverbed", ((150, 140, 120), (186, 176, 154)), ((130, 130, 126), (228, 224, 212)), 64, size=(2, 7), count=900)
+
+def stony(name, colours, seed, stones, count, plants=(), grain=.2, n=128):
+    """Ground with stones and small plants on it."""
+    rng = random.Random(seed); im = Image.new("RGB", (n, n)); px = im.load(); big, small = blotch(n, 6, rng), blotch(n, 15, rng)
+    for y in range(n):
+        for x in range(n): t = .55 * big(x, y) + .3 * small(x, y) + .15 * rng.random(); k = 1 + (rng.random() - .5) * grain; px[x, y] = tuple(clamp(v * k) for v in mix(colours[0], colours[1], min(1, t * 1.15)))
+    for colour, many, wide in plants:
+        for _ in range(many):
+            x, y = rng.randrange(n), rng.randrange(n)
+            for _ in range(wide * wide * 2):
+                q = (int(rng.gauss(x, wide * .5)) % n, int(rng.gauss(y, wide * .5)) % n); px[q] = mix(px[q], colour, rng.uniform(.4, .85))
+    for _ in range(count):
+        x, y, r = rng.randrange(n), rng.randrange(n), rng.choice((1, 1, 2, 2, 3, 4)); tone = mix(stones[0], stones[1], rng.random())
+        for v in range(r + 1):
+            for u in range(r + 1): q = ((x + u) % n, (y + v) % n); px[q] = mix(px[q], (36, 30, 24), .4) if v == r else tuple(clamp(c * (1.1 if v == 0 else .97)) for c in tone)
+    save(im, name)
+WHITE = ((160, 154, 142), (232, 227, 214))
+stony("ground_karst", ((160, 146, 96), (200, 186, 128)), 65, WHITE, 210, (((112, 116, 66), 26, 4), ((150, 122, 74), 14, 3)))
+stony("ground_scrub", ((158, 132, 92), (196, 170, 120)), 66, WHITE, 170, (((104, 106, 66), 34, 4), ((126, 98, 110), 7, 3), ((196, 180, 110), 20, 3)))
+stony("ground_grove", ((152, 116, 82), (192, 160, 118)), 67, WHITE, 60, (((196, 176, 104), 44, 4), ((112, 110, 60), 14, 3)))
+stony("ground_bauxite", ((142, 92, 72), (190, 134, 110)), 68, ((150, 90, 66), (218, 180, 152)), 130, (((112, 58, 40), 14, 5),), .26)
+stony("fir_floor", ((88, 78, 54), (126, 110, 76)), 69, WHITE, 54, (((74, 84, 44), 20, 4), ((150, 112, 66), 24, 4)))
+rock("rock_karst", (150, 146, 136), (226, 221, 208), 70, bold=.30); rock("rock_bauxite", (126, 78, 60), (194, 138, 112), 71, bold=.30)
+def face(name, a, b, seed, many, n=128):
+    """The cut face of a bank: earth with stones sticking out, darker toward the top where roots hold it."""
+    rng = random.Random(seed); im = Image.new("RGB", (n, n)); px = im.load(); big, small = blotch(n, 5, rng), blotch(n, 19, rng)
+    for y in range(n):
+        for x in range(n): t = .5 * big(x, y // 2) + .35 * small(x, y) + .15 * rng.random(); k = 1 + (rng.random() - .5) * .16; px[x, y] = tuple(clamp(v * k) for v in mix(a, b, t))
+    for _ in range(many):
+        x, y, w, h = rng.randrange(n), rng.randrange(n), rng.randrange(3, 12), rng.randrange(2, 7); tone = mix(*WHITE, rng.random() * .8)
+        for v in range(h + 1):
+            for u in range(w + 1):
+                if (u in (0, w)) and v in (0, h): continue
+                q = ((x + u) % n, (y + v) % n); px[q] = mix(px[q], (40, 26, 18), .5) if v == h else tuple(clamp(c * (1.1 if v == 0 else rng.uniform(.88, 1))) for c in tone)
+    save(im, name)
+face("bank_red", (128, 84, 62), (178, 128, 98), 72, 46); face("bank_pale", (160, 144, 114), (204, 190, 160), 79, 70); face("bank_earth", (116, 92, 66), (162, 134, 98), 73, 52)
+drywall("wall_karst", (190, 184, 168), (74, 68, 58), 74)
+
+rng = random.Random(75)
+for k, tone in enumerate(((240, 238, 230), (178, 168, 150), (236, 220, 186), (228, 200, 172))):         # whitewash, bare stone, ochre and faded pink
+    im = Image.new("RGB", (128, 128), tone); d = ImageDraw.Draw(im); wear = blotch(128, 6, rng)
+    if k == 1:
+        for r in range(16):
+            x = -rng.randrange(0, 12)
+            while x < 128: w = rng.randrange(8, 20); q = rng.uniform(.76, 1.14); d.rounded_rectangle([x, r * 8, x + w - 1, r * 8 + 7], 2, fill=tuple(clamp(v * q) for v in tone)); x += w
+    px = im.load()
+    for y in range(128):
+        for x in range(128): j = rng.uniform(.95, 1.04) - .14 * max(0, wear(x, y) - .6) - .12 * (y > 116); px[x, y] = tuple(clamp(v * j) for v in px[x, y])
+    s = ((44, 96, 160), (92, 62, 44), (52, 104, 92), (56, 110, 168))[k]                                    # shutters: blue, brown, green
+    for cx in (32, 96):
+        for cy in (30, 90):
+            d.rectangle([cx - 10, cy - 14, cx + 10, cy + 15], fill=mix(tone, (255, 255, 255), .5)); d.rectangle([cx - 8, cy - 12, cx + 8, cy + 13], fill=(46, 52, 60)); d.line([cx, cy - 12, cx, cy + 13], fill=s, width=2)
+            if (cx + cy + k) % 4: [(d.rectangle([x0, cy - 13, x0 + 8, cy + 14], fill=s), [d.line([x0 + 1, y, x0 + 7, y], fill=mix(s, (0, 0, 0), .28)) for y in range(cy - 11, cy + 14, 4)]) for x0 in (cx - 19, cx + 11)]
+    if k != 1: d.rectangle([0, 118, 127, 127], fill=mix(tone, (120, 110, 100), .35))                     # splashed foot of the wall
+    save(im, f"greek_house{k}")
+for k in range(4): lit(f"greek_house{k}_lit", ((32, 96), (30, 90), (8, 12, 13)), False, [n for n, (cx, cy) in enumerate(((a, b) for a in (32, 96) for b in (30, 90))) if (cx + cy + k) % 3 == 0])
+
+def broom(d, w, h):
+    r = random.Random(76)
+    for i in range(70): a = r.uniform(.18, math.pi - .18); l = r.uniform(.5, .95) * h; x, y = w / 2 + math.cos(a) * l * .5, h - math.sin(a) * l; d.line([(w / 2 + (x - w / 2) * .15, h), (x, y)], fill=mix((66, 92, 48), (112, 138, 70), r.random()) + (255,), width=max(1, w // 60))
+    for _ in range(150): a = r.uniform(.2, math.pi - .2); l = r.uniform(.45, .95) * h; x, y = w / 2 + math.cos(a) * l * .5, h - math.sin(a) * l; s = w * .02; d.ellipse([x - s, y - s, x + s, y + s], fill=r.choice(((244, 208, 40), (250, 224, 84), (228, 186, 28))) + (255,))
+def thistle(d, w, h):
+    r = random.Random(77)
+    for i in range(7):
+        x = r.uniform(.2, .8) * w; t = x + r.uniform(-.12, .12) * w; top = r.uniform(.06, .4) * h; c = mix((150, 138, 92), (190, 178, 124), r.random()) + (255,); d.line([(x, h), (t, top)], fill=c, width=max(2, w // 50))
+        for k in range(5): y = h - (h - top) * (k + .6) / 6; m = x + (t - x) * (k + .6) / 6; d.line([(m, y), (m + r.choice((-1, 1)) * w * .10, y - h * .07)], fill=c, width=max(2, w // 60))
+        s = w * .045; d.ellipse([t - s, top - s, t + s, top + s], fill=r.choice(((150, 96, 156), (176, 164, 112), (164, 110, 168))) + (255,))
+def asphodel(d, w, h):
+    r = random.Random(78)
+    for i in range(16): x = r.uniform(.3, .7) * w; d.polygon([(x - w * .012, h), (x + w * .012, h), (x + r.uniform(-.25, .25) * w, r.uniform(.45, .75) * h)], fill=mix((120, 132, 84), (168, 166, 108), r.random()) + (255,))
+    for x in (.38, .6): d.line([(x * w, h), (x * w, h * .06)], fill=(170, 154, 104, 255), width=max(2, w // 50)); [d.ellipse([x * w - w * .035, y - w * .02, x * w + w * .035, y + w * .02], fill=(206, 188, 150, 255)) for y in range(int(h * .06), int(h * .4), max(3, h // 16))]
+cutout("broom", broom); cutout("thistle", thistle); cutout("asphodel", asphodel)
+
+def greek(name, upper, lower, size=(168, 56), ground=(24, 84, 160), ink=(255, 255, 255)):
+    """Greek signs give a place twice: in Greek letters, yellow on main roads, and in Latin ones below."""
+    sign(name, size, lambda d, w, h: (d.rectangle([0, 0, w, h], fill=ground), d.rectangle([2, 2, w - 3, h - 3], outline=ink, width=2), d.text((w / 2, h * .33), upper, font=font("arialbd.ttf", 18), fill=(255, 224, 70) if ground[2] > 120 else ink, anchor="mm"), d.text((w / 2, h * .70), lower, font=font("arialbd.ttf", 15), fill=ink, anchor="mm")))
+def village(name, upper, lower):
+    """Where a village begins: a white board between two blue bands, black letters, Greek above Latin (seen at Lilaia, below Parnassos)."""
+    sign(name, (168, 88), lambda d, w, h: (d.rectangle([0, 0, w, h], fill=(226, 228, 222)), d.rectangle([0, 0, w, 14], fill=(16, 48, 140)), d.rectangle([0, h - 15, w, h], fill=(16, 48, 140)), d.text((w / 2, h * .36), upper, font=font("arialbd.ttf", 24), fill=(24, 24, 28), anchor="mm"), d.text((w / 2, h * .65), lower, font=font("arialbd.ttf", 23), fill=(24, 24, 28), anchor="mm")))
+village("sign_town_aetorachi", "Αετοράχη", "Aetorachi"); village("sign_town_xeropetra", "Ξερόπετρα", "Xeropetra")
+greek("sign_top_aetorachi", "ΔΙΑΣΕΛΟ  ΑΕΤΟΥ", "DIASELO AETOU  1365 m", (212, 60), (104, 64, 36), (240, 236, 224))
+for n, s, c in (("start", "ΕΚΚΙΝΗΣΗ", (28, 110, 60)), ("finish", "ΤΕΡΜΑ", (190, 34, 34)), ("split", "ΕΛΕΓΧΟΣ", (34, 78, 150))):
+    sign("banner_" + n + "_gr", (256, 32), lambda d, w, h: (d.rectangle([0, 0, w, h], fill=c), d.text((w / 2, h / 2), s, font=font("arialbd.ttf", 26), fill=(245, 243, 235), anchor="mm")))
+im = Image.new("RGB", (64, 64)); w1, w2 = blotch(64, 6, rng), blotch(64, 21, rng); px = im.load()                 # a mountain stream a hand deep, over pale stones
+for y in range(64):
+    for x in range(64): t = .6 * w1(x, y) + .4 * w2(x, y); px[x, y] = mix((86, 104, 92), (158, 166, 146), t) if t < .72 else mix((158, 166, 146), (232, 238, 234), min(1, (t - .72) * 6))
+save(im, "stream")

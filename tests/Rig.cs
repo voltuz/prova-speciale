@@ -39,6 +39,19 @@ public sealed class BumpyGround(float rough, FuncGround? under = null) : IGround
     }
 }
 
+/// <summary>The gravel of a stage at one place, as the wheels feel it, on a straight and level road.</summary>
+public sealed class LooseGround(StageRoute route, int at) : IGround
+{
+    readonly FuncGround _flat = FuncGround.Flat(Surface.Gravel);
+    public bool Raycast(Vector3 from, Vector3 dir, float length, out GroundHit hit)
+    {
+        if (!_flat.Raycast(from, dir, length, out hit)) return false;
+        float side = hit.Point.X, along = -hit.Point.Z; var p = route.Pos[at]; var d = route.Dir[at];
+        hit.Bump = route.LooseTexture(at, p.X - d.Y * side + d.X * along, p.Z + d.X * side + d.Y * along) + route.Worn(at, side); hit.GripLoss = 1 - route.LooseGrip(at, side);
+        return true;
+    }
+}
+
 /// <summary>A car on a simple rigid body, stepped at the same rate as the game.</summary>
 public sealed class Rig
 {

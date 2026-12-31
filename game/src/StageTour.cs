@@ -1,16 +1,19 @@
 using Godot;
+using RallySim;
 
 namespace RallyGame;
 
 /// <summary>Started with "-- --tour folder --track name". Photographs a stage along the way, without driving it.</summary>
 public partial class StageTour(StageWorld world, CarCamera camera, PlayerCar car, Hud hud, SkyLight sky, string folder) : Node
 {
+    public override void _Input(InputEvent e) => GetViewport().SetInputAsHandled(); // nobody at the keyboard or gamepad may open a menu over the pictures
+
     public override async void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
         for (int i = 0; i < 20; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         camera.SetProcess(false);
-        hud.Visible = false;
+        hud.Visible = false; car.Controls.Deaf = true;
         var r = world.Route; int n = 0;
         async Task Shot(string name)
         {
@@ -63,6 +66,23 @@ public partial class StageTour(StageWorld world, CarCamera camera, PlayerCar car
                 foreach (var (name, way) in new[] { ("sun", sky.Now.Sun), ("moon", sky.Now.Moon) }) if (way.Y > -0.02f) { camera.LookAtFromPosition(from0, from0 + new Vector3(way.X, Mathf.Max(way.Y, 0.05f), way.Z), Vector3.Up); await Shot($"{name}_{hour:00.0}"); }
             }
             GD.Print($"TOUR {rates}"); GetTree().Quit(); return;
+        }
+        if (Array.IndexOf(args, "--tape") is var film and >= 0)
+        {
+            // A drive kept by "--check --replay --tape": each place as the car comes by, with its dust, from behind, from the seat and from beside the road.
+            var tape = ReplayTape.Load(args[film + 1]); float Metres(float t) { var q = tape.At(t).Position; return r.At(r.Nearest(q.X, q.Z)); }
+            foreach (float m in places)
+            {
+                float t = 0; while (t < tape.Length - 1 && Metres(t) < m) t += 0.25f;
+                foreach (int view in new[] { 0, CarCamera.Driver, 9 })
+                {
+                    camera.SetProcess(view != 9); if (view != 9) camera.View = view; car.Dust.Clear();
+                    for (float now = Mathf.Max(0, t - 4.5f); now < t; now += 1 / 60f) { car.Show(tape.At(now)); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+                    if (view == 9) { var body = car.GlobalPosition; var way = car.Motion.Normalized(); camera.Fov = 48; camera.LookAtFromPosition(body + way * 9 + way.Cross(Vector3.Up) * 4.2f + Vector3.Up * 1.6f, body - way * 4 + Vector3.Up * 0.8f, Vector3.Up); }
+                    await Shot($"film{m:0000}_{(view == 0 ? "chase" : view == 9 ? "side" : "seat")}");
+                }
+            }
+            GetTree().Quit(); return;
         }
         foreach (float m in places)
         {

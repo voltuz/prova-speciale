@@ -115,11 +115,12 @@ public partial class ReadyScreen : MenuScreen
         if (rally)
         {
             Look.Text(this, x + 16, ly + 8, "Stage", 10, pale); Look.Text(this, x, ly + 8, "km", 10, pale, HorizontalAlignment.Right, w - 124); Look.Text(this, x, ly + 8, "Start", 10, pale, HorizontalAlignment.Right, w - 40); ly += 14;
+            float row = Mathf.Min(33, 132f / Stages.All.Length), sign = Mathf.Min(26, row - 6);
             foreach (var (s, i) in Stages.All.Select((s, i) => (s, i)))
             {
-                float at = Rally.HourOf(hour, i); Look.Sign(this, new Rect2(x + 16, ly, 40, 26), s.Number); Look.Title(this, x + 64, ly + 18, s.Name, Look.Fit(Look.Head, s.Name, 15, w - 218), print);
-                Look.Text(this, x, ly + 17, $"{s.Route!.Length / 1000:F1}", 13, print, HorizontalAlignment.Right, w - 124); Look.Title(this, x, ly + 18, Daylight.Clock(at), 17, print, HorizontalAlignment.Right, w - 40); Icons.Draw(this, SkyRow.Light(s.Sky, at).icon, new(x + w - 25, ly + 13), 15, Look.Red);
-                ly += 33; DrawRect(new Rect2(x + 16, ly - 4, w - 32, 1), rule);
+                float at = Rally.HourOf(hour, i); Look.Sign(this, new Rect2(x + 16, ly, 40, sign), s.Number); Look.Title(this, x + 64, ly + sign / 2 + 5, s.Name, Look.Fit(Look.Head, s.Name, 15, w - 218), print);
+                Look.Text(this, x, ly + sign / 2 + 4, $"{s.Route!.Length / 1000:F1}", 13, print, HorizontalAlignment.Right, w - 124); Look.Title(this, x, ly + sign / 2 + 5, Daylight.Clock(at), 17, print, HorizontalAlignment.Right, w - 40); Icons.Draw(this, SkyRow.Light(s.Sky, at).icon, new(x + w - 25, ly + sign / 2), 15, Look.Red);
+                ly += row; DrawRect(new Rect2(x + 16, ly - 3.5f, w - 32, 1), rule);
             }
         }
         else
@@ -168,7 +169,7 @@ public partial class BoardScreen : MenuScreen
         if (_at == Stages.All.Length)
         {
             // A rally is its stages, one below the other.
-            float ry = 138; foreach (var s in Stages.All) { var art = StageArt.Of(s); Look.Sign(this, new Rect2(x + 12, ry, 44, 28), s.Number); Look.Title(this, x + 64, ry + 13, s.Name, Look.Fit(Look.Head, s.Name, 14, Side - 76), Look.White); Look.Text(this, x + 64, ry + 27, $"{art.Length:F1} km, {art.Bends} bends", 11, Look.Soft); art.Profile(this, new Rect2(x + 12, ry + 34, Side - 24, 24)); ry += 72; }
+            float ry = 134, row = Mathf.Min(72, 274f / Stages.All.Length); foreach (var s in Stages.All) { var art = StageArt.Of(s); Look.Sign(this, new Rect2(x + 12, ry, 44, 28), s.Number); Look.Title(this, x + 64, ry + 13, s.Name, Look.Fit(Look.Head, s.Name, 14, Side - 76), Look.White); Look.Text(this, x + 64, ry + 27, $"{art.Length:F1} km, {art.Bends} bends", 11, Look.Soft); art.Profile(this, new Rect2(x + 12, ry + 31, Side - 24, Mathf.Min(24, row - 37))); ry += row; }
             Look.Fact(this, x + 12, 418, "length", $"{Stages.All.Sum(s => s.Route!.Length) / 1000:F1} km", "in all"); return;
         }
         var stage = Stages.All[_at]; var road = StageArt.Of(stage); if (stage.Photos.Length > 0) Look.Cover(this, stage.Photos[0], new Rect2(x + 3, 126, Side - 6, 104), new Color(1, 1, 1, a), 0.55f);

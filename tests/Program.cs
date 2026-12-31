@@ -909,6 +909,34 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         var (calm, _) = Ride(0); var (shake, tilt) = Ride(0.8f);
         return (shake > calm + 0.04f && shake < 0.6f && tilt < 4, $"vertical shaking {calm:F2} g on smooth road, {shake:F2} g on broken road, worst tilt {tilt:F1} deg");
     }),
+    ("gravel holds best in the swept tracks and least along the edge, and its stones and ruts shake every car without throwing it about", () =>
+    {
+        var text = new List<string>(); bool ok = true;
+        foreach (string name in new[] { "aetorachi", "xeropetra" })
+        {
+            var r = Stage(name); float track = 0, middle = 0, edge = 0, stones = 0, length = 0, rut = 0; int n = 0;
+            for (int i = r.StartIndex; i < r.FinishIndex; i++)
+            {
+                if (!r.Loose[i] || r.Bridge[i] > 0) { ok &= r.Rut[i] == 0; continue; }
+                float outer = MathF.CopySign(r.Width[i] / 2 - 0.15f, -r.Swept[i]); track += r.LooseGrip(i, r.Swept[i] + StageRoute.Track); middle += r.LooseGrip(i, r.Swept[i]); edge += r.LooseGrip(i, outer); n++; length += StageRoute.Step; rut = MathF.Max(rut, r.Rut[i]);
+                ok &= MathF.Abs(r.Swept[i]) + StageRoute.Track + StageRoute.TrackWide < r.Width[i] / 2 + 0.01f; // the tracks stay on the road
+            }
+            var seen = new HashSet<(int, int)>(); for (int i = r.StartIndex; i < r.FinishIndex; i++) for (float side = -r.Width[i] / 2; side < r.Width[i] / 2; side += 0.5f) { var (x, z) = (r.Pos[i].X - r.Dir[i].Y * side, r.Pos[i].Z + r.Dir[i].X * side); var cell = ((int)MathF.Floor(x / StageRoute.StoneCell), (int)MathF.Floor(z / StageRoute.StoneCell)); if (seen.Add(cell) && r.Stone(cell.Item1, cell.Item2, i, out _, out _, out float high)) { stones++; ok &= high is > 0.02f and < 0.09f; } }
+            track /= n; middle /= n; edge /= n; stones *= 100 / length; ok &= track > 0.97f && track - edge is > 0.10f and < 0.32f && middle < track && stones is > 5 and < 90 && rut is > 0.02f and < 0.10f;
+            text.Add($"{name}: grip {track:F2} in the tracks, {middle:F2} between them, {edge:F2} at the edge, {stones:F0} stones in 100 m, ruts up to {rut * 100:F0} cm");
+        }
+        // Each kind of road, laid out straight, at the pace of a stage.
+        var road = Stage("aetorachi"); var other = Stage("xeropetra");
+        foreach (var (car, speed) in new[] { (g4, 24f), (delta, 24f), (impreza, 24f), (peugeot, 22f) })
+            foreach (var (from, paint) in new[] { (road, "earth"), (road, "pale"), (other, "red"), (road, "stony") })
+            {
+                int at = Enumerable.Range(from.StartIndex, from.Count - from.StartIndex - 60).Where(i => from.Loose[i] && from.Piece[i].Paint == paint && from.Bridge[i] == 0).MaxBy(i => from.Rough[i]);
+                var q = new Rig(G4(Surface.Gravel, car), new LooseGround(from, at), speed); q.Car.RequestGear(3); float sum = 0, tilt = 0, air = 0; int k = 0;
+                q.Run(6, s => { if (s.Time > 1) { sum += (s.Accel.Y - 9.81f) * (s.Accel.Y - 9.81f); k++; tilt = MathF.Max(tilt, MathF.Acos(Math.Clamp(s.Up.Y, -1, 1)) * 57.3f); if (s.Car.GroundedWheels < 4) air++; } return Straight(s, 0.35f); });
+                float shake = MathF.Sqrt(sum / k) / 9.81f, off = MathF.Abs(q.S.Position.X); ok &= shake is > 0.05f and < 0.75f && tilt < 6 && off < 2.5f; if (car == g4) text.Add($"{paint} at 86 km/h shakes the Stratos with {shake:F2} g, {tilt:F1} deg at most, {off:F1} m off line"); else if (shake >= 0.75f || tilt >= 6 || off >= 2.5f) text.Add($"{paint}: {shake:F2} g, {tilt:F1} deg, {off:F1} m");
+            }
+        return (ok, string.Join("; ", text));
+    }),
     ("braking to a stop in gear with a manual clutch does not kill the engine", () =>
     {
         var r = new Rig(G4(Surface.Tarmac), Flat(Surface.Tarmac), 15); r.Car.Assists.AutoGears = r.Car.Assists.AutoClutch = false; r.Car.RequestGear(2); float low = 1e9f;
@@ -1085,7 +1113,7 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
     ("sun and moon rise and set as in the tables of the US Naval Observatory", () => EachStage(name =>
     {
         // Sunrise, sunset, moonrise, moonset in minutes, lit part of the moon in percent, for the date and place in the stage file.
-        var (table, moon) = name switch { "passo_del_falco" => (new[] { 350, 1281, 826, 9 }, 46), "costa_dei_corvi" => ([338, 1268, 1354, 388], 98), "colle_della_ronda" => (new[] { 464, 1125, 1125, 526 }, 99), _ => throw new Exception("no table for this stage") };
+        var (table, moon) = name switch { "passo_del_falco" => (new[] { 350, 1281, 826, 9 }, 46), "costa_dei_corvi" => ([338, 1268, 1354, 388], 98), "colle_della_ronda" => (new[] { 464, 1125, 1125, 526 }, 99), "aetorachi" => ([367, 1252, 371, 1323], 1), "xeropetra" => (new[] { 365, 1254, 1298, 360 }, 100), _ => throw new Exception("no table for this stage") };
         var sky = Daylight.Of(Stage(name).File); float?[] ours = [sky.Sunrise, sky.Sunset, sky.Moonrise, sky.Moonset]; int lit = (int)MathF.Round(sky.At(12).MoonLit * 100);
         int worst = ours.Zip(table).Max(p => (int)MathF.Round(MathF.Abs((p.First ?? 99) * 60 - p.Second)));
         return (worst <= 4 && Math.Abs(lit - moon) <= 4, $"sun {Daylight.Clock(ours[0] ?? 0)} to {Daylight.Clock(ours[1] ?? 0)}, moon {Daylight.Clock(ours[2] ?? 0)} to {Daylight.Clock(ours[3] ?? 0)}, {lit}% lit, {sky.MoonName}, at most {worst} min off");

@@ -83,7 +83,7 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
                 _plants += $"; can't cut at {at:F0} m ({(hits.Count > 0 ? "something in the way" : $"ground {ground - edge:F2} m off")})"; _plantsBad = true; break;
             }
         }
-        _plants += $"; {cuts} cuts free";
+        _plants += $"; {cuts} cuts free"; if (stage.Homeless.Count > 0) { _plants += $"; no room for {string.Join(", ", stage.Homeless)}"; _plantsBad = true; }
 
         // Spectators: feet on the ground, nobody on the road, at every crowd size.
         int before = stage.Crowd; string crowd = "";
@@ -152,7 +152,8 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
         {
             int j = Wrap(i + k);
             float turn = Mathf.Abs(area.Heading(Wrap(j - 3)).AngleTo(area.Heading(Wrap(j + 3)))) / (6 * area.Spacing);
-            float mu = v.Spec.On(area.SurfaceAt(j)).Mu * 0.66f;
+            // On a gravel stage loose stones lie wherever the swept tracks don't, so it leaves more in hand.
+            float mu = v.Spec.On(area.SurfaceAt(j)).Mu * (area is StageWorld { Route: var road } && road.Loose[j] ? road.Piece[j].Paint == "stony" ? 0.42f : 0.50f : 0.66f);
             float corner = Mathf.Sqrt(mu * 9.81f / Mathf.Max(turn, 0.001f));
             target = Mathf.Min(target, Mathf.Sqrt(corner * corner + 2 * mu * 0.7f * 9.81f * k * area.Spacing));
         }

@@ -52,7 +52,7 @@ public sealed class Daylight(DateOnly date, float latitude, float longitude, flo
     readonly double _lat = latitude * Rad;
     readonly double _start = date.ToDateTime(TimeOnly.MinValue).Subtract(new DateTime(2000, 1, 1, 12, 0, 0)).TotalDays - zone / 24.0;
 
-    public static Daylight Of(StageFile f) => new(DateOnly.ParseExact(f.Date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), f.Latitude, f.Longitude, f.North);
+    public static Daylight Of(StageFile f) => new(DateOnly.ParseExact(f.Date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), f.Latitude, f.Longitude, f.North, f.Zone);
 
     static double Sin(double deg) => Math.Sin(deg * Rad);
     static double Cos(double deg) => Math.Cos(deg * Rad);

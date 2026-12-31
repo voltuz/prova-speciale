@@ -9,11 +9,13 @@ namespace RallyGame;
 /// </summary>
 public partial class StagePhoto(World world, CarCamera camera, PlayerCar car, Hud hud, SkyLight sky, string folder) : Node
 {
+    public override void _Input(InputEvent e) => GetViewport().SetInputAsHandled();
+
     public override async void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
         var args = OS.GetCmdlineUserArgs(); string id = args[Array.IndexOf(args, "--track") + 1]; int n = 0;
-        hud.Visible = false; camera.SetProcess(false);
+        hud.Visible = false; camera.SetProcess(false); car.Controls.Deaf = true; car.Controls.AutoDriver = _ => new RallySim.CarInput { Brake = 0.04f }; // whoever touches a wheel or gamepad meanwhile must not steer the picture
         foreach (string shot in args[Array.IndexOf(args, "--at") + 1].Split(','))
         {
             var part = shot.Split('/'); float at = float.Parse(part[0]); sky.Set(float.Parse(part[1])); string view = part[2]; float side = view.EndsWith('-') ? -1 : 1;

@@ -30,6 +30,11 @@ public static class PaceNotes
     /// <summary>Metres that are ever read out.</summary>
     public static readonly int[] Distances = [30, 40, 50, 60, 70, 80, 100, 120, 150, 200, 250, 300, 400];
     static readonly float[] Class = [0, 48, 60, 74, 92, 114]; // km/h from which a bend is a 1, 2, 3, 4, 5, 6
+    // On gravel a car is slower everywhere. A number stands for the shape of a bend, so the limits between them come down with the grip.
+    const float LooseSide = 6.3f, LooseBrake = 5.4f, LooseTop = 40;
+    static bool Loose(StageRoute r) => r.File.Surface == "gravel";
+    /// <summary>What a speed on this stage would be on dry asphalt.</summary>
+    static float AsOnTarmac(StageRoute r, float v) => Loose(r) ? v * MathF.Sqrt(Side / LooseSide) : v;
 
     sealed class Bend
     {
@@ -76,10 +81,11 @@ public static class PaceNotes
     /// <summary>What the line allows at each sample, and what a car reaches between the bends, both in m/s.</summary>
     public static (float[] Limit, float[] Speed) Pace(StageRoute r, float[] line)
     {
-        var limit = line.Select(c => MathF.Min(Top * 1.5f, MathF.Sqrt(Side / MathF.Max(MathF.Abs(c), 1e-4f)))).ToArray(); var v = limit.Select(x => MathF.Min(Top, x)).ToArray();
+        var (side, brake, top) = Loose(r) ? (LooseSide, LooseBrake, LooseTop) : (Side, Brake, Top);
+        var limit = line.Select(c => MathF.Min(top * 1.5f, MathF.Sqrt(side / MathF.Max(MathF.Abs(c), 1e-4f)))).ToArray(); var v = limit.Select(x => MathF.Min(top, x)).ToArray();
         v[0] = 0; for (int i = 1; i <= r.StartIndex; i++) v[i] = 0.5f;
-        for (int i = r.StartIndex + 1; i < r.Count; i++) { float pull = MathF.Min(5.5f, 130 / MathF.Max(v[i - 1], 1)) - 9.81f * (r.Pos[i].Y - r.Pos[i - 1].Y) / Step; v[i] = MathF.Min(v[i], MathF.Sqrt(MathF.Max(1, v[i - 1] * v[i - 1] + 2 * pull * Step))); }
-        for (int i = r.Count - 2; i >= 0; i--) v[i] = MathF.Min(v[i], MathF.Sqrt(v[i + 1] * v[i + 1] + 2 * Brake * Step));
+        for (int i = r.StartIndex + 1; i < r.Count; i++) { float pull = MathF.Min(Loose(r) ? 4.6f : 5.5f, 130 / MathF.Max(v[i - 1], 1)) - 9.81f * (r.Pos[i].Y - r.Pos[i - 1].Y) / Step; v[i] = MathF.Min(v[i], MathF.Sqrt(MathF.Max(1, v[i - 1] * v[i - 1] + 2 * pull * Step))); }
+        for (int i = r.Count - 2; i >= 0; i--) v[i] = MathF.Min(v[i], MathF.Sqrt(v[i + 1] * v[i + 1] + 2 * brake * Step));
         return (limit, v);
     }
 
@@ -98,7 +104,7 @@ public static class PaceNotes
             if (bends.Count > 0 && bends[^1] is var b && b.Sign == sign && (from - b.To) * Step < 16) { b.To = i; b.Angle += angle; }
             else bends.Add(new() { From = from, To = i, Sign = sign, Angle = angle });
         }
-        int Grade(float v, bool hairpin) { if (hairpin) return 0; int g = 1; for (int k = 2; k < Class.Length + 1; k++) if (v * 3.6f >= Class[k - 1]) g = k; return g; }
+        int Grade(float v, bool hairpin) { if (hairpin) return 0; v = AsOnTarmac(r, v); int g = 1; for (int k = 2; k < Class.Length + 1; k++) if (v * 3.6f >= Class[k - 1]) g = k; return g; }
         foreach (var b in bends)
         {
             int n = b.To - b.From; float Peak(float a, float z) => Enumerable.Range(b.From + (int)(a * n), Math.Max(1, (int)((z - a) * n))).Max(j => r.Curve[j] * b.Sign);
@@ -109,7 +115,7 @@ public static class PaceNotes
             b.Flat = Enumerable.Range(b.From, n).All(j => speed[j] < limit[j] * 0.94f);
         }
         // Left out: flicks that the line swallows. They become part of the distance.
-        bends.RemoveAll(b => b.Flat && b.Angle < 0.62f || b.Speed * 3.6f > 140 && b.Angle < 0.9f);
+        bends.RemoveAll(b => b.Flat && b.Angle < 0.62f || AsOnTarmac(r, b.Speed) * 3.6f > 140 && b.Angle < 0.9f);
 
         // --- Crests: how light the car gets, in g ---
         float Light(int i) { int a = Math.Max(0, i - 6), z = Math.Min(r.Count - 1, i + 6); float k = (r.Pos[a].Y - 2 * r.Pos[i].Y + r.Pos[z].Y) / (36 * Step * Step); return -k * speed[i] * speed[i] / 9.81f; }
@@ -143,7 +149,7 @@ public static class PaceNotes
             // What to do. Only where a driver would be tempted.
             bool cuts = b.Angle > 0.75f && g is >= 1 and <= 4; int a0 = b.From + n / 5, a1 = b.To - n / 5; var inside = Enumerable.Range(a0, Math.Max(1, a1 - a0)).Select(j => Drop(j, b.Sign) ? "drop" : Inside(j, b.Sign)).ToArray();
             string act = "";
-            if (cuts && inside.Any(e => e is "ditch" or "blocks" or "drop")) act = "dontcut";
+            if (cuts && inside.Any(e => e is "ditch" or "blocks" or "rocks" or "drop")) act = "dontcut";
             else if (cuts && g is 2 or 3 && b.Angle < 1.7f && inside.All(e => e == "none") && r.Piece[mid].Look is not ("village" or "harbour")) act = "cut";
             // The next bend goes the other way and is slower: stay on the inside, or it catches the car on the wrong side of the road.
             bool keep = next != null && after < 28 && next.Sign != b.Sign && !b.Hairpin && Grade(next.Speed, next.Hairpin) is var ng && ng <= 2 && g - ng >= 1;

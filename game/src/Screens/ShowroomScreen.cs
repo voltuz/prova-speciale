@@ -122,10 +122,11 @@ public partial class ShowroomScreen : MenuScreen
                 break;
             default:
                 if (_times.All(t => t.best == null)) { Look.Lines(this, x, y + 6, $"You have not finished a stage in the {car.Name} yet. \"Drive it\" below takes you there.", 13, soft, wide); break; }
+                float row = Mathf.Min(52, 206f / _times.Length);
                 foreach (var (stage, time, place) in _times)
                 {
                     Look.Sign(this, new Rect2(x, y - 6, 48, 31), stage.Number); Look.Text(this, x + 60, y + 4, stage.Name, 12, soft); Look.Title(this, x + 60, y + 24, time != null ? StageRun.Format(time.Time) : "no time yet", 18, time != null ? ink : Look.Faint);
-                    if (time != null) { Look.Title(this, x, y + 14, place == 1 ? "YOUR FASTEST" : $"no. {place}", 12, place == 1 ? Look.Gold with { A = a } : Look.Soft, HorizontalAlignment.Right, wide); Look.Text(this, x, y + 27, $"{time.Date:d MMM yy}", 10, Look.Faint, HorizontalAlignment.Right, wide); } y += 52;
+                    if (time != null) { Look.Title(this, x, y + 14, place == 1 ? "YOUR FASTEST" : $"no. {place}", 12, place == 1 ? Look.Gold with { A = a } : Look.Soft, HorizontalAlignment.Right, wide); Look.Text(this, x, y + 27, $"{time.Date:d MMM yy}", 10, Look.Faint, HorizontalAlignment.Right, wide); } y += row;
                 }
                 break;
         }

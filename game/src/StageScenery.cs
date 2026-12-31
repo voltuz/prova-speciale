@@ -33,7 +33,7 @@ public partial class StageWorld
     void BuildScenery()
     {
         _solid = new StaticBody3D();
-        BuildVillage();
+        BuildVillage(); if (Greece) BuildLandmarks();
         if (Liguria) BuildTerraces();
         BuildSigns();
         BuildPoles(); BuildLampLight();
@@ -153,8 +153,34 @@ public partial class StageWorld
         return false;
     }
 
+    // Plants that grow in more than one country
+    static ArrayMesh Lump(int seed, Vector3 size, Color lo, Color hi, Material mat) { var m = new MeshBuffer(); m.Blob(Transform3D.Identity.Translated(new(0, size.Y * 0.55f, 0)), size, 7, 4, 0.55f, seed, lo, hi); return m.Mesh(mat); }
+
+    static ArrayMesh Cross(string tex, float w, float h)
+    {
+        var m = new MeshBuffer();
+        for (int k = 0; k < 2; k++) { Vector3 a = new Vector3(k == 0 ? w : 0, 0, k == 0 ? 0 : w) / 2, u = Vector3.Up * h; m.Quad(-a, a, -a + u, a + u, Colors.White, Vector3.Up + a.Cross(Vector3.Up)); }
+        return m.Mesh(Textures.Cutout(tex));
+    }
+
+    static ArrayMesh Olive(int seed)
+    {
+        var m = new MeshBuffer(); var t = Transform3D.Identity; Color bark = new("6b5a48"), lit = new("8d7a64"), lo = new("5c6b48"), hi = new("9aa67c");
+        m.Cone(t, -0.5f, 1.3f, 0.34f, 0.24f, 6, bark, lit);
+        foreach (float a in new[] { 0.4f + seed, 2.6f + seed, 4.5f + seed }) m.Cone(t.Translated(new(Mathf.Cos(a) * 0.12f, 1.1f, Mathf.Sin(a) * 0.12f)) * new Transform3D(Basis.FromEuler(new(Mathf.Sin(a) * 0.6f, 0, -Mathf.Cos(a) * 0.6f)), Vector3.Zero), 0, 1.5f, 0.17f, 0.07f, 5, bark, lit);
+        for (int k = 0; k < 4; k++) { float a = k * 1.6f + seed; m.Blob(t.Translated(new(Mathf.Cos(a) * 0.95f, 2.7f + 0.35f * (k % 2), Mathf.Sin(a) * 0.95f)), new(1.25f, 0.85f, 1.25f), 6, 4, 0.5f, seed * 5 + k, lo, hi); }
+        return m.Mesh(Textures.Plain);
+    }
+
+    static ArrayMesh Cypress(int seed)
+    {
+        var m = new MeshBuffer(); var t = Transform3D.Identity; m.Cone(t, -0.5f, 0.9f, 0.14f, 0.12f, 5, new("5a4632"), new("6d5640"));
+        m.Blob(t.Translated(new(0, 4.4f, 0)), new(0.85f, 3.9f, 0.85f), 7, 7, 0.22f, seed, new("1f3f28"), new("3a6338")); return m.Mesh(Textures.Plain);
+    }
+
     void BuildPlants()
     {
+        if (Greece) { BuildGreekPlants(); return; }
         var white = Textures.Plain;
         ArrayMesh Pine(int seed)
         {
@@ -172,22 +198,7 @@ public partial class StageWorld
             m.Blob(t.Translated(new(0, 4.6f, 0)), new(2.3f, 2.2f, 2.3f), 7, 5, 0.45f, seed, lo, hi); m.Blob(t.Translated(new(1.1f, 3.7f, 0.5f)), new(1.5f, 1.3f, 1.5f), 6, 4, 0.4f, seed + 9, lo, hi);
             return m.Mesh(white);
         }
-        ArrayMesh Lump(int seed, Vector3 size, Color lo, Color hi, Material mat) { var m = new MeshBuffer(); m.Blob(Transform3D.Identity.Translated(new(0, size.Y * 0.55f, 0)), size, 7, 4, 0.55f, seed, lo, hi); return m.Mesh(mat); }
-        ArrayMesh Cross(string tex, float w, float h)
-        {
-            var m = new MeshBuffer();
-            for (int k = 0; k < 2; k++) { Vector3 a = new Vector3(k == 0 ? w : 0, 0, k == 0 ? 0 : w) / 2, u = Vector3.Up * h; m.Quad(-a, a, -a + u, a + u, Colors.White, Vector3.Up + a.Cross(Vector3.Up)); }
-            return m.Mesh(Textures.Cutout(tex));
-        }
 
-        ArrayMesh Olive(int seed)
-        {
-            var m = new MeshBuffer(); var t = Transform3D.Identity; Color bark = new("6b5a48"), lit = new("8d7a64"), lo = new("5c6b48"), hi = new("9aa67c");
-            m.Cone(t, -0.5f, 1.3f, 0.34f, 0.24f, 6, bark, lit);
-            foreach (float a in new[] { 0.4f + seed, 2.6f + seed, 4.5f + seed }) m.Cone(t.Translated(new(Mathf.Cos(a) * 0.12f, 1.1f, Mathf.Sin(a) * 0.12f)) * new Transform3D(Basis.FromEuler(new(Mathf.Sin(a) * 0.6f, 0, -Mathf.Cos(a) * 0.6f)), Vector3.Zero), 0, 1.5f, 0.17f, 0.07f, 5, bark, lit);
-            for (int k = 0; k < 4; k++) { float a = k * 1.6f + seed; m.Blob(t.Translated(new(Mathf.Cos(a) * 0.95f, 2.7f + 0.35f * (k % 2), Mathf.Sin(a) * 0.95f)), new(1.25f, 0.85f, 1.25f), 6, 4, 0.5f, seed * 5 + k, lo, hi); }
-            return m.Mesh(white);
-        }
         ArrayMesh Umbrella(int seed)
         {
             var m = new MeshBuffer(); var t = Transform3D.Identity; Color bark = new("6e4a36"), lit = new("96684c"), lo = new("2f5130"), hi = new("5f8a42");
@@ -195,11 +206,6 @@ public partial class StageWorld
             foreach (float a in new[] { 0.5f, 2.4f, 4.4f }) m.Cone(t.Translated(new(0, 5.4f, 0)) * new Transform3D(Basis.FromEuler(new(Mathf.Sin(a + seed) * 0.9f, 0, -Mathf.Cos(a + seed) * 0.9f)), Vector3.Zero), 0, 2.4f, 0.11f, 0.05f, 4, bark, lit);
             m.Blob(t.Translated(new(0, 7.5f, 0)), new(3.3f, 0.95f, 3.1f), 9, 4, 0.28f, seed, lo, hi); m.Blob(t.Translated(new(0.9f, 8.0f, -0.5f)), new(1.9f, 0.7f, 1.9f), 7, 4, 0.3f, seed + 3, lo, hi);
             return m.Mesh(white);
-        }
-        ArrayMesh Cypress(int seed)
-        {
-            var m = new MeshBuffer(); var t = Transform3D.Identity; m.Cone(t, -0.5f, 0.9f, 0.14f, 0.12f, 5, new("5a4632"), new("6d5640"));
-            m.Blob(t.Translated(new(0, 4.4f, 0)), new(0.85f, 3.9f, 0.85f), 7, 7, 0.22f, seed, new("1f3f28"), new("3a6338")); return m.Mesh(white);
         }
 
         ArrayMesh Chestnut(int seed, Color lo, Color hi)
@@ -331,7 +337,7 @@ public partial class StageWorld
 
     void BuildVillage()
     {
-        int styles = Coast || Liguria ? 4 : 3; string house = Coast ? "coast_house" : Liguria ? "hill_house" : "house"; bool Homes(int i) => Route.Piece[i].Look is "village" or "harbour";
+        int styles = Coast || Liguria || Greece ? 4 : 3; string house = Coast ? "coast_house" : Greece ? "greek_house" : Liguria ? "hill_house" : "house"; bool Homes(int i) => Route.Piece[i].Look is "village" or "harbour";
         var walls = Enumerable.Range(0, styles).Select(_ => new MeshBuffer()).ToArray(); var roofs = new MeshBuffer(); var trim = new MeshBuffer(); var masonry = new MeshBuffer(); var rng = new Random(5); float R() => (float)rng.NextDouble();
         void House(int i, int s, float w, float depth, float h, int style, float gap, bool above = false)
         {
@@ -345,7 +351,7 @@ public partial class StageWorld
             if (Land.HasSea && Land.Height(centre.X, centre.Z) < Land.Sea + 2.5f) return;
             Color own = new(1, 1, 1, (Math.Abs(i * 31 + s * 7 + (above ? 101 : 0)) % 251 + 1) / 255f); float ground = above ? centre.Y - 0.4f : P(i, s * Half(i)).Y - 0.1f; var t = new Transform3D(b, centre with { Y = ground }); var m = walls[style];
             void Wall(Vector3 a, Vector3 c, float tiles, Vector3 face) { Vector3 u = Vector3.Up * h, low = Vector3.Down * 2.5f; m.Quad(t * a, t * c, t * (a + u), t * (c + u), new(0, h / 6), new(tiles, h / 6), new(0, 0), new(tiles, 0), own, b * face); m.Quad(t * (a + low), t * (c + low), t * a, t * c, new(0, 0.99f), new(0.1f, 0.99f), new(0, 0.9f), new(0.1f, 0.9f), new Color(0.75f, 0.75f, 0.75f), b * face); }
-            float x = w / 2, z = depth / 2, tw = Mathf.Max(1, Mathf.Round(w / 6)), td = Mathf.Max(1, Mathf.Round(depth / 6)), ridge = depth * (Coast ? 0.16f : Liguria ? 0.24f : 0.32f);
+            float x = w / 2, z = depth / 2, tw = Mathf.Max(1, Mathf.Round(w / 6)), td = Mathf.Max(1, Mathf.Round(depth / 6)), ridge = depth * (Coast ? 0.16f : Greece ? 0.19f : Liguria ? 0.24f : 0.32f);
             Wall(new(-x, 0, -z), new(x, 0, -z), tw, Vector3.Forward); Wall(new(-x, 0, z), new(x, 0, z), tw, Vector3.Back); Wall(new(-x, 0, -z), new(-x, 0, z), td, Vector3.Left); Wall(new(x, 0, -z), new(x, 0, z), td, Vector3.Right);
             foreach (int e in new[] { -1, 1 })
             {
@@ -375,7 +381,7 @@ public partial class StageWorld
             foreach (int s in new[] { -1, 1 }) if ((i + (s > 0 ? 4 : 0)) % 7 == 0 && R() < 0.92f && !(Land.HasSea && s == Land.SeaSign && Land.Shore(i) < 48)) House(i, s, 8 + 5 * R(), 7.5f + 3 * R(), 5.6f + (R() < 0.45f ? 2.8f : 0), rng.Next(styles), 1.9f + 2.2f * R() * R());
         }
         // Church with a tower, set back behind the first houses.
-        int c = Enumerable.Range(0, Route.Count).FirstOrDefault(i => Homes(i) && MathF.Abs(Route.Curve[i]) > 0.03f);
+        int c = Greece ? 0 : Enumerable.Range(0, Route.Count).FirstOrDefault(i => Homes(i) && MathF.Abs(Route.Curve[i]) > 0.03f);
         if (c > 0)
         {
             var at = Foot(c, -(Half(c) + 21)); var b = Along(c);
@@ -492,8 +498,10 @@ public partial class StageWorld
         float Clear(int i, int s, float off) => Land.Edge(i, s) == "ditch" ? Mathf.Max(off, 3.6f) : off; // beyond the ditch, not in it
         Vector3 Toward(int i) => -new Vector3(Route.Dir[i].X, 0, Route.Dir[i].Y); // facing the oncoming driver
 
+        if (Greece) BuildTape();
         foreach (var note in Route.Notes)
         {
+            if (Route.Loose[Route.IndexAt(note.At)]) continue; // nobody puts road signs on a forest track
             int from = Route.IndexAt(note.At), to = Route.IndexAt(note.At + note.Length), s = note.Right ? -1 : 1; // boards stand on the outside
             if (note.Severity <= 3 && Route.Piece[(from + to) / 2].Look is not ("village" or "harbour"))
                 for (int i = from + (to - from) / 4; i < to - 2; i += note.Severity == 0 ? 5 : 7)
@@ -505,11 +513,12 @@ public partial class StageWorld
             if (note.Severity <= 2 && Route.Bridge[warn] == 0) Board("sign_bend", Foot(warn, Half(warn) + Clear(warn, 1, 1.6f)), Toward(warn), 0.8f, 0.8f, 1.5f, !note.Right);
         }
         int village = Enumerable.Range(0, Route.Count).FirstOrDefault(i => Route.Piece[i].Look is "village" or "harbour");
-        if (village > 20) Board(Route.File.TownSign, Foot(village - 10, Half(village - 10) + Clear(village - 10, 1, 1.7f)), Toward(village - 10), 1.9f, 0.6f, 1.6f);
+        if (village > 20) Board(Route.File.TownSign, Foot(village - 10, Half(village - 10) + Clear(village - 10, 1, 1.7f)), Toward(village - 10), Greece ? 1.6f : 1.9f, Greece ? 0.84f : 0.6f, Greece ? 1.4f : 1.6f);
         int top = Enumerable.Range(0, Route.FinishIndex).MaxBy(i => Route.Pos[i].Y); if (top > 20 && Route.File.TopSign != "") Board(Route.File.TopSign, Foot(top, Half(top) + Clear(top, 1, 2.4f)), Toward(top), 2.6f, 1.1f, 1.4f);
 
         void Gantry(int i, string tex, Color col)
         {
+            if (Greece) tex += "_gr";
             float w = Half(i) + 1.1f; Vector3 a = Foot(i, -w), b = Foot(i, w); float y = P(i, 0).Y + 4.6f;
             foreach (var p in new[] { a, b }) { legs.Box(new Transform3D(Along(i), p with { Y = (p.Y + y) / 2 }), new(0.22f, y - p.Y + 1, 0.22f), col); Block(new Transform3D(Along(i), p + Vector3.Up * 2), new BoxShape3D { Size = new(0.25f, 5, 0.25f) }); }
             if (!pictures.TryGetValue(tex, out var m)) pictures[tex] = m = new MeshBuffer();

@@ -13,13 +13,13 @@ public partial class StageWorld(string id) : World
     int _hint = -1;
 
     public override string BestSetup => Route.File.Surface;
-    public override float FogScale => 2.6f;
+    public override float FogScale => !Greece ? 2.6f : Land.HasSea ? 1.9f : 2.3f; // the haze of a Greek summer
     public override bool Closed => false;
     public override int Count => Route.Count;
     public override float Spacing => StageRoute.Step;
     public override Vector2 Point(int i) => new(Route.Pos[i].X, Route.Pos[i].Z);
     public override Vector2 Heading(int i) => new(Route.Dir[i].X, Route.Dir[i].Y);
-    public override Surface SurfaceAt(int i) => Route.File.Surface == "tarmac" ? Surface.Tarmac : Surface.Gravel;
+    public override Surface SurfaceAt(int i) => Route.Loose[i] ? Surface.Gravel : Surface.Tarmac;
     public override (int, float) NearestRoad(Vector2 p) => Land.Nearest(p.X, p.Y);
     public override Transform3D StartPose => PoseAt(Route.StartIndex - 2);
     public override Transform3D ResetPose(Vector3 at) => PoseAt(Land.Nearest(at.X, at.Z).index);
@@ -40,8 +40,24 @@ public partial class StageWorld(string id) : World
             hit.Bump = StageRoute.Texture(hit.Point.X, hit.Point.Z, rough);
             hit.GripLoss = 1 - Route.Grip(_hint, Route.Side(_hint, hit.Point.X, hit.Point.Z));
         }
+        else if (hit.Surface == Surface.Gravel && Route.Loose[_hint] && Route.Side(_hint, hit.Point.X, hit.Point.Z) is var side && Mathf.Abs(side) < Half(_hint) + 0.2f)
+        {
+            hit.Bump = Route.LooseTexture(_hint, hit.Point.X, hit.Point.Z);
+            hit.GripLoss = 1 - Route.LooseGrip(_hint, side);
+        }
         else hit.Bump = 2.2f * StageRoute.Texture(hit.Point.X, hit.Point.Z, 1);
     }
+
+    static readonly Dictionary<string, (Color, float)> Powder = new() { ["pale"] = (new("ddd2be"), 1), ["red"] = (new("cc9e84"), 1), ["earth"] = (new("b3a48e"), 0.55f), ["stony"] = (new("d8cebb"), 0.8f) };
+    int _dustHint = -1;
+    public override (Color Colour, float Much) DustAt(Vector3 at, Surface ground)
+    {
+        int i = _dustHint = Route.Nearest(at.X, at.Z, _dustHint);
+        if (!Route.Loose[i]) return (new("b8ab92"), Greece ? 0.4f : ground == Surface.Gravel ? 0.25f : 0.05f);
+        foreach (var (mid, water) in Route.Fords) if (Math.Abs(mid - i) < 6 && (water && at.Y < FordLevel(mid) + 0.04f)) return (new("e6ecec"), -1); else if (Math.Abs(mid - i) < 14 && water) return (Colors.White, 0); // wet stones
+        var (c, much) = Powder[Route.Piece[i].Paint]; return (c, ground == Surface.Gravel ? much : 0.45f * much);
+    }
+    float FordLevel(int mid) => Route.Pos[mid].Y - StageRoute.FordDeep + StageRoute.FordWater;
 
     /// <summary>A point on the road surface, sideways from the centre line.</summary>
     Vector3 P(int i, float side, float up = 0)
@@ -91,10 +107,16 @@ public partial class StageWorld(string id) : World
     bool Coast => Route.File.Theme == "coast";
     /// <summary>Hills behind the Ligurian coast in October: olive terraces, chestnut woods, stone villages.</summary>
     bool Liguria => Route.File.Theme == "liguria";
-    string RockTexture => Coast || Liguria ? "rock_lime" : "rock";
-    string WallTexture => Coast ? "wall_coast" : Liguria ? "wall_dry" : "wall_stone";
+    /// <summary>The mountains of central Greece in summer: grey-white limestone, firs up high, scrub and olives further down, red earth where bauxite was dug.</summary>
+    bool Greece => Route.File.Theme == "greece";
+    string RockTexture => Greece ? "rock_karst" : Coast || Liguria ? "rock_lime" : "rock";
+    string WallTexture => Coast ? "wall_coast" : Greece ? "wall_karst" : Liguria ? "wall_dry" : "wall_stone";
+    /// <summary>Rock by the look of a piece or by its ground: the mines are red.</summary>
+    string RockFor(string look) => Greece && look is "mine" or "ground_bauxite" ? "rock_bauxite" : RockTexture;
+    /// <summary>The face of the bank where the road was dug into the hill.</summary>
+    string CutTexture(int i) => Route.Piece[i].Look == "mine" ? "rock_bauxite" : Route.Piece[i].Paint is "red" or "earth" ? "bank_" + Route.Piece[i].Paint : "bank_pale";
 
-    string GroundTexture(string look) => look switch { "chestnut" => "leaf_litter", "pasture" or "rock" or "village" when Liguria => "grass_ridge", "coast" => "ground_macchia", "harbour" or "inland" => "grass_dry", "olive" => "ground_olive", "forest" => "forest_floor", "pasture" or "rock" => "grass_pasture", _ => "grass_meadow" };
+    string GroundTexture(string look) => Greece ? look switch { "fir" => "fir_floor", "olive" => "ground_grove", "mine" => "ground_bauxite", "scrub" or "pine" => "ground_scrub", _ => "ground_karst" } : look switch { "chestnut" => "leaf_litter", "pasture" or "rock" or "village" when Liguria => "grass_ridge", "coast" => "ground_macchia", "harbour" or "inland" => "grass_dry", "olive" => "ground_olive", "forest" => "forest_floor", "pasture" or "rock" => "grass_pasture", _ => "grass_meadow" };
 
     // --- Land ---
 
@@ -135,14 +157,17 @@ public partial class StageWorld(string id) : World
             {
                 float x = at.X + c * cell, z = at.Y + r * cell;
                 h[r * n + c] = Corner(x, z);
-                look[r * n + c] = GroundTexture(Route.Piece[Land.Nearest(x, z).index].Look);
+                var (near, away) = Land.Nearest(x, z); string here = Route.Piece[near].Look;
+                // Red earth lies in patches and bands between pale rock, never over a whole mountain.
+                if (Greece && here is "mine" or "olive") { float patch = StageLand.Noise(x / 85 + 5, z / 60 + 5); if (here == "mine" ? away > 26 + 60 * patch && patch < 0.70f : away > 60 + 110 * patch) here = Land.HasSea ? "scrub" : "bare"; }
+                look[r * n + c] = GroundTexture(here);
             }
         var parts = new Dictionary<string, MeshBuffer>();
         Vector3 V(int c, int r) => new(at.X + c * cell, h[r * n + c], at.Y + r * cell);
         void Face(Vector3 a, Vector3 b, Vector3 c, string ground)
         {
             Vector3 nrm = (c - a).Cross(b - a).Normalized(); if (nrm.Y < 0) nrm = -nrm;
-            bool steep = nrm.Y < 0.72f; string name = steep ? RockTexture : Land.HasSea && Mathf.Min(a.Y, Mathf.Min(b.Y, c.Y)) < Land.Sea + 1.6f ? "sand" : ground;
+            bool steep = nrm.Y < 0.72f; string name = steep ? Greece ? RockFor(ground) : RockTexture : Land.HasSea && Mathf.Min(a.Y, Mathf.Min(b.Y, c.Y)) < Land.Sea + 1.6f ? "sand" : ground;
             float shade = 0.86f + 0.24f * StageLand.Noise(a.X / 21, a.Z / 21);
             if (!parts.TryGetValue(name, out var m)) parts[name] = m = new MeshBuffer();
             Vector2 U(Vector3 v) => steep ? (Mathf.Abs(nrm.X) > Mathf.Abs(nrm.Z) ? new(v.Z / 7, -v.Y / 7) : new(v.X / 7, -v.Y / 7)) : new(v.X / 6, v.Z / 6);
@@ -191,7 +216,8 @@ public partial class StageWorld(string id) : World
         if (k == Beyond.Length - 1) return ground + Vector3.Down * 0.3f;
         if (k == 0) return ground with { Y = lip - 0.06f };
         float cut = k switch { 1 => lip - 0.24f, 2 => lip - 0.66f, 3 => lip - 0.46f, _ => ground.Y };
-        float open = Mathf.Lerp(k < 5 ? Mathf.Lerp(lip - 0.08f, ground.Y, k / 5f) : ground.Y, cut, k is >= 1 and <= 3 ? _ditch[s, i] : 0);
+        float bank = Mathf.Min(1, Land.BankAt(i, e)); // a cut bank stands up right behind the verge
+        float open = Mathf.Lerp(k < 5 ? Mathf.Lerp(lip - 0.08f, ground.Y, Mathf.Lerp(k / 5f, 1, bank)) : ground.Y, cut, k is >= 1 and <= 3 ? _ditch[s, i] : 0);
         return ground with { Y = open + 0.05f };
     }
 
@@ -249,6 +275,9 @@ public partial class StageWorld(string id) : World
     {
         int n = Route.Count;
         const int Lanes = 6;                                   // columns across the asphalt
+        float[] tracks = [-StageRoute.Track - StageRoute.TrackWide, -StageRoute.Track, StageRoute.TrackWide - StageRoute.Track, 0]; // gravel needs its columns where the wheels run
+        const float TrackPicture = 3.2f;                       // metres across that the picture of the two tracks shows
+        float Column(int i, int k) { float h = Half(i), t = Route.Swept[i]; return k switch { 0 => -h, 1 => Mathf.Max(-h, t - TrackPicture / 2), 9 => Mathf.Min(h, t + TrackPicture / 2), 10 => h, _ => Mathf.Clamp(k <= 5 ? t + tracks[k - 2] : t - tracks[8 - k], -h, h) }; }
 
         const int Rows = 24;
         var chunks = new List<(int from, Dictionary<(string, Surface), MeshBuffer> parts)>();
@@ -260,9 +289,21 @@ public partial class StageWorld(string id) : World
             for (int i = from; i < Math.Min(from + Rows, n - 1); i++)
             {
                 string road = Route.Piece[i].Paint switch { "edge" => "road_new", "lines" => "road_lines", _ => "road_old" };
+                if (Route.Loose[i])
+                {
+                    string stones = "gravel_" + Route.Piece[i].Paint; bool washed = Route.Fords.Any(f => Math.Abs(f.Index - i) < 3); float w0 = i * StageRoute.Step / 6.4f, w1 = (i + 1) * StageRoute.Step / 6.4f;
+                    for (int k = 0; k < 10; k++)
+                    {
+                        float a = Column(i, k), b = Column(i, k + 1), c = Column(i + 1, k), d = Column(i + 1, k + 1), light = 0.92f + 0.16f * StageLand.Noise(i * 0.11f, k * 0.4f); bool swept = k is > 0 and < 9 && !washed; if (washed) stones = "riverbed";
+                        Vector3 pa = P(i, a), pb = P(i, b), pc = P(i + 1, c), pd = P(i + 1, d);
+                        Vector2 G(Vector3 v) => new(v.X / 4, v.Z / 4); float T(int j, float side) => (side - Route.Swept[j]) / TrackPicture + 0.5f;
+                        if (swept) Part(stones + "_t", Surface.Gravel).Quad(pa, pb, pc, pd, new(T(i, a), -w0), new(T(i, b), -w0), new(T(i + 1, c), -w1), new(T(i + 1, d), -w1), new Color(light, light, light), Vector3.Up);
+                        else Part(stones, Surface.Gravel).Quad(pa, pb, pc, pd, G(pa), G(pb), G(pc), G(pd), new Color(light, light, light), Vector3.Up);
+                    }
+                }
                 const float Tile = 16; float v0 = i * StageRoute.Step / Tile, v1 = (i + 1) * StageRoute.Step / Tile;
                 if (i / 24 % 2 == 1) road += "_b"; // two pictures take turns, so repairs don't repeat within sight
-                for (int k = 0; k < Lanes; k++)
+                for (int k = 0; k < Lanes && !Route.Loose[i]; k++)
                 {
                     float a = 2f * k / Lanes - 1, b = 2f * (k + 1) / Lanes - 1;
                     float shade = 0.94f + 0.12f * StageLand.Noise(i * 0.13f, k * 0.7f);
@@ -276,8 +317,8 @@ public partial class StageWorld(string id) : World
                     for (int k = -1; k + 1 < Beyond.Length; k++)
                     {
                         Vector3 a = k < 0 ? P(i, e * Half(i)) : Edge(i, s, k), b = Edge(i, s, k + 1), c = k < 0 ? P(i + 1, e * Half(i + 1)) : Edge(i + 1, s, k), d = Edge(i + 1, s, k + 1);
-                        Vector3 nrm = (c - a).Cross(b - a).Normalized(); bool steep = Mathf.Abs(nrm.Y) < 0.72f && k >= 4;
-                        string tex = steep ? RockTexture : k < 0 ? "verge" : k < 4 && _ditch[s, i] > 0.5f ? (k < 1 ? "verge" : "dirt") : Route.Piece[i].Look is "village" or "harbour" && k < 3 ? "verge" : GroundTexture(Route.Piece[i].Look);
+                        Vector3 nrm = (c - a).Cross(b - a).Normalized(); bool cut = Land.BankAt(i, e) > 0.5f && k is >= 0 and < 5, steep = Mathf.Abs(nrm.Y) < 0.72f && (k >= 4 || cut); string look = Route.Piece[i].Look;
+                        string tex = steep ? cut ? CutTexture(i) : RockFor(look) : k < 0 ? Route.Loose[i] ? "gravel_" + Route.Piece[i].Paint : "verge" : k < 4 && _ditch[s, i] > 0.5f ? Greece ? k < 1 ? GroundTexture(look) : Route.Piece[i].Paint is "red" or "earth" ? "bank_" + Route.Piece[i].Paint : "bank_pale" : (k < 1 ? "verge" : "dirt") : Route.Piece[i].Look is "village" or "harbour" && k < 3 ? "verge" : GroundTexture(Route.Piece[i].Look);
                         Vector2 U(Vector3 v) => steep ? new((i + (v == c || v == d ? 1 : 0)) * StageRoute.Step / 7, -v.Y / 7) : new(v.X / 6, v.Z / 6);
                         float shade = 0.90f + 0.18f * StageLand.Noise(a.X / 9, a.Z / 9);
                         Part(tex, k < 0 ? Surface.Gravel : Surface.Grass).Quad(a, b, c, d, U(a), U(b), U(c), U(d), new Color(shade, shade, shade), Vector3.Up);
@@ -343,6 +384,7 @@ public partial class StageWorld(string id) : World
         AddChild(solid);
         AddChild(new MeshInstance3D { Mesh = metal.Mesh(Textures.Plain) });
         AddChild(new MeshInstance3D { Mesh = stone.Mesh(Textures.Named(WallTexture)) });
+        if (Greece) BuildStones();
         var post = new MeshBuffer(); post.Box(Transform3D.Identity, new(0.10f, 1.1f, 0.12f), shadow); Scatter(post.Mesh(Textures.Plain), posts, 260);
         var block = new MeshBuffer(); block.Box(Transform3D.Identity, new(0.5f, 0.92f, 1.45f), Colors.White, 0.7f); Scatter(block.Mesh(Textures.Named(WallTexture)), blocks, 420);
     }
@@ -414,6 +456,32 @@ public partial class StageWorld(string id) : World
             }
             AddChild(new MeshInstance3D { Mesh = m.Mesh(mat), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         }
+        // Where a stream runs over the road itself: a pool in the hollow, and a trickle down the slope on either side.
+        foreach (var (mid, water) in Route.Fords)
+        {
+            var wet = new MeshBuffer(); var bed = new MeshBuffer(); float level = FordLevel(mid); var clear = new ShaderMaterial { Shader = mat.Shader }; clear.SetShaderParameter("tex", GD.Load<Texture2D>("res://textures/stream.png")); // shallow and clear: the stones show through
+            for (int s = -1; s <= 1; s += 2)
+                for (float u = 0; u < 26; u += 1.5f)
+                {
+                    Vector3 At(float uu, float v, float lift)
+                    {
+                        float bend = uu < Half(mid) + 2 ? 0 : 1.8f * Mathf.Sin((uu - Half(mid) - 2) * 0.28f + mid); var c = Route.Pos[mid]; var d = Route.Dir[mid]; float side = s * uu, x = c.X - d.Y * side + d.X * (v + bend), z = c.Z + d.X * side + d.Y * (v + bend);
+                        return new(x, GroundHeight(x, z) + lift, z);
+                    }
+                    float Wide(float uu) => uu < Half(mid) + 1.4f ? 4.6f : 1.2f + 1.5f * StageLand.Noise(uu * 0.45f, mid + 7 * s); // never the same width for long
+                    bool pool = u < Half(mid) + 1.4f; float w0 = Wide(u), w1 = Wide(u + 1.5f); Vector3 Flat(Vector3 p) => p with { Y = Mathf.Max(level, pool ? level : p.Y) };
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float a0 = w0 * (k / 2f - 1) * 1.6f, a1 = w0 * ((k + 1) / 2f - 1) * 1.6f, b0 = w1 * (k / 2f - 1) * 1.6f, b1 = w1 * ((k + 1) / 2f - 1) * 1.6f;
+                        if (u > Half(mid) + 0.5f) bed.Quad(At(u, a0, 0.07f), At(u, a1, 0.07f), At(u + 1.5f, b0, 0.07f), At(u + 1.5f, b1, 0.07f), new(a0 / 4, u / 4), new(a1 / 4, u / 4), new(b0 / 4, (u + 1.5f) / 4), new(b1 / 4, (u + 1.5f) / 4), Colors.White, Vector3.Up);
+                        if (!water) continue;
+                        float t = pool ? 1 / 1.6f : 0.55f; Vector3 p = At(u, a0 * t, 0.10f), q = At(u, a1 * t, 0.10f), r = At(u + 1.5f, b0 * t, 0.10f), o = At(u + 1.5f, b1 * t, 0.10f); if (pool) { p = Flat(p); q = Flat(q); r = Flat(r); o = Flat(o); }
+                        wet.Quad(p, q, r, o, new(a0 / 4.5f, u / 9), new(a1 / 4.5f, u / 9), new(b0 / 4.5f, (u + 1.5f) / 9), new(b1 / 4.5f, (u + 1.5f) / 9), Colors.White, Vector3.Up);
+                    }
+                }
+            AddChild(new MeshInstance3D { Mesh = bed.Mesh(Textures.Named("riverbed")), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            if (water) AddChild(new MeshInstance3D { Mesh = wet.Mesh(clear), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        }
     }
 
     void BuildSea()
@@ -443,7 +511,8 @@ public partial class StageWorld(string id) : World
     {
         // On the coast there are only hills, and only toward the mainland: the way from the middle of the route to its two ends.
         var ends = (Point(0) + Point(Route.Count - 1)) / 2;
-        float Inland(Vector2 toward) => !Coast ? 1 : Mathf.SmoothStep(0.05f, 0.75f, toward.Normalized().Dot((ends - new Vector2(Route.Pos.Average(p => p.X), Route.Pos.Average(p => p.Z))).Normalized()));
+        var landward = Greece && Land.HasSea ? Enumerable.Range(0, Route.Count).Aggregate(Vector2.Zero, (v, i) => v - new Vector2(Out(i, Land.SeaSign).X, Out(i, Land.SeaSign).Z)).Normalized() : Vector2.Zero;
+        float Inland(Vector2 toward) => landward != Vector2.Zero ? Mathf.SmoothStep(-0.15f, 0.45f, toward.Normalized().Dot(landward)) : !Coast ? 1 : Mathf.SmoothStep(0.05f, 0.75f, toward.Normalized().Dot((ends - new Vector2(Route.Pos.Average(p => p.X), Route.Pos.Average(p => p.Z))).Normalized()));
         var centre = new Vector2(Route.Pos.Average(p => p.X), Route.Pos.Average(p => p.Z));
         var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/mountain.gdshader") };
         var m = new MeshBuffer(); const int Around = 110; float[] radius = [2300, 2700, 3150, 3700];
@@ -452,6 +521,11 @@ public partial class StageWorld(string id) : World
             float a = Mathf.Tau * (k % Around) / Around, r = radius[ring] * (1 + 0.05f * Mathf.Sin(a * 7 + ring));
             float x = centre.X + Mathf.Cos(a) * r, z = centre.Y + Mathf.Sin(a) * r * 1.15f;
             float peak = 1 - Mathf.Abs(2 * StageLand.Noise(x / 420, z / 420) - 1), h = ring switch { 0 => -60, 1 => 190 + 330 * peak, 2 => 380 + 760 * peak * peak, _ => 420 + 900 * peak };
+            if (Greece)
+            {
+                h = ring switch { 0 => -40, 1 => 150 + 260 * peak, 2 => 330 + 620 * peak * peak, _ => 420 + 700 * peak }; if (!Land.HasSea) return new(x, h, z);
+                h *= 0.8f; return new(x, Mathf.Lerp(ring switch { 0 or 1 => Land.Sea - 90, 2 => Land.Sea - 30, _ => Land.Sea + 210 + 360 * peak }, h, Inland(new(x - centre.X, z - centre.Y))), z); // the mountains across the gulf
+            }
             if (Liguria) h = ring == 0 ? -40 : h * 0.6f;
             if (Coast) h = Mathf.Lerp(Land.Sea - 90, ring == 0 ? -20 : h * 0.42f, Inland(new(x - centre.X, z - centre.Y)));
             return new(x, h, z);
@@ -465,7 +539,7 @@ public partial class StageWorld(string id) : World
                 {
                     Vector3 n = (r - p).Cross(q - p).Normalized(); if (n.Y < 0) n = -n;
                     float light = Mathf.Clamp(0.62f + 0.5f * n.Dot(new Vector3(-0.38f, 0.74f, 0.55f).Normalized()), 0.4f, 1.15f), y = (p.Y + q.Y + r.Y) / 3;
-                    Color col = Liguria ? (y > 430 ? new Color("8a8468") : y > 200 ? new Color("6f7346") : new Color("56663c")) : Coast ? (y > 210 ? new Color("8f8a72") : new Color("76804e")) : y > 760 ? new Color("eef3f8") : y > 420 ? new Color("8e8f98") : new Color("4e6b4a");
+                    Color col = Greece ? (y > 640 ? new Color("c4beb0") : y > 400 ? new Color("a09c88") : y > 170 ? Land.HasSea ? new Color("8c8b6c") : new Color("5f6f56") : Land.HasSea ? new Color("85845c") : new Color("435a45")) : Liguria ? (y > 430 ? new Color("8a8468") : y > 200 ? new Color("6f7346") : new Color("56663c")) : Coast ? (y > 210 ? new Color("8f8a72") : new Color("76804e")) : y > 760 ? new Color("eef3f8") : y > 420 ? new Color("8e8f98") : new Color("4e6b4a");
                     m.Tri(p, q, r, Vector2.Zero, Vector2.Zero, Vector2.Zero, new Color(col.R * light, col.G * light, col.B * light).SrgbToLinear(), Vector3.Up);
                 }
                 T(a, b, c); T(b, d, c);
