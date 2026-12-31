@@ -6,8 +6,8 @@ using RallySim;
 namespace RallyGame;
 
 /// <summary>
-/// Looks on GitHub for a newer version of the game, fetches it and puts it in place. The repository is private, so GitHub's own command
-/// line tool does the asking with the player's login; the game never sees a password or key. One of these lives as long as the program.
+/// Looks on GitHub for a newer version of the game, fetches it and puts it in place. The repository is public, so the game asks
+/// without an account and holds no key. One of these lives as long as the program.
 /// Files are handled in sim/GameUpdate.cs.
 /// </summary>
 public partial class Updater : Node
@@ -29,7 +29,7 @@ public partial class Updater : Node
     /// <summary>What the new version is started with.</summary>
     public string[] StartWith = [];
     /// <summary>Asks GitHub: an address, and who takes the bytes of the answer. The menu check puts something else here.</summary>
-    public Func<string, bool, Action<byte[], int>, CancellationToken, Task> Ask = Gh;
+    public Func<string, bool, Action<byte[], int>, CancellationToken, Task> Ask = GitHub;
     /// <summary>Starts a program once this one has ended.</summary>
     public Action<string, string[]> StartLater = AfterThis;
 
@@ -52,7 +52,7 @@ public partial class Updater : Node
         {
             try
             {
-                var answer = new MemoryStream(); await Ask($"{Releases}/latest", false, (b, n) => answer.Write(b, 0, n), _end.Token);
+                var answer = new MemoryStream(); await Ask($"{Releases}/latest", false, (b, n) => { if (answer.Length > 1 << 22) throw new InvalidDataException("GitHub's answer is far too long"); answer.Write(b, 0, n); }, _end.Token);
                 var found = GameRelease.Parse(Encoding.UTF8.GetString(answer.ToArray())); _now = new(found.Version > Current ? Step.Available : Step.Newest, found);
             }
             catch (Exception e) { Fail(e); }
@@ -74,7 +74,7 @@ public partial class Updater : Node
                 using (var zip = File.Create(files.Zip))
                 {
                     long got = 0;
-                    await Ask($"{Releases}/assets/{found.Asset}", true, (b, n) => { zip.Write(b, 0, n); got += n; _now = new(Step.Loading, found, Math.Min(1, got / (float)found.Size)); }, _end.Token);
+                    await Ask($"{Releases}/assets/{found.Asset}", true, (b, n) => { if ((got += n) > found.Size) throw new InvalidDataException("the download is damaged"); zip.Write(b, 0, n); _now = new(Step.Loading, found, Math.Min(1, got / (float)found.Size)); }, _end.Token);
                 }
                 files.Unpack(found); _now = new(Step.Ready, found, 1);
             }
@@ -104,35 +104,40 @@ public partial class Updater : Node
     /// <summary>Something the player can do something about.</summary>
     public sealed class Trouble(string what) : Exception(what);
 
-    // --- GitHub's command line tool ---
+    // --- GitHub over the net: anyone may ask, without an account ---
 
-    static string? Tool()
+    // Without a time limit of its own: a large file may take long, only silence counts. Certificates are checked as in a browser.
+    static readonly System.Net.Http.HttpClient Net = Client();
+    static System.Net.Http.HttpClient Client()
     {
-        var places = new[] { System.Environment.GetFolderPath(System.Environment.SpecialFolder.ProgramFiles) + "\\GitHub CLI" }.Concat((System.Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries));
-        return places.Where(Path.IsPathFullyQualified).Select(p => Path.Combine(p.Trim(), "gh.exe")).FirstOrDefault(File.Exists);
+        var c = new System.Net.Http.HttpClient { BaseAddress = new("https://api.github.com/"), Timeout = Timeout.InfiniteTimeSpan };
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("Prova-Speciale-Updater"); c.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28"); return c; // GitHub wants a name; nothing about the PC or the player is sent
     }
 
-    static async Task Gh(string address, bool file, Action<byte[], int> take, CancellationToken end)
+    static async Task GitHub(string address, bool file, Action<byte[], int> take, CancellationToken end)
     {
-        var start = new ProcessStartInfo(Tool() ?? throw new Trouble("GitHub's tool is missing on this PC. Open a terminal and type: winget install GitHub.cli   Then sign in with: gh auth login"))
-        { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, UseShellExecute = false, CreateNoWindow = true, StandardErrorEncoding = Encoding.UTF8 };
-        foreach (string a in new[] { "api", address, "--hostname", "github.com", "-H", file ? "Accept: application/octet-stream" : "Accept: application/vnd.github+json" }) start.ArgumentList.Add(a);
-        start.Environment["GH_PROMPT_DISABLED"] = start.Environment["GH_NO_UPDATE_NOTIFIER"] = "1"; start.Environment.Remove("GH_DEBUG");
-        using var p = Process.Start(start)!; p.StandardInput.Close();
-        using var quiet = CancellationTokenSource.CreateLinkedTokenSource(end); using var stop = quiet.Token.Register(() => { try { p.Kill(); } catch (InvalidOperationException) { } });
-        var said = p.StandardError.ReadToEndAsync(CancellationToken.None); var from = p.StandardOutput.BaseStream; var buffer = new byte[1 << 17];
-        while (true)
+        using var quiet = CancellationTokenSource.CreateLinkedTokenSource(end);
+        try
         {
-            quiet.CancelAfter(30000); // half a minute without a byte: the line is dead
-            int n = await from.ReadAsync(buffer, CancellationToken.None); if (n == 0) break;
-            take(buffer, n);
+            using var ask = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, address); ask.Headers.Accept.ParseAdd(file ? "application/octet-stream" : "application/vnd.github+json");
+            quiet.CancelAfter(30000); using var answer = await Net.SendAsync(ask, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, quiet.Token);
+            if (!answer.IsSuccessStatusCode)
+            {
+                int code = (int)answer.StatusCode; GD.Print($"Update: GitHub answers {code}");
+                throw new Trouble(code is 403 or 429 ? "GitHub has had too many questions from your network. Try again in an hour." : code == 404 ? "GitHub has no version of the game to offer right now." : "GitHub has a problem right now. Try again later.");
+            }
+            using var from = await answer.Content.ReadAsStreamAsync(quiet.Token); var buffer = new byte[1 << 17];
+            while (true)
+            {
+                quiet.CancelAfter(30000); // half a minute without a byte: the line is dead
+                int n = await from.ReadAsync(buffer, quiet.Token); if (n == 0) return;
+                take(buffer, n);
+            }
         }
-        await p.WaitForExitAsync(CancellationToken.None); string error = (await said).Trim(); end.ThrowIfCancellationRequested();
-        if (p.ExitCode == 0 && !quiet.IsCancellationRequested) return;
-        GD.Print($"Update: gh ended with {p.ExitCode}: {error}");
-        throw new Trouble(p.ExitCode == 4 || error.Contains("HTTP 401") ? "You are not signed in to GitHub on this PC. Open a terminal and type: gh auth login"
-            : error.Contains("HTTP 404") || error.Contains("HTTP 403") ? "GitHub does not let this account see the game's versions. Sign in with the right one: gh auth login"
-            : "GitHub can't be reached. Are you online?");
+        catch (Exception e) when (!end.IsCancellationRequested && (e is System.Net.Http.HttpRequestException or OperationCanceledException || e is IOException && e.InnerException is System.Net.Sockets.SocketException))
+        {
+            GD.Print($"Update: {e.Message}"); throw new Trouble("GitHub can't be reached. Are you online?");
+        }
     }
 
     /// <summary>

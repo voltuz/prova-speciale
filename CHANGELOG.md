@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.27.1 (2026-12-31)
+- **Updates for everyone:** the game finds and fetches new versions by itself on any PC, without a GitHub account or any other program. It checks every download before using it, as before.
+- If you have an older version and updating doesn't work, download this one by hand once. From then on it goes by itself.
+- **Licence:** the download now includes `LICENSE.txt`.
+
 ## 0.27.0 (2026-12-31)
 - **Walls and guard rails:** the car slides along them now. Before, it caught on the joints between their pieces and was stopped or thrown back, even at a flat angle. A hit takes the speed into the wall and a little by rubbing, and the nose turns along it. The same goes for kerb stones and the parapets of bridges, where a wheel no longer drops into the gap beside the road.
 - **Sense of speed:** seen from outside, the view opens as you go faster while the camera moves up, so the edges of the road rush by. Quietly, wind grows and comes in gusts, walls throw the noise back, and trees, posts, signs and houses swish past on their side. The driver's seat still doesn't zoom.
