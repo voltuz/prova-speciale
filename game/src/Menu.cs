@@ -89,6 +89,7 @@ public partial class Menu : MenuBase
         Toggle(picture, "Show FPS", s => s.ShowFps, v => Settings.ShowFps = v, "clock", "Shows in the top left corner how many pictures a second the game draws.");
         Choice(picture, "Spectators", StageWorld.CrowdLevels, s => s.Crowd, i => Settings.Crowd = i, "crowd", "How many people stand beside the road.");
         Choice(picture, "In the road", RoadCrowd.Levels, s => s.InTheRoad, i => Settings.InTheRoad = i, "crowd", "How many spectators stand on the road itself and run aside at the last moment. Nobody can be hit.");
+        Slider(picture, "Sense of speed", 0, 1, s => s.Rush, v => Settings.Rush = v, 0.05f, "length", "From outside the view opens as you go faster. 0 keeps it as it is at walking pace.");
         Slider(picture, "Vertex wobble", 0, 1, s => s.Wobble, v => Settings.Wobble = v, 0.05f, "grid", "Corners jump from point to point, as on the first PlayStation. 0 keeps them still.");
         Slider(picture, "Texture warping", 0, 1, s => s.Warp, v => Settings.Warp = v, 0.05f, "picture", "Surfaces bend near the camera, as on the first PlayStation. 0 keeps them straight.");
         Slider(picture, "Dithering", 0, 1, s => s.Dither, v => Settings.Dither = v, 0.05f, "grid", "Fewer colours with a fine pattern between them. 0 shows all colours.");
@@ -97,6 +98,7 @@ public partial class Menu : MenuBase
         var sound = Page("Sound");
         Slider(sound, "Master audio", 0, 1, s => s.Volume, v => Settings.Volume = v, 0.05f, "sound", "How loud the whole game is: car, surroundings, co-driver and menus together. All the way down is silence.");
         Slider(sound, "Exhaust pops", 0, 1, s => s.Pops, v => Settings.Pops = v, 0.05f, "flame", "Burble and bangs from the exhaust when you lift off, and the flames that come with them. 0 turns both off.");
+        Slider(sound, "Wind", 0, 1, s => s.Wind, v => Settings.Wind = v, 0.05f, "sound", "The wind at speed, and the swish of trees, posts and houses you go past.");
         Slider(sound, "Co-driver", 0, 1, s => s.CoDriver, v => Settings.CoDriver = v, 0.05f, "voice", "How loud he reads the pace notes, next to the rest of the game. All the way down turns him off.");
         Choice(sound, "Pace notes", ["Late", "Normal", "Early"], s => s.CallEarly, i => Settings.CallEarly = i, "note", "How long before a bend he calls it. He follows your speed in any case.");
 
@@ -190,7 +192,7 @@ public partial class Menu : MenuBase
     {
         var scroll = new ScrollContainer { Name = name, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
         var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        box.AddThemeConstantOverride("separation", 5);
+        box.AddThemeConstantOverride("separation", 3);
         scroll.AddChild(box);
         _tabs.AddChild(scroll);
         _pages.Add([]);

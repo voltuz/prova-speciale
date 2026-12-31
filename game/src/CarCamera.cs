@@ -21,6 +21,12 @@ public partial class CarCamera : Camera3D
     Vector3 _dir = Vector3.Forward;
     float _height;
     Vector2 _push, _look, _mouse;
+    /// <summary>How much of the sense of speed the player wants, 0 to 1.</summary>
+    public float Rush = 1;
+    /// <summary>Degrees up and down: from the seats, and from outside at full speed. On very wide monitors less, or the edges are drawn out.</summary>
+    const float Seat = 61, Widest = 82;
+    static float WideOn(float aspect) => Mathf.RadToDeg(2 * Mathf.Atan(Mathf.Tan(Mathf.DegToRad(63)) / aspect));
+    float _fast; bool _seated;
     bool _onAir; PhysicsRayQueryParameters3D? _ray;
 
     public override void _Ready()
@@ -54,9 +60,13 @@ public partial class CarCamera : Camera3D
         bool back = Controls.Value("Look back") > 0.5f;
         var t = Car.GetGlobalTransformInterpolated();
         float speed = Car.Motion.Length();
-        if (_onAir && View != 3) { _onAir = false; Fov = 60; }
+        if (_onAir && View != 3) { _onAir = false; Fov = 62; }
+        if (_seated != Inside) { _seated = Inside; Fov = Inside ? Seat : 62 + 12 * _fast; } // no zoom while changing seats
         // From the driver's seat the picture never zooms: under braking that felt like being pushed into the dashboard.
-        Fov = Mathf.Lerp(Fov, Inside ? 61 : 64 + Mathf.Min(speed * 0.11f, 6), 1 - Mathf.Exp(-4 * dt));
+        // Outside the view opens with speed, the strongest sign of speed there is, and slowly, so that it never pumps. The camera moves up as it
+        // does: the car hardly gets smaller, but the edges of the road rush by.
+        float fast = Mathf.SmoothStep(5, 38, speed) * Rush, wide = Inside ? Seat : 62 + (Mathf.Min(Widest, WideOn(GetViewport().GetVisibleRect().Size.Aspect())) - 62) * fast;
+        Fov = _onAir ? wide : Mathf.Lerp(Fov, wide, 1 - Mathf.Exp((Mathf.Abs(Fov - wide) > 25 ? -9 : -1.8f) * dt)); _fast = Mathf.Lerp(_fast, fast, 1 - Mathf.Exp(-1.8f * dt));
 
         // Follow a mix of where the car points and where it is going, so slides stay in view.
         // Keep following in every view, so switching back never starts from an old position.
@@ -94,7 +104,7 @@ public partial class CarCamera : Camera3D
             return;
         }
 
-        float dist = (View == 0 ? 4.6f : 7.2f) + Mathf.Clamp(_push.Y, -1.2f, 0.8f) * 0.15f, up = View == 0 ? 1.35f : 2.3f;
+        float dist = (View == 0 ? 4.6f : 7.2f) * (1 - 0.17f * _fast) + Mathf.Clamp(_push.Y, -1.2f, 0.8f) * 0.15f, up = View == 0 ? 1.35f : 2.3f;
         Vector3 d = back ? -_dir : _dir;
         var target = new Vector3(t.Origin.X, _height + 0.45f, t.Origin.Z);
         // Looking around from outside, the camera goes round the car: right shows what is to the right, up goes down to the road.

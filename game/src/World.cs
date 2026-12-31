@@ -15,6 +15,13 @@ public abstract partial class World : Node3D
     /// <summary>Adds what the collision shape can't hold, such as small bumps and dirt.</summary>
     public virtual void Refine(ref GroundHit hit) { }
     public virtual float FogScale => 1;
+    /// <summary>Walls and rails that the body slides along. They have shapes too, on a layer of their own: for rays, not for the car.</summary>
+    public virtual Barriers? Walls => null;
+    public const uint WallLayer = 1 << 4;
+    /// <summary>Tells of everything beside the road that the car passed between two places: how large it is, 0 to 1, and the side, -1 left to 1 right.</summary>
+    public virtual void Passing(Vector3 from, Vector3 to, Action<float, float> tell) { }
+    /// <summary>How much of a wall runs along the road to the left and right, 0 to 1.</summary>
+    public virtual (float Left, float Right) WallsBeside(Vector3 at) => (0, 0);
     /// <summary>Colour of the dust at a place, and how much of it wheels throw up, 0 to 1. Below 0 they are in water.</summary>
     public virtual (Color Colour, float Much) DustAt(Vector3 at, Surface ground) => (new("cdb082"), ground == Surface.Gravel ? 0.8f : 0.12f);
     /// <summary>0 by day, 1 in the dark. SkyLight keeps it up to date.</summary>

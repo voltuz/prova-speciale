@@ -55,7 +55,7 @@ public partial class Main : Node3D
         bool switching = args.Contains("--check-switch");
         bool pad = args.Contains("--check-pad");
         bool ghost = args.Contains("--check-ghost"); lap |= ghost;
-        _checking = lap || keys || switching || pad || args.Contains("--tour") || args.Contains("--photo") || args.Contains("--photo-cars") || args.Contains("--check-update"); // checks never read or change the player's settings
+        _checking = lap || keys || switching || pad || args.Contains("--check-walls") || args.Contains("--tour") || args.Contains("--photo") || args.Contains("--photo-cars") || args.Contains("--check-update"); // checks never read or change the player's settings
         if (Array.IndexOf(args, "--check-remember") is var file and >= 0) { Settings.FileOverride = args[file + 1]; AddChild(new RememberCheck(this)); }
         int folder = Array.IndexOf(args, "--check-menu"); bool menus = folder >= 0;
         if (menus) Settings.FolderOverride = args[folder + 1]; // plays like a person, but with its own saved files
@@ -65,7 +65,7 @@ public partial class Main : Node3D
         {
             // The game starts in the main menu; the checks and "--track" go straight to a place.
             string? track = Array.IndexOf(args, "--track") is var t and >= 0 ? args[t + 1] : _checking && !args.Contains("--photo-cars") && !args.Contains("--check-update") ? Stages.Test : Settings.FileOverride != null ? _settings.Track : null;
-            if (track != null) _next = new(track == Stages.Test ? Mode.Free : Mode.Trial, track, null, Array.IndexOf(args, "--car") is var c and >= 0 ? args[c + 1] : _checking ? Cars.All[0].Id : _settings.Car, Array.IndexOf(args, "--hour") is var o and >= 0 ? float.Parse(args[o + 1]) : _settings.StartHour);
+            if (track != null) _next = new(track == Stages.Test || args.Contains("--check-walls") ? Mode.Free : Mode.Trial, track, null, Array.IndexOf(args, "--car") is var c and >= 0 ? args[c + 1] : _checking ? Cars.All[0].Id : _settings.Car, Array.IndexOf(args, "--hour") is var o and >= 0 ? float.Parse(args[o + 1]) : _settings.StartHour);
             _started = true;
         }
         if (Updater.Shared == null)
@@ -134,6 +134,7 @@ public partial class Main : Node3D
             if (SwitchCheck.Current == null) GetTree().Root.CallDeferred(Node.MethodName.AddChild, new SwitchCheck());
             SwitchCheck.Current = this;
         }
+        if (args.Contains("--check-walls") && _world is StageWorld walled) AddChild(new WallCheck(walled, _car, _controls));
         if (ghost && _run != null) AddChild(new GhostCheck(_run, _car, _camera));
         if (lap) AddChild(new CheckRun(this, _car, _world, _controls, _camera, _hud, _menu, _run));
         if (pad) AddChild(new PadCheck(this, _menu, _settings, _hud));
@@ -186,6 +187,7 @@ public partial class Main : Node3D
         AudioServer.SetBusMute(0, _settings.Volume < 0.01f); AudioServer.SetBusVolumeDb(0, Mathf.LinearToDb(Mathf.Max(_settings.Volume, 0.001f))); // the master: everything goes through this bus
         _ffb.Use(_settings.ForceFeedback > 0 ? _controls.WheelDevice : null);
         if (_session == null) return; // the rest is about the place being driven
+        _camera.Rush = _settings.Rush;
         _env.FogDepthEnd = Mathf.Lerp(900, 170, _settings.Fog) * _world.FogScale;
         _env.FogDepthBegin = _env.FogDepthEnd * 0.3f;
         if (_world is StageWorld place && (place.Crowd != _settings.Crowd || place.OnRoad != _settings.InTheRoad)) { place.OnRoad = _settings.InTheRoad; place.BuildCrowd(_settings.Crowd); }
@@ -208,7 +210,6 @@ public partial class Main : Node3D
         if (_rally == null) rows.Add(stage ? new("Restart the stage", "restart", AskRestart, "From the start line, with a new countdown") : new("Back to the start", "restart", () => { Pause(false); Restart(); }, "The car goes back to where it began"));
         rows.Add(new("Settings", "settings", () => { _pause.Visible = false; _menu.Visible = true; }, "Driving helps, controls, picture and sound"));
         rows.Add(rally ? new("Abandon the rally", "home", AskLeave, "Back to the main menu") : new("Main menu", "home", AskLeave, stage ? "Leave the stage" : "Leave the free drive"));
-        rows.Add(new("Quit the game", "quit", AskQuit, "Back to Windows"));
         _pause.Fill(rally ? "{Reset car} puts you back on the road; the clock keeps running. Stages can't be restarted during a rally." : stage ? "{Reset car} puts you back on the road; the clock keeps running. Your best run is saved and can drive along as a blue ghost." : "No clock here. {Reset car} puts you back on the road.", [.. rows]);
     }
 
@@ -226,7 +227,8 @@ public partial class Main : Node3D
         bool rally = Rallying is { Next: not null };
         Ask(rally ? "ABANDON THE RALLY?" : _run != null ? "LEAVE THE STAGE?" : "LEAVE THE FREE DRIVE?", (rally ? "" : "You go back to the main menu. ") + Lost, rally ? "Abandon" : "Leave", "home", Home);
     }
-    void AskQuit() => Ask("QUIT THE GAME?", (Lost == "" ? "Your settings and best times are saved." : Lost), "Quit", "quit", () => { if (!_checking) _settings.Save(); if (Quitting != null) Quitting(); else GetTree().Quit(); });
+    /// <summary>Only from the main menu: the player wants no way straight from a stage to the desktop.</summary>
+    void AskQuit() => Ask("QUIT THE GAME?", "Your settings and best times are saved.", "Quit", "quit", () => { if (!_checking) _settings.Save(); if (Quitting != null) Quitting(); else GetTree().Quit(); });
     /// <summary>What happens instead of quitting. For the automatic check.</summary>
     public static Action? Quitting;
 

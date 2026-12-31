@@ -33,6 +33,16 @@ public sealed class EngineSound
     /// <summary>The bangs since they were last taken from here, for the flames. Filled by Fill, so both belong to the same thread.</summary>
     public readonly Queue<Bang> Fired = new();
     void Tell(int pipe, float size) { if (Fired.Count < 32) Fired.Enqueue(new(pipe, Math.Clamp(size, 0, 1))); }
+    /// <summary>How loud wind and passing things are, 0 to 1. 0 leaves only the little wind there always was.</summary>
+    public volatile float Wind = 1;
+    /// <summary>Something solid runs beside the car and throws its noise back, 0 to 1 on each side.</summary>
+    public volatile float WallL, WallR;
+    readonly System.Collections.Concurrent.ConcurrentQueue<(float size, float pan)> _passing = new();
+    /// <summary>The car goes past something: how large, 0 to 1, and on which side, -1 left to 1 right.</summary>
+    public void Pass(float size, float pan) { if (_passing.Count < 8) _passing.Enqueue((size, pan)); }
+    // Noise of its own: the engine's bangs are drawn from the other one and must not change with what stands beside the road.
+    uint _seed2 = 991; float Hiss() { _seed2 ^= _seed2 << 13; _seed2 ^= _seed2 >> 17; _seed2 ^= _seed2 << 5; return _seed2 / 2147483648f - 1; }
+    readonly float[] _swishAge = [9, 9, 9, 9], _swishSize = new float[4], _swishPan = new float[4]; int _swish; float _rush1, _rush2, _gust, _gustTo, _gustWait, _wallL, _wallR, _sw1, _sw2;
     volatile float _thump;
     /// <summary>A landing or knock, 0 to 1.</summary>
     public void Thump(float strength) => _thump = MathF.Max(_thump, strength);
@@ -186,13 +196,28 @@ public sealed class EngineSound
             _thumpAge += 1 / _fs;
             float bang = _thumpAge < 0.4f ? _thumpAmp * MathF.Exp(-_thumpAge * 16) * (MathF.Sin(MathF.Tau * 62 * _thumpAge) * 0.7f + _wind * 0.9f) : 0;
 
+            // The noise of speed: air that tears at the mirrors and pillars in gusts, the wheels' roar coming back from walls, and a swish for
+            // whatever stands beside the road. It grows faster than the speed itself, as it does in a car.
+            float hiss = Hiss(); _rush1 += (hiss - _rush1) * MathF.Min(0.5f, 0.05f + 0.16f * v); _rush2 += (_rush1 - _rush2) * 0.02f;
+            if ((_gustWait -= 1 / _fs) <= 0) { _gustWait = 0.05f + 0.11f * MathF.Abs(Hiss()); _gustTo = 0.78f + 0.36f * Hiss(); } _gust += (_gustTo - _gust) * 0.0006f;
+            _wallL += (WallL - _wallL) * 0.0009f; _wallR += (WallR - _wallR) * 0.0009f;
+            float force = Wind * MathF.Min(1.5f, v * v) * (1 - _away), air0 = (_rush1 - _rush2) * force * 0.95f * _gust * (1 - 0.25f * _cabin), rushL = air0 * (1 + 0.5f * _wallL), rushR = air0 * (1 + 0.5f * _wallR);
+            while (_passing.TryDequeue(out var p)) { _swishAge[_swish] = 0; _swishSize[_swish] = p.size; _swishPan[_swish] = p.pan; _swish = (_swish + 1) % 4; }
+            for (int q = 0; q < 4; q++)
+            {
+                if (_swishAge[q] >= 1) continue;
+                _swishAge[q] += 1 / (_fs * (0.10f + 0.10f * _swishSize[q]) / MathF.Max(0.5f, v)); float t = MathF.Min(1, _swishAge[q]), swell = MathF.Sin(MathF.PI * MathF.Pow(t, 0.6f));
+                _sw1 += (hiss - _sw1) * (0.30f - 0.20f * t); _sw2 += (_sw1 - _sw2) * 0.035f; float heard = (_sw1 - _sw2) * swell * swell * _swishSize[q] * force * 1.15f; // brighter as it comes than as it goes
+                rushL += heard * (1 - MathF.Max(0, _swishPan[q]) * 0.8f); rushR += heard * (1 + MathF.Min(0, _swishPan[q]) * 0.8f);
+            }
+
             // Outside you hear the pipes; inside, the carburettors and gears behind your head, with the pipes muffled.
             float cut = 0.62f - 0.40f * _cabin, ex = 5.2f - 2.3f * _cabin, air = 2.8f + 3.4f * _cabin, near = 0.45f + 1.3f * _cabin;
             ex *= 1 + 0.35f * _behind; air *= 1 - 0.45f * _behind; // you hear a car's carburettors come and its exhausts go
             float common = (mech + whine) * near + blower * (0.60f + 0.50f * _cabin) + wind * (1 - 0.3f * _cabin) * (1 - 0.85f * _away) + (road + tyre) * (1 + 1.1f * _away) + bang;
             _lpL += (exL - _lpL) * cut; _lpR += (exR - _lpR) * cut;
-            float l = (_lpL * 0.78f + _lpR * 0.42f) * ex + (airL * 0.7f + airR * 0.4f) * air + common;
-            float r = (_lpR * 0.78f + _lpL * 0.42f) * ex + (airR * 0.7f + airL * 0.4f) * air + common;
+            float l = (_lpL * 0.78f + _lpR * 0.42f) * ex + (airL * 0.7f + airR * 0.4f) * air + common + rushL;
+            float r = (_lpR * 0.78f + _lpL * 0.42f) * ex + (airR * 0.7f + airL * 0.4f) * air + common + rushR;
             _dcL += (l - _dcL) * 0.004f; _dcR += (r - _dcR) * 0.004f;
             left[n] = MathF.Tanh((l - _dcL) * 0.85f);
             right[n] = MathF.Tanh((r - _dcR) * 0.85f);

@@ -10,6 +10,7 @@ public partial class StageWorld(string id) : World
     public readonly string Id = id;
     public StageRoute Route { get; private set; } = null!;
     public StageLand Land { get; private set; } = null!;
+    Barriers? _walls; public override Barriers? Walls => _walls;
     int _hint = -1;
 
     public override string BestSetup => Route.File.Surface;
@@ -83,7 +84,7 @@ public partial class StageWorld(string id) : World
     public override void _Ready()
     {
         Route = StageRoute.Parse(Godot.FileAccess.GetFileAsString($"res://data/stages/{Id}.json"));
-        Land = new StageLand(Route);
+        Land = new StageLand(Route); _walls = new Barriers(Route, Land.Edge, Land.RoadHeight);
         PlanDitches();
         BuildLand();
         BuildRoad();
@@ -310,7 +311,12 @@ public partial class StageWorld(string id) : World
                     Part(road, Surface.Tarmac).Quad(P(i, a * Half(i)), P(i, b * Half(i)), P(i + 1, a * Half(i + 1)), P(i + 1, b * Half(i + 1)),
                         new((a + 1) / 2, -v0), new((b + 1) / 2, -v0), new((a + 1) / 2, -v1), new((b + 1) / 2, -v1), new Color(shade, shade, shade), Vector3.Up);
                 }
-                if (Route.Bridge[i] > 0 || Route.Bridge[i + 1] > 0) continue;
+                if (Route.Bridge[i] > 0 || Route.Bridge[i + 1] > 0)
+                {
+                    // The road goes right up to the parapet, or a car that slides along it drops a wheel into the gap.
+                    foreach (int e in new[] { -1, 1 }) Part(Route.Loose[i] ? "gravel_" + Route.Piece[i].Paint : "verge", SurfaceAt(i)).Quad(P(i, e * Half(i)), P(i, e * (Half(i) + 0.45f)), P(i + 1, e * Half(i + 1)), P(i + 1, e * (Half(i + 1) + 0.45f)), new(0, v0 * 4), new(0.12f, v0 * 4), new(0, v1 * 4), new(0.12f, v1 * 4), new Color(0.85f, 0.85f, 0.85f), Vector3.Up);
+                    continue;
+                }
                 for (int s = 0; s < 2; s++)
                 {
                     int e = s * 2 - 1;
@@ -340,7 +346,7 @@ public partial class StageWorld(string id) : World
     void BuildEdges()
     {
         var metal = new MeshBuffer(); var stone = new MeshBuffer(); var posts = new List<Transform3D>(); var blocks = new List<Transform3D>();
-        var solid = new StaticBody3D();
+        var solid = new StaticBody3D { CollisionLayer = WallLayer, CollisionMask = 0 }; // the car meets Walls instead
         Color steel = new("c6cbd0"), shadow = new("8f979f");
         void Barrier(int i, int j, float side, float height, float thick)
         {
@@ -398,7 +404,7 @@ public partial class StageWorld(string id) : World
             int a = river.Index; while (Route.Bridge[a - 1] > 0) a--;
             int b = river.Index; while (Route.Bridge[b + 1] > 0) b++;
             a -= 1; b += 1;
-            var stone = new MeshBuffer(); var solid = new StaticBody3D();
+            var stone = new MeshBuffer(); var solid = new StaticBody3D { CollisionLayer = WallLayer, CollisionMask = 0 };
             float length = (b - a) * StageRoute.Step; int arches = river.Gorge ? 3 : 2; float span = length / arches;
             // Underside of the arches: round openings between piers.
             float Under(int i) { float s = (i - a) * StageRoute.Step % span / span; float rise = Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow(2 * s - 1, 2))); return P(i, 0).Y - 0.9f - (1 - rise) * Mathf.Min(span * 0.5f, P(i, 0).Y - river.Level + 0.8f); }

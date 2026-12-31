@@ -29,6 +29,8 @@ public struct CarMoment
     /// <summary>How far throttle, brake and clutch pedal are pressed. Throttle and Brake above are what the car makes of them.</summary>
     public Vector3 Pedals;
     public float ForwardSpeed, SlipAngle, YawRate;
+    /// <summary>How hard a wall was hit just now, m/s.</summary>
+    public float Knock;
     public int Gear;
     public bool Shifting, IgnitionCut, Abs, Traction, Stability;
     /// <summary>Headlights: 0 off, 1 dipped, 2 full beam.</summary>

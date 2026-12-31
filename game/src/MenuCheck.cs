@@ -106,6 +106,8 @@ public partial class MenuCheck : Node
             mine.Version = then; mine.Pops = loud; mine.Save(); Expect(copied, "the first start of a new version keeps a copy of the settings as they were");
         }
 
+        Expect(new Settings() is { Abs: var brakes } && Mathf.RoundToInt(brakes * 3) == Array.IndexOf(Menu.LevelNames, "Medium"), $"whoever starts the game for the first time has ABS at {Menu.LevelNames[Mathf.RoundToInt(new Settings().Abs * 3)]}");
+
         // --- Screens ---
         var front = Current!.Front;
         Expect(front is { Visible: true, Now: FrontEnd.Screen.Home } && Current.Driving == null && !GetTree().Paused, "the game starts in the main menu with no stage loaded");

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.27.0 (2026-12-31)
+- **Walls and guard rails:** the car slides along them now. Before, it caught on the joints between their pieces and was stopped or thrown back, even at a flat angle. A hit takes the speed into the wall and a little by rubbing, and the nose turns along it. The same goes for kerb stones and the parapets of bridges, where a wheel no longer drops into the gap beside the road.
+- **Sense of speed:** seen from outside, the view opens as you go faster while the camera moves up, so the edges of the road rush by. Quietly, wind grows and comes in gusts, walls throw the noise back, and trees, posts, signs and houses swish past on their side. The driver's seat still doesn't zoom.
+- **Marker posts** along the tarmac roads, one every 22 metres wherever there is no rail or wall.
+- **New settings:** "Sense of speed" under Picture for the view, and "Wind" under Sound for the wind and passing things. 0 turns each off.
+- **A knock** can be heard when the car hits a wall.
+- **Quitting to the desktop** is only possible from the main menu. The pause menu leads there.
+
 ## 0.26.0 (2026-12-30)
 - **Two gravel stages in the spirit of the Acropolis Rally**, PS4 and PS5. Both are invented, but built from what is known about the real stages, their stone, plants, villages and weather.
 - **Aetorachi** (7.3 km, 1,180 to 1,365 m): from a mountain village through a dark wood of Greek firs with five hairpins, along a ledge of pale limestone, over a bare plateau with goats and a chapel, through a stream on a hairpin, down a narrow track over bedrock, and out on the red road of a bauxite mine.

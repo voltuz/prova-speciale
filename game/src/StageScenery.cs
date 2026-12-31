@@ -28,6 +28,8 @@ public partial class StageWorld
     readonly List<(Vector2 at, float radius)> _taken = []; // houses and other large things nothing may grow into
     StaticBody3D _solid = null!;
 
+    /// <summary>Solid for rays only: what stands in line with a wall that the car slides along.</summary>
+    readonly StaticBody3D _flush = new() { CollisionLayer = WallLayer, CollisionMask = 0 };
     void Block(Transform3D t, Shape3D shape) => _solid.AddChild(new CollisionShape3D { Shape = shape, Transform = t });
 
     void BuildScenery()
@@ -37,8 +39,8 @@ public partial class StageWorld
         if (Liguria) BuildTerraces();
         BuildSigns();
         BuildPoles(); BuildLampLight();
-        BuildPlants();
-        AddChild(_solid); // only now, or the physics engine works out the whole shape again after every one of thousands of blocks
+        BuildPlants(); BuildMarkers();
+        AddChild(_flush); AddChild(_solid); // only now, or the physics engine works out the whole shape again after every one of thousands of blocks
         if (Land.HasSea) BuildShoreLife();
         BuildCrowd(Crowd);
     }
@@ -398,7 +400,7 @@ public partial class StageWorld
         {
             if (Route.Piece[i].Landmark != "arch" || Route.Piece[i - 1].Landmark == "arch") continue;
             int mid = i + (int)(Route.Piece[i].Len / StageRoute.Step) / 2; var t = new Transform3D(Along(mid), P(mid, 0)); float w = Half(mid) + 0.65f; const int Steps = 8; const float Spring = 3.6f, Deep = 1.8f; var m = masonry;
-            foreach (int e in new[] { -1, 1 }) { m.Box(t.TranslatedLocal(new(e * (w + 0.45f), Spring / 2 - 0.4f, 0)), new(0.9f, Spring + 0.8f, Deep), Colors.White, 0.45f); Block(t.TranslatedLocal(new(e * (w + 0.45f), 3, 0)), new BoxShape3D { Size = new(0.9f, 7, Deep) }); }
+            foreach (int e in new[] { -1, 1 }) { m.Box(t.TranslatedLocal(new(e * (w + 0.45f), Spring / 2 - 0.4f, 0)), new(0.9f, Spring + 0.8f, Deep), Colors.White, 0.45f); var pier = t.TranslatedLocal(new(e * (w + 0.45f), 3, 0)); var post = new BoxShape3D { Size = new(0.9f, 7, Deep) }; if (Land.Edge(mid, e) == "wall") _flush.AddChild(new CollisionShape3D { Shape = post, Transform = pier }); else Block(pier, post); } // in line with the walls, which lead the car past
             for (int k = 0; k < Steps; k++)
             {
                 Vector3 A(int q) { float a = Mathf.Pi * q / Steps; return new(-Mathf.Cos(a) * w, Spring + Mathf.Sin(a) * 1.5f, 0); }

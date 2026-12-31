@@ -937,6 +937,36 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
             }
         return (ok, string.Join("; ", text));
     }),
+    ("a car that hits a wall, rail or parapet anywhere slides along it, and is neither stopped nor thrown back", () => EachStage(name =>
+    {
+        var r = Stage(name); var land = new StageLand(r); var walls = new Barriers(r, land.Edge, land.RoadHeight); var outline = Barriers.Outline(1.72f, 3.85f, 0.09f, -0.26f); int hits = 0, bad = 0; float least = 1, off = 0, turned = 0; string where = "";
+        for (int i = r.StartIndex; i < r.FinishIndex - 30; i += 4)
+            foreach (int s in new[] { -1, 1 })
+            {
+                if (!Enumerable.Range(i, 24).All(k => land.Edge(k, s) is "wall" or "rail" or "blocks" or "bridge" && r.Curve[k] * s < 1 / 150f)) continue;
+                foreach (float angle in new[] { 0.10f, 0.25f, 0.5f })
+                {
+                    // Only the body, coasting without tyres: what the wall does and nothing else. The road stays level under it.
+                    const float Speed = 25, Dt = 1 / 240f; var d = r.Dir[i]; float nose = 2.1f * MathF.Sin(angle) + 0.9f * MathF.Cos(angle), side = MathF.Max(r.Width[i] / 2 - nose - 0.5f, -r.Width[i] / 2 + nose); var ahead = new Vector3(d.X, 0, d.Y); var outward = new Vector3(-d.Y, 0, d.X) * s; var way = ahead * MathF.Cos(angle) + outward * MathF.Sin(angle);
+                    var b = new BodyState { Position = r.Pos[i] + outward * side + new Vector3(0, 0.5f, 0), Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-way.X, -way.Z)), Velocity = way * Speed }; walls.Forget(); float struck = -1, back = 0, twist = 0, last = 0; int n = i;
+                    for (float t = 0; t < 1.3f && (struck < 0 || t < struck + 0.6f); t += Dt)
+                    {
+                        b.Position += walls.Resolve(ref b, outline, 1200, 1800, Dt); if (struck < 0 && walls.Struck > 0.2f) struck = t;
+                        b.Position += b.Velocity * Dt; b.Rotation = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.UnitY, b.AngularVelocity.Y * Dt) * b.Rotation); n = r.Nearest(b.Position.X, b.Position.Z, n); b.Position.Y = r.Pos[n].Y + 0.5f;
+                        var along = new Vector3(r.Dir[n].X, 0, r.Dir[n].Y); var f = Vector3.Transform(-Vector3.UnitZ, b.Rotation); last = Vector3.Dot(b.Velocity, along); if (struck >= 0 && t < struck + 0.25f) back = MathF.Max(back, -Vector3.Dot(b.Velocity, new Vector3(-along.Z, 0, along.X) * s)); twist = MathF.Max(twist, MathF.Acos(Math.Clamp(Vector3.Dot(f, along), -1, 1)));
+                    }
+                    if (struck < 0) continue; float kept = last / (Speed * MathF.Cos(angle)), out_ = s * r.Side(n, b.Position.X, b.Position.Z) - r.Width[n] / 2; hits++; least = MathF.Min(least, kept); off = MathF.Max(off, back); turned = MathF.Max(turned, twist);
+                    if (kept < 0.55f || back > 3 || twist > angle + 0.7f || out_ > 0.3f) { bad++; if (where == "") where = $", first at {r.At(i):F0} m on side {s}, {angle * 57.3f:F0} deg: keeps {kept:P0}, back {back:F1} m/s, turned {twist * 57.3f:F0} deg, {out_:F1} m out"; }
+                }
+            }
+        return (bad == 0 && hits > 10, $"{hits} hits from 6 to 29 degrees, at least {least:P0} of the speed kept, thrown back at {off:F1} m/s at most, turned {turned * 57.3f:F0} deg at most, {bad} bad{where}");
+    })),
+    ("the noise of speed grows with it, leaves the engine alone in town, and can be turned off", () =>
+    {
+        float Level(float kmh, float wind, bool pass = false) { var e = new EngineSound(44100) { Rpm = 4500, Throttle = 0.05f, Load = 0.05f, Speed = kmh / 3.6f, Wind = wind, Rolling = true }; var l = new float[4410]; var r = new float[4410]; float sum = 0; for (int k = 0; k < 30; k++) { if (pass && k % 3 == 0) e.Pass(0.7f, 1); e.Fill(l, r); if (k > 7) foreach (float x in r) sum += x * x; } return MathF.Sqrt(sum); }
+        float Db(float a, float b) => 20 * MathF.Log10(a / b); float slow = Db(Level(40, 1), Level(40, 0)), mid = Db(Level(90, 1), Level(90, 0)), fast = Db(Level(150, 1), Level(150, 0)), trees = Db(Level(110, 1, true), Level(110, 1)), off = Db(Level(110, 0, true), Level(110, 0)), usual = Db(Level(120, 0.2f, true), Level(120, 0));
+        return (slow < 0.5f && mid is > 1 and < 5 && fast is > 5 and < 10 && trees is > 0.5f and < 7 && MathF.Abs(off) < 0.05f && usual < 1.5f, $"off the throttle +{slow:F1} dB at 40 km/h, +{mid:F1} at 90, +{fast:F1} at 150; trees going past +{trees:F1}, turned off +{off:F1}; as the game comes, all of it adds {usual:F1} dB at 120");
+    }),
     ("braking to a stop in gear with a manual clutch does not kill the engine", () =>
     {
         var r = new Rig(G4(Surface.Tarmac), Flat(Surface.Tarmac), 15); r.Car.Assists.AutoGears = r.Car.Assists.AutoClutch = false; r.Car.RequestGear(2); float low = 1e9f;

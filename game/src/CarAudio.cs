@@ -18,6 +18,7 @@ public partial class CarAudio : AudioStreamPlayer
     /// <summary>The co-driver's microphone, and how loud the player wants it.</summary>
     public Intercom Mic { get; } = new(Rate);
     public volatile float MicLevel;
+    Vector3 _before; float _knocked;
     EngineSound _sound = null!;
     TrackSound _track = null!;
     volatile bool _away;
@@ -96,6 +97,13 @@ public partial class CarAudio : AudioStreamPlayer
         if (Roadside != null) _track.Hear(Roadside);
         _away = Roadside != null; _sound.Away = _away ? 1 : 0; _sound.Behind = Behind;
         Car.Sim.Feed(_sound, Car.Motion.Length(), Camera.Inside ? 1 : 0);
+
+        // What the car goes past, worked out from where it is, so a replay has it too.
+        _sound.Wind = Settings.Wind; var here = Car.GlobalPosition; Vector3 right = Car.GlobalBasis.X; float moved = here.DistanceTo(_before);
+        if (ready && !_silent && moved is > 0.02f and < 8) Car.World.Passing(_before, here, (size, side) => _sound.Pass(size, side)); _before = here;
+        var (wallL, wallR) = Car.World.WallsBeside(here); if (Car.Motion.Dot(-Car.GlobalBasis.Z) < 0) (wallL, wallR) = (wallR, wallL); _sound.WallL = wallL; _sound.WallR = wallR;
+        // A knock when the body meets a wall.
+        float knock = Car.Knocked; if (ready && knock > 1 && knock > _knocked + 0.5f) _sound.Thump(Mathf.Clamp(knock * 0.09f, 0.15f, 0.9f)); _knocked = knock;
 
         // A thump when the car lands or bottoms out.
         float load = 0;

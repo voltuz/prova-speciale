@@ -36,6 +36,11 @@ public partial class PlayerCar : RigidBody3D, IGround
     public ExhaustFire Fire { get; private set; } = null!;
     public SideMirrors Mirrors { get; private set; } = null!;
     public Dust Dust { get; private set; } = null!;
+    N.Vector3[] _outline = [];
+    /// <summary>Speed that a wall has just taken from the car, m/s.</summary>
+    public float Struck => World.Walls?.Struck ?? 0;
+    /// <summary>The hardest knock of the last tenths of a second, in m/s, for the sound. Recorded for replays.</summary>
+    public float Knocked { get; private set; }
     readonly Vector3[] _feet = new Vector3[4]; // where the wheels touch the ground
     int _lampsThen;
     /// <summary>A recorded moment is shown instead of driving.</summary>
@@ -60,13 +65,14 @@ public partial class PlayerCar : RigidBody3D, IGround
         CenterOfMassMode = CenterOfMassModeEnum.Custom;
         CustomIntegrator = true;
         CanSleep = false;
-        PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.35f, Bounce = 0.05f };
+        PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.20f, Bounce = 0 }; // houses, trees and rocks: nothing springs back
 
         // Boxes for body and cabin. The body's origin is the centre of gravity.
         float ground = -(spec.CgHeight - spec.RideHeight);
         foreach (var (size, up, back) in Info.Boxes) AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size }, Position = new(0, ground + up, back) });
 
-        _ray = new PhysicsRayQueryParameters3D { Exclude = [GetRid()] };
+        _ray = new PhysicsRayQueryParameters3D { Exclude = [GetRid()], CollisionMask = uint.MaxValue & ~World.WallLayer }; // wheels never climb a wall
+        var low = Info.Boxes[0]; _outline = Barriers.Outline(low.size.X, low.size.Z, low.back, ground + low.up - low.size.Y / 2);
         Model = new CarModel(Info, spec);
         AddChild(Model);
         Cockpit = new Cockpit(Info, spec) { Visible = false };
@@ -125,7 +131,7 @@ public partial class PlayerCar : RigidBody3D, IGround
     public CarMoment Moment(float clock)
     {
         var q = GlobalBasis.GetRotationQuaternion(); var i = LastInput;
-        var m = new CarMoment { Position = V(GlobalPosition), Rotation = new(q.X, q.Y, q.Z, q.W), Velocity = V(LinearVelocity), Push = new(Push.X, Push.Y), Clock = clock, Brake = i.Brake, Handbrake = i.Handbrake, Steer = i.Steer, Hands = _hands, Pedals = Pedals, Lamps = Lights.Mode };
+        var m = new CarMoment { Position = V(GlobalPosition), Rotation = new(q.X, q.Y, q.Z, q.W), Velocity = V(LinearVelocity), Push = new(Push.X, Push.Y), Clock = clock, Brake = i.Brake, Handbrake = i.Handbrake, Steer = i.Steer, Hands = _hands, Pedals = Pedals, Lamps = Lights.Mode, Knock = Knocked };
         Sim.Write(ref m); return m;
     }
 
@@ -134,7 +140,7 @@ public partial class PlayerCar : RigidBody3D, IGround
     {
         if (!Replaying) { Replaying = true; Freeze = true; PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; }
         GlobalTransform = new Transform3D(new Basis(new Quaternion(m.Rotation.X, m.Rotation.Y, m.Rotation.Z, m.Rotation.W).Normalized()), V(m.Position));
-        _motion = V(m.Velocity); Push = new(m.Push.X, m.Push.Y); _hands = m.Hands; Pedals = m.Pedals; LastInput = new CarInput { Brake = m.Brake, Handbrake = m.Handbrake, Steer = m.Steer, Throttle = m.Throttle };
+        _motion = V(m.Velocity); Push = new(m.Push.X, m.Push.Y); _hands = m.Hands; Pedals = m.Pedals; Knocked = m.Knock; LastInput = new CarInput { Brake = m.Brake, Handbrake = m.Handbrake, Steer = m.Steer, Throttle = m.Throttle };
         Sim.Show(m); _lampsThen = m.Lamps;
     }
 
@@ -153,7 +159,7 @@ public partial class PlayerCar : RigidBody3D, IGround
             state.Transform = to;
             state.LinearVelocity = -to.Basis.Z * _teleportSpeed;
             state.AngularVelocity = Vector3.Zero;
-            Sim.Reset();
+            Sim.Reset(); World.Walls?.Forget();
             foreach (var w in Sim.Wheels) w.Omega = _teleportSpeed / Sim.Spec.WheelRadius;
             Controls.ResetSteering();
             _teleport = null;
@@ -180,6 +186,13 @@ public partial class PlayerCar : RigidBody3D, IGround
         state.LinearVelocity += (V(force) / Mass + Vector3.Down * 9.81f) * dt;
         Vector3 local = state.Transform.Basis.Inverse() * V(torque) / Inertia;
         state.AngularVelocity += state.Transform.Basis * local * dt;
+        if (World.Walls is { } walls)
+        {
+            body.Velocity = V(state.LinearVelocity); body.AngularVelocity = V(state.AngularVelocity);
+            var aside = walls.Resolve(ref body, _outline, Mass, Inertia.Y, dt);
+            Knocked = Mathf.Max(Knocked - dt * 60, walls.Struck);
+            if (walls.Struck > 0) { state.LinearVelocity = V(body.Velocity); state.AngularVelocity = V(body.AngularVelocity); if (aside != N.Vector3.Zero) state.Transform = state.Transform.Translated(V(aside)); }
+        }
 
         // While the car drives itself after the finish, its tyres answer to a steering that isn't the player's, and would throw the
         // real wheel about. So the last force dies away, and comes back softly once the player steers again.

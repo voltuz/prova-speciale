@@ -43,6 +43,9 @@ game impreza3 60 --check --car impreza --track costa_dei_corvi
 game peugeot3 60 --check --car 106 --track costa_dei_corvi
 game delta2 60 --check --car delta --track passo_del_falco
 { physics > "$OUT/physics.txt" 2>&1 || echo physics >> "$OUT/failed"; } & RUNNING=$((RUNNING + 1))
+game walls 90 --check-walls --track colle_della_ronda
+game walls2 90 --check-walls --track costa_dei_corvi --car delta
+game walls3 90 --check-walls --track aetorachi --car 106
 game switch 60 --check-switch
 game ghost 60 --check-ghost --track passo_del_falco
 game lap 60 --check --trace
@@ -56,7 +59,7 @@ game pad 60 --check-pad
 [ "$1" = shots ] && (APPDATA="$PLAYER" timeout 40 "$GODOT" --path game -- --check-input --realtime > "$OUT/sound.txt" 2>&1) &
 wait
 grep -E 'FAIL|passed|error|warning' "$OUT/physics.txt"
-grep -E 'CHECK|SWITCH|GHOST|ERROR|Exception' "$OUT/lap.txt" "$OUT/lap2.txt" "$OUT/stage.txt" "$OUT/switch.txt" "$OUT/ghost.txt" "$OUT/ghost2.txt" "$OUT/coast.txt" "$OUT/hills.txt" "$OUT/ghost3.txt" "$OUT"/firs*.txt "$OUT"/gulf*.txt "$OUT"/delta?.txt "$OUT"/impreza?.txt "$OUT"/peugeot?.txt -h | sort -u | head -99
+grep -E 'CHECK|WALL|SWITCH|GHOST|ERROR|Exception' "$OUT/lap.txt" "$OUT/lap2.txt" "$OUT/stage.txt" "$OUT/switch.txt" "$OUT/ghost.txt" "$OUT/ghost2.txt" "$OUT/coast.txt" "$OUT/hills.txt" "$OUT/ghost3.txt" "$OUT"/walls*.txt "$OUT"/firs*.txt "$OUT"/gulf*.txt "$OUT"/delta?.txt "$OUT"/impreza?.txt "$OUT"/peugeot?.txt -h | sort -u | head -99
 grep -hE 'INPUT|PAD|ERROR|Exception' "$OUT/keys.txt" "$OUT/pad.txt" | sort -u | head -99
 grep -hE 'MENU|ERROR|Exception' "$OUT/menu.txt" | sort -u | head -99
 [ -f "$OUT/shots.txt" ] && grep -hE 'gaps in|starts silent' "$OUT/sound.txt"
