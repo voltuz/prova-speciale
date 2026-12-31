@@ -1,6 +1,6 @@
 # Prova Speciale
 
-A PS1-inspired simcade rally game with four cars, the Lancia Stratos HF Group 4, the Lancia Delta HF Integrale Evoluzione Group A, the Subaru Impreza WRC98 and the Peugeot 106 Rallye 1.3 Group A, on three tarmac and two gravel stages. Personal project.
+A PS1-inspired simcade rally game with four cars, the Lancia Stratos HF Group 4, the Lancia Delta HF Integrale Evoluzione Group A, the Subaru Impreza WRC98 and the Peugeot 106 Rallye 1.3 Group A, on three tarmac and two gravel stages. Personal, non-commercial fan project; the brands in it belong to their owners, see [Licence and brands](#licence-and-brands).
 
 - **Play:** double-click `play.bat`. It builds `build/Prova Speciale/Prova Speciale.exe` when something changed, then starts it. The exe also works on its own.
 - **Update:** the finished game looks for a newer release at every start and fetches it under Settings, Updates. It needs GitHub's command line tool, signed in once: `winget install GitHub.cli`, then `gh auth login`.
@@ -29,5 +29,7 @@ A PS1-inspired simcade rally game with four cars, the Lancia Stratos HF Group 4,
 ## Versions
 The number lives in `game/project.godot` (`config/version`) and shows in the menu. Each version has an entry in `CHANGELOG.md` and a git tag such as `v0.0.1`. From 0.11.0 on, the finished game of each version is a release on GitHub, made with `sh tools/release.sh publish`.
 
-## Before any public release
-The Lancia, Stratos, Delta, Martini, Subaru, Impreza, 555, Pirelli and other sponsor names and logos would need replacing or licensing. The licence notices of the engine (Godot, MIT) and libraries are in `THIRD-PARTY.txt` and must be included with the game; the game itself shows no engine branding.
+## Licence and brands
+This is a personal hobby project. It is free and not commercial. **I have no rights to the brands, names, logos and liveries in it**, such as Lancia, Martini, Alitalia, Subaru, 555, Peugeot, Pirelli and other manufacturers and sponsors. They belong to their owners, who have nothing to do with this project and have not approved it.
+
+You may look at my own work and play the game privately; everything else needs my permission. The full text is in [`LICENSE.txt`](LICENSE.txt). Software and fonts by others keep their own licences, see [`THIRD-PARTY.txt`](THIRD-PARTY.txt). Rights owners who want something changed or removed can open an issue.

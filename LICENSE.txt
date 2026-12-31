@@ -1,0 +1,51 @@
+PROVA SPECIALE
+Licence and notice about brands
+
+This is a personal project, made by a fan as a hobby. It is free, it earns no money, and it is not a commercial product.
+
+
+1. BRANDS, NAMES, LOGOS AND LIVERIES BELONG TO THEIR OWNERS
+
+I have no rights to any of the brands that appear in this project, and I claim none.
+
+The game shows the names, logos, liveries and shapes of real cars, and names of real companies, teams, people and events,
+among them Lancia, Stratos, Delta, Martini, Alitalia, Subaru, Impreza, 555, Peugeot, Rallye, Pirelli, Michelin and other
+manufacturers, sponsors and suppliers, as well as FIA, WRC and Acropolis Rally. All of these names, trademarks and designs
+are the property of their respective owners. They appear only to portray historic rally cars.
+
+This project is not affiliated with, authorised by, sponsored by or endorsed by any of these owners, nor by Sony,
+whose PlayStation inspired the look of the picture.
+
+Nothing in this licence gives anyone permission to use those names, logos, liveries or designs. I cannot give such
+permission, because these rights are not mine. Whoever wants to use them has to ask their owners.
+
+If you own any of these rights and want something changed or removed, please open an issue at
+https://github.com/voltuz/prova-speciale/issues and I will look into it.
+
+
+2. WHAT YOU MAY DO WITH MY OWN WORK
+
+Copyright (c) 2026 voltuz. All rights reserved, except for what follows.
+
+"My own work" is the code, the texts, the stages and the other material I made for this project, without anything named in
+section 1 or section 3. You may, free of charge:
+
+  - look at it and learn from it,
+  - download it, build it and play the game, privately and not for money.
+
+You may not, without my written permission, sell it, use it commercially, or publish or pass on copies or changed versions
+of it. GitHub's terms of service let other users view and fork public repositories on GitHub; this licence does not take
+that away.
+
+
+3. SOFTWARE AND FONTS BY OTHERS
+
+The game contains software and a font by other people, such as the Godot Engine. They keep their own licences, which are
+listed in THIRD-PARTY.txt and are not limited by this one.
+
+
+4. NO WARRANTY
+
+Everything here is provided "as is", without warranty of any kind. I am not liable for any damage that comes from using it.
+The driving, the cars and the stages are invented or estimated in many places. Do not take them as facts, and do not drive
+like this on real roads.
