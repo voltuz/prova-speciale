@@ -8,8 +8,11 @@ public sealed record PaceCall(float At, float Length, int Grade, bool Right, str
 {
     /// <summary>Metres to the next call as they are read out, 0 when the next one is linked or follows too closely.</summary>
     public int Gap { get; set; }
-    /// <summary>A slow bend at the end of a fast stretch, or a nasty surprise.</summary>
-    public bool Careful { get; init; }
+    /// <summary>
+    /// What he says before it, if anything: "brake" (frena!) where a lot of speed has to go, "caution" (attenzione) where a mistake ends badly or the road
+    /// does the unexpected, "watch" (occhio) for something small to look out for.
+    /// </summary>
+    public string Warn { get; init; } = "";
     /// <summary>How fast a good driver goes through it, m/s.</summary>
     public float Speed { get; init; }
     public bool Bend => Grade >= 0;
@@ -122,6 +125,16 @@ public static class PaceNotes
         var crests = new List<(int At, float Light)>();
         for (int i = first + 10; i < end - 5; i++) { float l = Light(i); if (l > 0.16f && Enumerable.Range(i - 8, 17).All(j => Light(j) <= l)) crests.Add((i, l)); }
 
+        // --- What the road is made of, and what lies across it ---
+        static string Ground(StagePiece p) => p.Paint == "stony" ? "rock" : StageRoute.IsLoose(p.Paint) ? "gravel" : "asphalt";
+        var things = new List<(int At, string Word)>();
+        for (int i = first + 5; i < end - 10; i++) if (Ground(r.Piece[i]) != Ground(r.Piece[i - 1])) things.Add((i, Ground(r.Piece[i]) == "gravel" && Ground(r.Piece[i - 1]) == "rock" ? "smooth" : Ground(r.Piece[i]))); // off the rock is good news
+        foreach (var f in r.Fords) things.Add((f.Index, "ford"));
+        foreach (int g in r.Gutters) if (speed[g] > 17.5f && g > first + 5 && g < end - 5) things.Add((g, "gutter")); // slower than that it is only a bump
+        things.Sort((a, b) => a.At.CompareTo(b.At)); var told = new HashSet<int>(); int rocksTold = -999, voidTold = -999;
+        // Rocks where a car ends up that runs wide: from the middle of a bend to a little beyond it.
+        bool Rocks(Bend b, Bend? next) { int to = Math.Min(b.To + 11, next == null ? r.Count : next.From + 3); return r.Boulders.Any(o => o.Side == -b.Sign && o.Index >= (b.From + b.To) / 2 && o.Index <= to && o.Out - o.Radius - r.Width[o.Index] / 2 < 1.4f); }
+
         // --- Put it into words ---
         var calls = new List<PaceCall>(); var used = new HashSet<int>();
         string Inside(int i, int side) => r.Bridge[i] > 0 ? "bridge" : side < 0 ? r.Piece[i].Left : r.Piece[i].Right;
@@ -146,6 +159,15 @@ public static class PaceNotes
             if (Enumerable.Range(b.From, n).Any(j => r.Bridge[j] > 0)) words.Add("onbridge");
             else if (r.Width[Math.Min(b.To + 3, r.Count - 1)] < r.Width[Math.Max(0, b.From - 3)] - 0.65f && r.Width[Math.Min(b.To + 3, r.Count - 1)] < 6) words.Add("narrows");
 
+            // A new kind of road, a stream or a gutter belongs to the bend it lies in, or to the next one if there is no straight to say it on.
+            // Only one of them: water first, then the road, then a gutter. What the road becomes behind the middle of a bend can wait for the next.
+            string thing = ""; int since = k == 0 ? first : bends[k - 1].To;
+            var here = Enumerable.Range(0, things.Count).Where(q => !told.Contains(q) && things[q].At <= b.To && things[q].At >= (k == 0 ? first : bends[k - 1].From) && (things[q].At >= b.From - 9 || (things[q].At - since) * Step < 10 && b.From - things[q].At < 25)).ToArray();
+            foreach (string kind in new[] { "ford", "", "gutter" }) if (thing == "" && here.Where(q => kind == "" ? things[q].Word is not ("ford" or "gutter") && things[q].At < (b.From + b.To) / 2 : things[q].Word == kind).DefaultIfEmpty(-1).Last() is >= 0 and var it) { thing = things[it].Word; told.Add(it); }
+            foreach (int q in here) if (things[q].Word == "gutter") told.Add(q);
+            if (thing != "") words.Add(thing switch { "ford" => "throughford", "gutter" => "ongutter", _ => "on" + thing });
+            bool rocks = Rocks(b, next), empty = !rocks && Enumerable.Range((b.From + b.To) / 2, Math.Max(1, (b.To - b.From) / 2 + 4)).Count(j => j < end && Drop(j, -b.Sign) && Inside(j, -b.Sign) == "none") * Step > 14;
+
             // What to do. Only where a driver would be tempted.
             bool cuts = b.Angle > 0.75f && g is >= 1 and <= 4; int a0 = b.From + n / 5, a1 = b.To - n / 5; var inside = Enumerable.Range(a0, Math.Max(1, a1 - a0)).Select(j => Drop(j, b.Sign) ? "drop" : Inside(j, b.Sign)).ToArray();
             string act = "";
@@ -157,16 +179,23 @@ public static class PaceNotes
             else if (entry - g >= 2 && act != "dontcut") words.Add("late"); // turning in early would run out of road where it tightens
             if (act != "" && !(act == "cut" && words.Any(w => w is "keepin" or "late" or "narrows"))) words.Add(act);
             // Nobody listens to more than three things about one bend. The shape and the warning matter most.
-            foreach (string least in new[] { "sharp", "cut", "narrows", "keepin", "long" }) if (words.Count > 3) words.Remove(least);
+            if (rocks) words.Add("rocksout"); else if (empty && (g <= 4 || entry > g) && b.From - voidTold > 75) { words.Add("dropout"); voidTold = b.From; }
+            foreach (string least in new[] { "sharp", "ongutter", "cut", "narrows", "keepin", "long", "opens" }) if (words.Count > 3) words.Remove(least);
 
-            float before = 0; for (int j = Math.Max(first, b.From - 65); j < b.From; j++) before = MathF.Max(before, speed[j]);
-            calls.Add(new(r.At(b.From), b.Length, entry, b.Sign > 0, link, [.. words]) { Speed = b.Speed, Careful = link == "" && (g <= 2 && before - b.Speed > 12 && !(b.Hairpin && k > 0 && bends[k - 1].Hairpin) || entry - g >= 2) });
+            // The warning, one at most. If every bend had one, none would count.
+            float before = 0; for (int j = Math.Max(k == 0 ? first : (bends[k - 1].From + bends[k - 1].To) / 2, b.From - 50); j < b.From; j++) before = MathF.Max(before, speed[j]);
+            string warn = before - b.Speed > 2.1f * (Loose(r) ? LooseBrake : Brake) && g <= 3 ? "brake" // two seconds hard on the pedal
+                : entry - g >= 2 || words.Contains("throughford") || words.Contains("dropout") ? "caution"
+                : rocks && b.From - rocksTold > 100 || thing is "rock" or "gravel" || words.Contains("overcrest") && g <= 4 ? "watch" : "";
+            if (rocks) rocksTold = b.To;
+            calls.Add(new(r.At(b.From), b.Length, entry, b.Sign > 0, link, [.. words]) { Speed = b.Speed, Warn = warn });
         }
 
         // Things on the straights between them.
         bool Free(int i, float room) => calls.All(c => !c.Bend || r.At(i) < c.At - room || r.At(i) > c.At + c.Length + 5);
-        void Add(int i, float length, string word, bool careful = false) => calls.Add(new(r.At(i), length, -1, false, "", [word]) { Speed = speed[i], Careful = careful });
-        foreach (var c in crests) if (c.Light > 0.22f && !used.Contains(c.At) && Free(c.At, 14)) Add(c.At, 6, c.Light > 1.0f ? "jump" : "crest", c.Light > 1.0f);
+        void Add(int i, float length, string word, string warn = "") => calls.Add(new(r.At(i), length, -1, false, "", [word]) { Speed = speed[i], Warn = warn });
+        foreach (var c in crests) if (c.Light > 0.22f && !used.Contains(c.At) && Free(c.At, 14)) Add(c.At, 6, c.Light > 1.0f ? "jump" : "crest", c.Light > 1.0f ? "caution" : "");
+        for (int q = 0; q < things.Count; q++) if (told.Add(q)) Add(things[q].At, 10, things[q].Word, things[q].Word switch { "ford" => "caution", "gutter" or "asphalt" or "smooth" => "", _ => "watch" });
         for (int i = first + 10; i < end - 10; i++)
         {
             if (r.Bridge[i] > 0 && r.Bridge[i - 1] <= 0 && Free(i, 8)) Add(i, 20, "bridge");

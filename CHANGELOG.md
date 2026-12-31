@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.30.0 (2026-12-31)
+- **The co-driver warns you**, in three ways, on every stage: **"Frena!"** where you have to brake hard for about two seconds, **"Occhio!"** for something to look out for, and **"Attenzione!"** where a mistake ends badly. They come only now and then, or they would mean nothing.
+- **Rocks beside the gravel are called:** "sassi fuori" for every bend where rocks wait on the outside. Before, he only knew about those on the inside. Single boulders used to lie anywhere, unknown to him; now he knows each of them, and fewer lie where cars run wide.
+- **New on gravel:** "su sterrato", "su asfalto", "su roccia", "fondo roccioso" and "fondo buono" where the road changes, "nel guado" at the water, "cunetta" for gutters across the road, "vuoto fuori" where nothing stops you from falling.
+- **New signs in the note pictures:** a red frame with the brake sign, an eye, a warning triangle, rocks and cliffs drawn on the outside of the bend, and signs for each kind of road.
+- When time is short, he leaves out the distance first and keeps the warning. Before, he cut everything down to the bend at once.
+
 ## 0.29.1 (2026-12-31)
 - **The Alfa Romeo GTA is red now**, plain Alfa red with a white line along each side, the white cloverleaf on the front wings and the white snake of Milan on the bonnet. Numbers and sponsors are gone. Snake, cloverleaf and lettering are traced from a real red Group 2 car, and the bare shell inside is red too.
 - **Its rear window has the right shape:** the lower edge runs almost straight across and turns forward in round corners, as on the real car. Before, it came to a point in the middle. It was measured again on four photos, one of them from above.

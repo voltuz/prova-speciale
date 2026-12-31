@@ -32,14 +32,12 @@ public partial class StageWorld
                 for (float k = R(); k < many; k++) { float side = s * (Half(i) + 0.45f - 0.8f * R()); var p = Foot(i, side); p.X += (R() - 0.5f) * 1.8f; p.Z += (R() - 0.5f) * 1.8f; pebbles[kind].Add(Stand(p with { Y = GroundHeight(p.X, p.Z) }, R() * 6, 0.7f + 0.8f * R())); }
             }
             if (R() < 0.35f) { var p = P(i, Route.Swept[i] + (R() - 0.5f) * 0.5f); pebbles[kind].Add(Stand(p with { Y = GroundHeight(p.X, p.Z) }, R() * 6, 0.5f + 0.5f * R())); }
-            foreach (int s in new[] { -1, 1 })
-            {
-                string edge = Land.Edge(i, s); bool lined = edge == "rocks"; if (!lined && !(edge is "bank" or "none" && R() < 0.028f)) continue;
-                if (lined && R() < 0.22f) continue; // here and there one has rolled away
-                float size = lined ? 0.45f + 0.55f * R() * R() : 0.3f + 0.35f * R(); var p = Foot(i, s * (Half(i) + 0.75f + size * 0.5f + (lined ? 0.25f : 0.5f) * R()));
-                boulders.Add(new Transform3D(new Basis(Vector3.Up, R() * 6).Scaled(new(size, size * (0.7f + 0.4f * R()), size * (0.8f + 0.4f * R()))), p - Vector3.Up * size * 0.25f));
-                solid.AddChild(new CollisionShape3D { Shape = new SphereShape3D { Radius = size * 0.62f }, Transform = new Transform3D(Basis.Identity, p + Vector3.Up * size * 0.10f) });
-            }
+        }
+        foreach (var b in Route.Boulders) // the list the pace notes warn from
+        {
+            float size = b.Size; var p = Foot(b.Index, b.Side * b.Out);
+            boulders.Add(new Transform3D(new Basis(Vector3.Up, R() * 6).Scaled(new(size, size * (0.7f + 0.4f * R()), size * (0.8f + 0.4f * R()))), p - Vector3.Up * size * 0.25f));
+            solid.AddChild(new CollisionShape3D { Shape = new SphereShape3D { Radius = b.Radius }, Transform = new Transform3D(Basis.Identity, p + Vector3.Up * size * 0.10f) });
         }
         if (boulders.Count > 0) AddChild(solid);
         Boulder ??= RockMesh(6, new("8f8a7e"), new("efeadd")); var stone = new MeshBuffer(); stone.Cone(Transform3D.Identity, -0.3f, 0.82f, 1, 0.66f, 6, new("a39b8a"), new("cfc7b6")); stone.Cone(Transform3D.Identity, 0.82f, 1, 0.66f, 0, 6, new("d8d0c0"), new("ebe5d6")); // worn flat on top

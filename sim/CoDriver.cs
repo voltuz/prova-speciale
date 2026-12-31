@@ -35,16 +35,19 @@ public sealed class CoDriver
 
     float Long(string clip) => _length.TryGetValue(clip, out float s) ? s : 0.9f;
 
-    /// <summary>The recordings a call consists of. Short leaves out everything but the bend.</summary>
-    public IEnumerable<string> Call(int k, bool brief)
+    /// <summary>
+    /// The recordings a call consists of. The less time there is, the more is left out: at 1 the distance to the next, at 2 everything but the warning and
+    /// the bend, at 3 (Bare) the warning too.
+    /// </summary>
+    public IEnumerable<string> Call(int k, int less)
     {
         var c = _route.Calls[k];
-        if (brief) { yield return c.Brief; yield break; }
-        if (c.Careful) yield return "caution";
-        yield return c.Clip;
-        if (c.Gap > 0) yield return "d" + c.Gap;
+        if (less < Bare && c.Warn != "") yield return c.Warn;
+        yield return less < 2 ? c.Clip : c.Brief;
+        if (less < 1 && c.Gap > 0) yield return "d" + c.Gap;
     }
-    float Time(int k, bool brief) { float t = 0; foreach (string c in Call(k, brief)) t += Long(c) + Breath; return t; }
+    const int Bare = 3;
+    float Time(int k, int less) { float t = 0; foreach (string c in Call(k, less)) t += Long(c) + Breath; return t; }
 
     /// <summary>
     /// Seconds until the driver has to act for each of the coming bends, if the car goes on the way it has been driven so far.
@@ -91,11 +94,11 @@ public sealed class CoDriver
         if (_next >= _route.Calls.Count) return null;
 
         // The latest moment to begin so that this call and all that follow are over in time.
-        float Latest(Span<float> at, Span<float> begin, bool brief)
+        float Latest(Span<float> at, Span<float> begin, int less)
         {
             for (int k = Look - 1; k >= 0; k--)
             {
-                bool there = _next + k < _route.Calls.Count && at[k] < 900; float need = there ? Time(_next + k, brief) : 0;
+                bool there = _next + k < _route.Calls.Count && at[k] < 900; float need = there ? Time(_next + k, less) : 0;
                 begin[k] = !there ? 999 : at[k] - Lead - need;
                 if (k + 1 < Look && begin[k + 1] < 900) begin[k] = MathF.Min(begin[k], begin[k + 1] - need);
             }
@@ -103,11 +106,12 @@ public sealed class CoDriver
         }
         int ahead = _route.Calls.Take(_next).Count(n => n.At > distance);        // called, but not driven yet
         // Nobody can hold more than three bends in the head, nor what comes much later.
-        if (ahead >= 3 || eta[0] > Lead + Time(_next, false) + 3.2f) return null;
-        if (Latest(eta, start, false) > 0) return null;
-        bool brief = start[0] < -0.8f && eta[0] - Time(_next, false) < Lead * 0.75f || Latest(eta, start, true) < -0.6f;
-        foreach (string clip in Call(_next, brief)) _rest.Enqueue(clip);
-        Log.Add(new(_next, Time(_next, brief) - Breath, ahead, brief, false));
+        if (ahead >= 3 || eta[0] > Lead + Time(_next, 0) + 3.2f) return null;
+        if (Latest(eta, start, 0) > 0) return null;
+        int less = 0; if (start[0] < -0.8f) while (less < Bare && eta[0] - Time(_next, less) < Lead * 0.75f) less++;
+        if (Latest(eta, start, Bare) < -0.6f) less = _route.Calls[_next].Warn == "brake" ? 2 : Bare; // no time for anything, but that one word he always finds
+        foreach (string clip in Call(_next, less)) _rest.Enqueue(clip);
+        Log.Add(new(_next, Time(_next, less) - Breath, ahead, less >= 2, false));
         _next++;
         return Say(_rest.Dequeue());
     }

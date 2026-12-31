@@ -484,12 +484,12 @@ public partial class NoteSheet : Control
     public override void _Ready() { SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); TextureFilter = TextureFilterEnum.LinearWithMipmaps; }
     public override void _Draw()
     {
-        DrawRect(new Rect2(Vector2.Zero, Size), new Color("5d7a4a")); string[] kinds = ["r1", "l2", "r3", "l4", "r5", "l6", "r0", "l0_narrows", "r3_long", "l2_sharp_dontcut", "r3_double", "l4_tightens2_dontcut", "r5_long_tightens2_late", "l6_tightens3_late", "r0_tightens", "l3_tightens", "r4_opens", "l3_long_opens_dontcut", "r3_cut", "l2_cut", "r4_keepin", "l3_narrows_keepin", "r5_narrows", "l5_overcrest", "r4_onbridge", "l5_flat", "crest", "jump", "bridge", "bumpy"];
+        DrawRect(new Rect2(Vector2.Zero, Size), new Color("5d7a4a")); string[] kinds = ["brake_r0_rocksout", "brake_l3_cut_dropout", "watch_l6_rocksout", "watch_r4_ongravel", "watch_l5_onrock_rocksout", "caution_r4_dropout", "caution_l6_tightens3_late", "caution_l5_long_throughford_rocksout", "r5_ongutter", "l6_onsmooth", "l0_rocksout", "r4_keepin_rocksout", "r0_onasphalt", "watch_rock", "gravel", "asphalt", "smooth", "caution_ford", "gutter", "r1", "l2", "r3", "l4", "r5", "l6", "r0", "l0_narrows", "r3_long", "l2_sharp_dontcut", "r3_double", "l4_tightens2_dontcut", "r5_long_tightens2_late", "l6_tightens3_late", "r0_tightens", "l3_tightens", "r4_opens", "l3_long_opens_dontcut", "r3_cut", "l2_cut", "r4_keepin", "l3_narrows_keepin", "r5_narrows", "l5_overcrest", "r4_onbridge", "l5_flat", "crest", "jump", "bridge", "bumpy"];
         float x = 14, y = 12;
         foreach (string k in kinds)
         {
-            var part = k.Split('_'); bool bend = part[0].Length == 2 && char.IsDigit(part[0][1]); var n = new RallySim.PaceCall(0, 40, bend ? part[0][1] - '0' : -1, part[0][0] == 'r', "", bend ? part[1..] : part);
-            NoteIcon.Draw(this, new(x, y), 1, n, true); NoteIcon.Bar(this, new(x, y), 1, n, 0.7f); Look.Text(this, x - 6, y + 106, k, 9, Colors.White, HorizontalAlignment.Center, 96); x += 98; if (x > Size.X - 90) { x = 14; y += 116; }
+            var part = k.Split('_'); string warn = part[0] is "brake" or "watch" or "caution" ? part[0] : ""; if (warn != "") part = part[1..]; bool bend = part[0].Length == 2 && char.IsDigit(part[0][1]); var n = new RallySim.PaceCall(0, 40, bend ? part[0][1] - '0' : -1, part[0][0] == 'r', "", bend ? part[1..] : part) { Warn = warn };
+            const float S = 0.86f; NoteIcon.Draw(this, new(x, y), S, n, true); NoteIcon.Bar(this, new(x, y), S, n, 0.7f); Look.Text(this, x - 4, y + 90, k, 6, Colors.White, HorizontalAlignment.Center, 80); x += 82; if (x > Size.X - 76) { x = 14; y += 94; }
         }
     }
 }

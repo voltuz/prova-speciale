@@ -124,7 +124,7 @@ if (args is ["--wav", var folder])
 }
 StageRoute Stage(string name) => StageRoute.Parse(File.ReadAllText(Path.Combine(data, "stages", name + ".json")));
 // Everything the co-driver could say on a stage: its notes in full, the same cut short, the distances and the words around the run.
-IEnumerable<string> Recordings(StageRoute r) => r.Calls.SelectMany(c => c.Gap > 0 ? new[] { c.Clip, c.Brief, "d" + c.Gap } : [c.Clip, c.Brief]).Concat(["caution", "go", "finish", "finish_best", "n1", "n2", "n3", "n4", "n5"]).Distinct();
+IEnumerable<string> Recordings(StageRoute r) => r.Calls.SelectMany(c => c.Gap > 0 ? new[] { c.Clip, c.Brief, "d" + c.Gap } : [c.Clip, c.Brief]).Concat(["brake", "watch", "caution", "go", "finish", "finish_best", "n1", "n2", "n3", "n4", "n5"]).Distinct();
 if (args is ["--calls"]) // for tools/speak_notes.py: all stages together
 {
     foreach (string c in Directory.GetFiles(Path.Combine(data, "stages"), "*.json").SelectMany(f => Recordings(Stage(Path.GetFileNameWithoutExtension(f)!))).Distinct().Order(StringComparer.Ordinal)) Console.WriteLine(c);
@@ -136,7 +136,7 @@ if (args is ["--map", var stageName, var csv])
     File.WriteAllLines(csv, Enumerable.Range(0, r.Count).Select(i => FormattableString.Invariant($"{r.Pos[i].X},{r.Pos[i].Z},{r.Pos[i].Y},{r.Width[i]},{r.Curve[i]},{r.Bridge[i]},{r.Piece[i].Look},{r.At(i)}")));
     Console.WriteLine(FormattableString.Invariant($"{r.File.Name}: {r.Length:F0} m, climbs {r.Pos[r.FinishIndex].Y - r.Pos[r.StartIndex].Y:F0} m, tightest radius {1 / r.Curve.Max(MathF.Abs):F1} m, width {r.Width.Min():F1} to {r.Width.Max():F1} m"));
     foreach (var n in r.Notes) Console.WriteLine(FormattableString.Invariant($"  {n.At,5:F0} m  {(n.Right ? "right" : "left"),-5} {n.Text,-8} {n.Extra} ({n.Length:F0} m)"));
-    Console.WriteLine("Pace notes:"); foreach (var c in r.Calls) Console.WriteLine(FormattableString.Invariant($"  {c.At,5:F0} m {c.Speed * 3.6f,4:F0} km/h {(c.Careful ? "! " : "  ")}{c.Clip} {(c.Gap > 0 ? c.Gap.ToString() : "")} ({c.Length:F0} m)"));
+    Console.WriteLine("Pace notes:"); foreach (var c in r.Calls) Console.WriteLine(FormattableString.Invariant($"  {c.At,5:F0} m {c.Speed * 3.6f,4:F0} km/h {c.Warn,-8}{c.Clip} {(c.Gap > 0 ? c.Gap.ToString() : "")} ({c.Length:F0} m)"));
     return 0;
 }
 if (args is ["--land", var landStage, var lx, var lz])
@@ -956,8 +956,28 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         float Mean(int g) => bends.Where(c => c.Grade == g && !c.Words.Any(w => w.StartsWith("tightens"))).Select(c => c.Speed).DefaultIfEmpty(-1).Average(); var means = Enumerable.Range(0, 7).Select(Mean).Where(v => v > 0).ToArray();
         ok &= means.Zip(means.Skip(1)).All(p => p.First < p.Second) && bends.Length <= r.Notes.Count && brakes > 5;
         int With(string w) => r.Calls.Count(c => c.Words.Contains(w)); ok &= With("cut") + With("dontcut") < bends.Length / 2;
-        text.Add($"{r.Notes.Count} bends on the map, {bends.Length} called, {r.Calls.Count - bends.Length} other notes, {brakes} braking points all covered, {With("cut")} cut, {With("dontcut")} don't cut, {With("keepin")} keep in, {r.Calls.Count(c => c.Careful)} warnings");
+        text.Add($"{r.Notes.Count} bends on the map, {bends.Length} called, {r.Calls.Count - bends.Length} other notes, {brakes} braking points all covered, {With("cut")} cut, {With("dontcut")} don't cut, {With("keepin")} keep in, {r.Calls.Count(c => c.Warn != "")} warnings");
         return (ok, string.Join(", ", text));
+    })),
+    ("every rock where a car runs wide is in the pace notes, and so are water, gutters and each new kind of road", () => EachStage(name =>
+    {
+        var r = Stage(name); var bad = new List<string>(); int near = 0, wide = 0; var (_, speed) = PaceNotes.Pace(r, PaceNotes.Line(r)); var lone = new List<string>(); float last = -99;
+        foreach (var o in r.Boulders)
+        {
+            if (o.Index <= r.StartIndex || o.Index >= r.FinishIndex || o.Out - o.Radius - r.Width[o.Index] / 2 >= 1.4f) continue; near++;
+            // The bend that throws a car there: the last one within twenty metres that turns away from it.
+            int from = Enumerable.Range(0, 11).Select(k => o.Index - k).FirstOrDefault(i => i > 0 && r.Curve[i] * o.Side < -1 / 70f, -1); if (from < 0 || speed[o.Index] < 9) continue; wide++;
+            float at = r.At(o.Index); var said = r.Calls.LastOrDefault(c => c.Bend && c.Right != o.Side > 0 && c.At <= r.At(from) + 2);
+            if (said == null || at > said.At + said.Length + 26) { if (at - last > 40) lone.Add($"{at:F0}"); last = at; continue; }                                            // a flick that needs no call
+            if (at >= said.At + said.Length / 2 + 2 && at <= said.At + said.Length + 20 && !said.Words.Contains("rocksout") && !r.Calls.Any(c => c.Bend && c.At > said.At && c.At < at - 4)) bad.Add($"rock at {at:F0} m not called with {said.Clip}");
+        }
+        bool Near(float at, params string[] words) => r.Calls.Any(c => c.At > at - 90 && c.At < at + 55 && c.Words.Any(words.Contains));
+        string Ground(int i) => r.Piece[i].Paint == "stony" ? "rock" : r.Loose[i] ? "gravel" : "asphalt"; int grounds = 0;
+        for (int i = r.StartIndex + 10; i < r.FinishIndex - 15; i++) if (Ground(i) != Ground(i - 1)) { grounds++; if (!Near(r.At(i), Ground(i), "on" + Ground(i), "smooth", "onsmooth")) bad.Add($"{Ground(i)} at {r.At(i):F0} m not called"); }
+        foreach (var f in r.Fords) if (!Near(r.At(f.Index), "ford", "throughford")) bad.Add($"ford at {r.At(f.Index):F0} m not called");
+        // Too many warnings are none.
+        int With(string w) => r.Calls.Count(c => c.Warn == w); bool rare = With("brake") + With("caution") + With("watch") < r.Calls.Count * 0.32f && With("brake") < 12;
+        return (bad.Count == 0 && rare && lone.Count <= 3, $"{near} rocks close to the road, {wide} where a car runs wide, {lone.Count} places beside flicks nobody calls{(lone.Count > 0 ? " (" + string.Join(", ", lone) + ")" : "")}, {grounds} new kinds of road, {r.Fords.Count} fords; frena {With("brake")}, attenzione {With("caution")}, occhio {With("watch")} in {r.Calls.Count} calls {string.Join("; ", bad)}");
     })),
     ("the co-driver's microphone is silent when closed, follows the engine and speed, and never drowns the voice", () =>
     {

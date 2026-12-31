@@ -1,4 +1,8 @@
 {
+ "brake": {
+  "text": "frena",
+  "length": 0.516
+ },
  "bridge": {
   "text": "ponte",
   "length": 0.516
@@ -63,6 +67,10 @@
   "text": "via",
   "length": 0.545
  },
+ "gutter": {
+  "text": "cunetta",
+  "length": 0.63
+ },
  "in_l0": {
   "text": "in tornante sinistro",
   "length": 1.259
@@ -70,6 +78,14 @@
  "in_l0_narrows": {
   "text": "in tornante sinistro stringe",
   "length": 1.659
+ },
+ "in_l0_narrows_throughford_rocksout": {
+  "text": "in tornante sinistro stringe nel guado, sassi fuori",
+  "length": 2.744
+ },
+ "in_l0_rocksout": {
+  "text": "in tornante sinistro, sassi fuori",
+  "length": 2.07
  },
  "in_l0_tightens_narrows": {
   "text": "in tornante sinistro chiude stringe",
@@ -111,6 +127,10 @@
   "text": "in sinistra tre, non tagliare",
   "length": 1.836
  },
+ "in_l3_dontcut_rocksout": {
+  "text": "in sinistra tre, non tagliare, sassi fuori",
+  "length": 2.435
+ },
  "in_l3_long_tightens2": {
   "text": "in sinistra tre lunga chiude due",
   "length": 1.869
@@ -126,6 +146,10 @@
  "in_l3_narrows_keepin": {
   "text": "in sinistra tre stringe, tieni",
   "length": 1.716
+ },
+ "in_l3_rocksout": {
+  "text": "in sinistra tre, sassi fuori",
+  "length": 1.894
  },
  "in_l3_tightens2_cut": {
   "text": "in sinistra tre chiude due, taglia",
@@ -151,6 +175,22 @@
   "text": "in sinistra quattro stringe",
   "length": 1.601
  },
+ "in_l4_narrows_rocksout": {
+  "text": "in sinistra quattro stringe, sassi fuori",
+  "length": 2.271
+ },
+ "in_l4_ongutter": {
+  "text": "in sinistra quattro su cunetta",
+  "length": 1.716
+ },
+ "in_l4_ongutter_rocksout": {
+  "text": "in sinistra quattro su cunetta, sassi fuori",
+  "length": 2.443
+ },
+ "in_l4_rocksout": {
+  "text": "in sinistra quattro, sassi fuori",
+  "length": 1.943
+ },
  "in_l4_tightens": {
   "text": "in sinistra quattro chiude",
   "length": 1.544
@@ -163,9 +203,21 @@
   "text": "in sinistra cinque lunga",
   "length": 1.43
  },
+ "in_l5_long_rocksout": {
+  "text": "in sinistra cinque lunga, sassi fuori",
+  "length": 2.295
+ },
  "in_l5_long_tightens2_dontcut": {
   "text": "in sinistra cinque lunga chiude due, non tagliare",
   "length": 2.63
+ },
+ "in_l5_ongutter_rocksout": {
+  "text": "in sinistra cinque su cunetta, sassi fuori",
+  "length": 2.328
+ },
+ "in_l5_rocksout": {
+  "text": "in sinistra cinque, sassi fuori",
+  "length": 1.943
  },
  "in_l5_tightens4_dontcut": {
   "text": "in sinistra cinque chiude quattro, non tagliare",
@@ -174,6 +226,10 @@
  "in_l6": {
   "text": "in sinistra sei",
   "length": 0.973
+ },
+ "in_l6_rocksout": {
+  "text": "in sinistra sei, sassi fuori",
+  "length": 1.89
  },
  "in_l6_tightens2_dontcut": {
   "text": "in sinistra sei chiude due, non tagliare",
@@ -203,6 +259,10 @@
   "text": "in tornante destro chiude",
   "length": 1.487
  },
+ "in_r0_tightens_rocksout": {
+  "text": "in tornante destro chiude, sassi fuori",
+  "length": 2.168
+ },
  "in_r2": {
   "text": "in destra due",
   "length": 0.927
@@ -223,9 +283,17 @@
   "text": "in destra tre, taglia",
   "length": 1.259
  },
+ "in_r3_cut_rocksout": {
+  "text": "in destra tre, taglia, sassi fuori",
+  "length": 2.222
+ },
  "in_r3_dontcut": {
   "text": "in destra tre, non tagliare",
   "length": 1.574
+ },
+ "in_r3_dontcut_rocksout": {
+  "text": "in destra tre, non tagliare, sassi fuori",
+  "length": 2.759
  },
  "in_r3_long_opens_dontcut": {
   "text": "in destra tre lunga apre, non tagliare",
@@ -239,6 +307,10 @@
   "text": "in destra tre stringe, non tagliare",
   "length": 1.959
  },
+ "in_r3_rocksout": {
+  "text": "in destra tre, sassi fuori",
+  "length": 1.812
+ },
  "in_r3_sharp_tightens2": {
   "text": "in destra tre secca chiude due",
   "length": 1.659
@@ -251,9 +323,29 @@
   "text": "in destra quattro, non tagliare",
   "length": 1.853
  },
+ "in_r4_dontcut_rocksout": {
+  "text": "in destra quattro, non tagliare, sassi fuori",
+  "length": 2.48
+ },
+ "in_r4_dropout": {
+  "text": "in destra quattro, vuoto fuori",
+  "length": 1.861
+ },
  "in_r4_keepin": {
   "text": "in destra quattro, tieni",
   "length": 1.43
+ },
+ "in_r4_keepin_rocksout": {
+  "text": "in destra quattro, tieni, sassi fuori",
+  "length": 2.361
+ },
+ "in_r4_ongutter": {
+  "text": "in destra quattro su cunetta",
+  "length": 1.615
+ },
+ "in_r4_rocksout": {
+  "text": "in destra quattro, sassi fuori",
+  "length": 1.775
  },
  "in_r4_tightens3_dontcut": {
   "text": "in destra quattro chiude tre, non tagliare",
@@ -287,6 +379,14 @@
   "text": "in destra cinque stringe",
   "length": 1.43
  },
+ "in_r5_ongutter": {
+  "text": "in destra cinque su cunetta",
+  "length": 1.607
+ },
+ "in_r5_rocksout": {
+  "text": "in destra cinque, sassi fuori",
+  "length": 1.763
+ },
  "in_r5_tightens4": {
   "text": "in destra cinque chiude quattro",
   "length": 1.773
@@ -294,6 +394,10 @@
  "in_r6": {
   "text": "in destra sei",
   "length": 0.951
+ },
+ "in_r6_rocksout": {
+  "text": "in destra sei, sassi fuori",
+  "length": 1.98
  },
  "in_r6_tightens2_late": {
   "text": "in destra sei chiude due, ritarda",
@@ -315,9 +419,17 @@
   "text": "in destra sei chiude cinque",
   "length": 1.544
  },
+ "in_r6_tightens5_onrock": {
+  "text": "in destra sei chiude cinque su roccia",
+  "length": 2.025
+ },
  "l0": {
   "text": "tornante sinistro",
   "length": 1.144
+ },
+ "l0_rocksout": {
+  "text": "tornante sinistro, sassi fuori",
+  "length": 1.845
  },
  "l2": {
   "text": "sinistra due",
@@ -342,6 +454,10 @@
  "l3_cut": {
   "text": "sinistra tre, taglia",
   "length": 1.259
+ },
+ "l3_cut_rocksout": {
+  "text": "sinistra tre, taglia, sassi fuori",
+  "length": 2.386
  },
  "l3_long": {
   "text": "sinistra tre lunga",
@@ -371,6 +487,26 @@
   "text": "sinistra cinque lunga",
   "length": 1.328
  },
+ "l5_long_rocksout": {
+  "text": "sinistra cinque lunga, sassi fuori",
+  "length": 2.07
+ },
+ "l5_long_throughford_rocksout": {
+  "text": "sinistra cinque lunga nel guado, sassi fuori",
+  "length": 2.73
+ },
+ "l5_ongravel_rocksout": {
+  "text": "sinistra cinque su sterrato, sassi fuori",
+  "length": 2.263
+ },
+ "l5_ongutter": {
+  "text": "sinistra cinque su cunetta",
+  "length": 1.544
+ },
+ "l5_ongutter_rocksout": {
+  "text": "sinistra cinque su cunetta, sassi fuori",
+  "length": 2.365
+ },
  "l5_tightens3_keepin": {
   "text": "sinistra cinque chiude tre, tieni",
   "length": 1.887
@@ -386,6 +522,18 @@
  "l6_long": {
   "text": "sinistra sei lunga",
   "length": 1.144
+ },
+ "l6_long_rocksout": {
+  "text": "sinistra sei lunga, sassi fuori",
+  "length": 1.91
+ },
+ "l6_ongutter": {
+  "text": "sinistra sei su cunetta",
+  "length": 1.414
+ },
+ "l6_rocksout": {
+  "text": "sinistra sei, sassi fuori",
+  "length": 1.672
  },
  "l6_tightens5_overcrest": {
   "text": "sinistra sei chiude cinque su dosso",
@@ -435,9 +583,17 @@
   "text": "per tornante destro",
   "length": 1.201
  },
+ "per_r0_ongutter_rocksout": {
+  "text": "per tornante destro su cunetta, sassi fuori",
+  "length": 2.344
+ },
  "per_r0_tightens": {
   "text": "per tornante destro chiude",
   "length": 1.544
+ },
+ "per_r0_tightens_rocksout": {
+  "text": "per tornante destro chiude, sassi fuori",
+  "length": 2.177
  },
  "per_r3": {
   "text": "per destra tre",
@@ -467,6 +623,10 @@
   "text": "per destra cinque",
   "length": 1.087
  },
+ "per_r5_ongutter": {
+  "text": "per destra cinque su cunetta",
+  "length": 1.601
+ },
  "per_r5_tightens3_keepin": {
   "text": "per destra cinque chiude tre, tieni",
   "length": 1.944
@@ -474,6 +634,18 @@
  "r0": {
   "text": "tornante destro",
   "length": 1.03
+ },
+ "r0_onasphalt": {
+  "text": "tornante destro su asfalto",
+  "length": 1.544
+ },
+ "r0_ongutter_rocksout": {
+  "text": "tornante destro su cunetta, sassi fuori",
+  "length": 2.41
+ },
+ "r0_rocksout": {
+  "text": "tornante destro, sassi fuori",
+  "length": 1.659
  },
  "r2": {
   "text": "destra due",
@@ -490,6 +662,10 @@
  "r3_cut": {
   "text": "destra tre, taglia",
   "length": 1.144
+ },
+ "r3_cut_dropout": {
+  "text": "destra tre, taglia, vuoto fuori",
+  "length": 1.8
  },
  "r3_dontcut": {
   "text": "destra tre, non tagliare",
@@ -511,6 +687,18 @@
   "text": "destra quattro, non tagliare",
   "length": 1.659
  },
+ "r4_dropout": {
+  "text": "destra quattro, vuoto fuori",
+  "length": 1.881
+ },
+ "r4_ongravel": {
+  "text": "destra quattro su sterrato",
+  "length": 1.544
+ },
+ "r4_rocksout": {
+  "text": "destra quattro, sassi fuori",
+  "length": 1.601
+ },
  "r4_tightens3_narrows_dontcut": {
   "text": "destra quattro chiude tre stringe, non tagliare",
   "length": 2.573
@@ -522,6 +710,10 @@
  "r5_overcrest": {
   "text": "destra cinque su dosso",
   "length": 1.316
+ },
+ "r5_rocksout": {
+  "text": "destra cinque, sassi fuori",
+  "length": 1.8
  },
  "r6": {
   "text": "destra sei",
@@ -538,5 +730,21 @@
  "r6_overcrest": {
   "text": "destra sei su dosso",
   "length": 1.238
+ },
+ "r6_rocksout": {
+  "text": "destra sei, sassi fuori",
+  "length": 1.615
+ },
+ "rock": {
+  "text": "fondo roccioso",
+  "length": 0.973
+ },
+ "smooth": {
+  "text": "fondo buono",
+  "length": 0.801
+ },
+ "watch": {
+  "text": "occhio",
+  "length": 0.573
  }
 }

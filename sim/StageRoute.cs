@@ -91,6 +91,8 @@ public sealed class StageRoute
     public readonly float[] Swept, Rut;
     /// <summary>Where streams cross the road, and whether they carry water. How deep the hollow is and how deep the water in it, metres.</summary>
     public readonly List<(int Index, bool Water)> Fords = [];
+    /// <summary>Gutters that somebody dug across the road.</summary>
+    public readonly List<int> Gutters = [];
     public const float FordDeep = 0.32f, FordWater = 0.10f;
     readonly float[] _dip, _ripple;      // gutters, and how much of a washboard braking and accelerating has made of the road
     public readonly bool AnyLoose;
@@ -170,7 +172,7 @@ public sealed class StageRoute
             var mid = new Vector2(MathF.Sin(heading - Curve[i] * Step / 2), -MathF.Cos(heading - Curve[i] * Step / 2));
             at += new Vector3(mid.X, g[i], mid.Y) * Step;
         }
-        if (AnyLoose) WearDown();
+        if (AnyLoose) { WearDown(); LayBoulders(); }
         WriteNotes();
     }
 
@@ -196,7 +198,7 @@ public sealed class StageRoute
             {
                 int n = 0; while (i + n < Count && Piece[i + n] == Piece[i]) n++;
                 int mid = i + n / 2; if (Piece[i].Dip <= 0) { Fords.Add((mid, Piece[i].Ford == "water")); for (int k = -5; k <= 5; k++) if (mid + k > 0 && mid + k < Count) _dip[mid + k] = FordDeep * 0.5f * (1 + MathF.Cos(MathF.PI * k / 5.5f)); continue; }
-                _dip[mid] = Piece[i].Dip; if (mid + 1 < Count) _dip[mid + 1] = Piece[i].Dip * 0.8f;
+                Gutters.Add(mid); _dip[mid] = Piece[i].Dip; if (mid + 1 < Count) _dip[mid + 1] = Piece[i].Dip * 0.8f;
             }
         float[] a = Smooth(Swept, 9), b = Smooth(Rut, 5), c = Smooth(_ripple, 5);
         var firm = Smooth([.. Enumerable.Range(0, Count).Select(i => Loose[i] && Bridge[i] == 0 ? 1f : 0)], 4); // ruts run out before asphalt and bridges begin
@@ -204,6 +206,35 @@ public sealed class StageRoute
         {
             float on = Loose[i] ? Math.Clamp(2.4f * firm[i] - 1.4f, 0, 1) : 0, room = MathF.Max(0, Width[i] / 2 - 1.4f);
             Swept[i] = Math.Clamp(a[i], -room, room) * on; Rut[i] = b[i] * on; _ripple[i] = c[i] * on;
+        }
+    }
+
+    /// <summary>A rock beside the road that stops a car. Side is 1 on the right; Out is metres from the middle of the road; Lined: one of a row.</summary>
+    public readonly record struct Boulder(int Index, int Side, float Out, float Size, bool Lined)
+    {
+        /// <summary>What a car runs into is a ball of this radius.</summary>
+        public float Radius => Size * 0.62f;
+    }
+    /// <summary>All of them. The scenery builds them from this list and the pace notes warn of them, so nobody hits one that the co-driver didn't know.</summary>
+    public readonly List<Boulder> Boulders = [];
+    void LayBoulders()
+    {
+        for (int i = 2; i < Count - 2; i++)
+        {
+            if (!Loose[i] || Bridge[i] > 0 || Bridge[i + 1] > 0) continue;
+            foreach (int s in new[] { -1, 1 })
+            {
+                string edge = s < 0 ? Piece[i].Left : Piece[i].Right; bool lined = edge == "rocks"; float R(int k) => Hash(i * 7 + k, s * 31 + 5003);
+                if (lined ? R(0) < 0.22f : edge is not ("bank" or "none")) continue; // here and there one has rolled away
+                if (!lined)
+                {
+                    // Single ones. Where cars run wide out of a bend only a few are left, and none where they cut in.
+                    bool wide = false; for (int j = Math.Max(0, i - 12); j <= i; j++) wide |= Curve[j] * s < -1 / 90f;
+                    if (Curve[i] * s > 1 / 90f || R(0) > (wide ? 0.007f : 0.028f)) continue;
+                }
+                float size = lined ? 0.45f + 0.55f * R(1) * R(2) : 0.3f + 0.35f * R(1);
+                Boulders.Add(new(i, s, Width[i] / 2 + 0.75f + size * 0.5f + (lined ? 0.25f : 0.5f) * R(3), size, lined));
+            }
         }
     }
 

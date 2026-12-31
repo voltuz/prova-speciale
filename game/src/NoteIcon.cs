@@ -23,6 +23,23 @@ public static class NoteIcon
         var size = Size * s; c.DrawRect(new Rect2(corner, new(size.X, 4)), new Color(1, 1, 1, 0.16f)); c.DrawRect(new Rect2(corner, new(size.X * Mathf.Clamp(near, 0, 1), 4)), Of(n.Grade));
     }
 
+    /// <summary>
+    /// The warnings he says before a call, in the corner the bend turns away from: the brake sign of every dashboard on red for "frena", an eye for "occhio",
+    /// the warning sign of the road for "attenzione". The first and the last also get a frame, which is seen without looking.
+    /// </summary>
+    static void Warn(CanvasItem c, Rect2 box, PaceCall n, Vector2 at, float s)
+    {
+        if (n.Warn == "") return; var red = new Color("e02a1c");
+        if (n.Warn != "watch") c.DrawRect(box.Grow(-1 * s), n.Warn == "brake" ? red : new Color("ffb02a"), false, 2 * s);
+        if (n.Warn == "brake") { c.DrawCircle(at, 10.5f * s, red, true, -1, true); Icons.Draw(c, "warn_brake", at, 17 * s, Look.White); }
+        else if (n.Warn == "watch") Icons.Draw(c, "warn_watch", at, 21 * s, Look.Gold);
+        else
+        {
+            Vector2 P(float x, float y) => at + new Vector2(x, y) * s; c.DrawColoredPolygon([P(0, -11), P(12, 9), P(-12, 9)], red); c.DrawColoredPolygon([P(0, -6.5f), P(8, 6.8f), P(-8, 6.8f)], Look.White);
+            c.DrawLine(P(0, -2.6f), P(0, 2.4f), new Color("1a1a1e"), 2.2f * s, true); c.DrawCircle(P(0, 4.8f), 1.2f * s, new Color("1a1a1e"), true, -1, true);
+        }
+    }
+
     /// <summary>Everything but the bar.</summary>
     /// <param name="next">The one that comes first. It gets a bar, so the picture leaves out the coloured edge.</param>
     public static void Draw(CanvasItem c, Vector2 corner, float s, PaceCall n, bool next)
@@ -30,7 +47,7 @@ public static class NoteIcon
         var box = new Rect2(corner, Size * s); Color first = Of(n.Grade), last = Of(n.Bend ? End(n) : -1);
         c.DrawRect(box, Look.Panel with { A = next ? 0.82f : 0.62f });
         if (!next) c.DrawRect(new Rect2(box.Position, new(box.Size.X, 2.5f)), first);
-        if (!n.Bend) { Icons.Draw(c, "note_" + n.Words[0], box.GetCenter() + new Vector2(0, 2), 58 * s, Object); return; }
+        if (!n.Bend) { Icons.Draw(c, "note_" + n.Words[0], box.GetCenter() + new Vector2(0, 2), 58 * s, Object); Warn(c, box, n, box.Position + new Vector2(13, 15) * s, s); return; }
 
         bool Has(string w) => n.Words.Contains(w);
         // --- The way of the road: pieces of a length, each turning by an angle ---
@@ -62,6 +79,18 @@ public static class NoteIcon
         if (Has("narrows")) foreach (float side in new[] { -1f, 1f }) Beside(side, 3.4f, turnsAt, count - 1, Look.White with { A = 0.75f }, 1.4f);
         for (int i = 0; i + 1 < count; i++) { c.DrawLine(road[i], road[i + 1], Paint(i), Width(i), true); c.DrawCircle(road[i + 1], Width(i + 1) / 2, Paint(i + 1), true, -1, true); }
         var fwd = new Vector2(Mathf.Sin(a), -Mathf.Cos(a)); var across = Across(count - 1); float head = 10.5f * s; c.DrawColoredPolygon([road[^1] + fwd * head * 1.05f, road[^1] + across * head * 0.86f - fwd * head * 0.25f, road[^1] - across * head * 0.86f - fwd * head * 0.25f], last);
+        // What waits for whoever runs wide: rocks, or nothing at all, drawn like a cliff on a map.
+        if (Has("rocksout") || Has("dropout"))
+        {
+            int from = turnsAt + (count - turnsAt) * 2 / 5, last1 = count - 3; float step = (Has("rocksout") ? 11 : 5.5f) * s, run = step; var stone = new Color("c9b896");
+            for (int i = from; i <= last1; i++)
+            {
+                run += road[i].DistanceTo(road[i - 1]); if (run < step) continue; run = 0; var o = Across(i) * -sign; var p = road[i] + o * (Width(i) / 2 + (Has("rocksout") ? 6.2f : 2.4f) * s);
+                if (Has("dropout")) { c.DrawLine(p, p + o * (i / 2 % 2 == 0 ? 6.5f : 4) * s, Look.White, 1.5f * s, true); continue; }
+                float r = (i % 3 == 0 ? 3.2f : 4) * s; var rock = Enumerable.Range(0, 6).Select(q => p + Vector2.FromAngle(q * Mathf.Tau / 6 + i) * r * (q % 2 == 0 ? 1 : 0.78f)).ToArray(); c.DrawColoredPolygon(rock, stone); c.DrawPolyline([.. rock, rock[0]], new Color("4a4032"), 1 * s, true);
+            }
+            if (Has("dropout")) Beside(-sign, 2.4f, from, last1 + 1, Look.White, 1.5f);
+        }
         if (Has("keepin")) Beside(sign, 3.6f, Math.Max(0, turnsAt - 2), count, Look.White, 2.2f);
         if (Has("late")) { var at = road[turnsAt]; var v = Across(turnsAt); c.DrawLine(at - v * 9 * s, at + v * 9 * s, Look.White, 2.4f * s, true); } // turn in here, not before
 
@@ -79,6 +108,8 @@ public static class NoteIcon
         if (Has("dontcut")) { c.DrawCircle(inner, 9 * s, Look.White, true, -1, true); c.DrawCircle(inner, 7.8f * s, new Color("d8231f"), true, -1, true); c.DrawRect(new Rect2(inner - new Vector2(5, 1.6f) * s, new Vector2(10, 3.2f) * s), Look.White); }
         else if (Has("cut")) { c.DrawCircle(inner, 9 * s, Look.White, true, -1, true); c.DrawCircle(inner, 7.8f * s, new Color("169a4e"), true, -1, true); Icons.Draw(c, "check", inner, 11 * s, Look.White); }
         if (Has("overcrest")) Icons.Draw(c, "note_crest", outer, 20 * s, Object); else if (Has("flat")) Icons.Draw(c, "note_flat", outer, 18 * s, Look.Good);
+        else if (n.Words.FirstOrDefault(w => w == "throughford" || w is "ongravel" or "onasphalt" or "onrock" or "onsmooth" or "ongutter") is { } on) Icons.Draw(c, "note_" + (on == "throughford" ? "ford" : on[2..]), outer, 19 * s, on == "onsmooth" ? Look.Good : Object);
+        Warn(c, box, n, new Vector2(n.Right ? box.Position.X + 13 * s : box.End.X - 13 * s, box.Position.Y + 15 * s), s);
     }
 }
 

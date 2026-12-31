@@ -23,9 +23,11 @@ NUMBER = ["", "uno", "due", "tre", "quattro", "cinque", "sei"]        # 1 is the
 METRES = {30: "trenta", 40: "quaranta", 50: "cinquanta", 60: "sessanta", 70: "settanta", 80: "ottanta", 100: "cento", 120: "centoventi", 150: "centocinquanta", 200: "duecento", 250: "duecentocinquanta", 300: "trecento", 400: "quattrocento"}
 # What sim/PaceNotes.cs can say about a bend, or about a straight. The comma is the breath before an instruction.
 WORDS = {"double": "doppia", "long": "lunga", "sharp": "secca", "tightens": "chiude", "opens": "apre", "flat": "in pieno", "overcrest": "su dosso", "onbridge": "sul ponte", "narrows": "stringe",
-         "keepin": ", tieni", "late": ", ritarda", "cut": ", taglia", "dontcut": ", non tagliare", "crest": "dosso", "jump": "salto", "bridge": "ponte", "bumpy": "sconnesso"}
+         "keepin": ", tieni", "late": ", ritarda", "cut": ", taglia", "dontcut": ", non tagliare", "crest": "dosso", "jump": "salto", "bridge": "ponte", "bumpy": "sconnesso",
+         "rocksout": ", sassi fuori", "dropout": ", vuoto fuori", "throughford": "nel guado", "ongutter": "su cunetta", "ongravel": "su sterrato", "onasphalt": "su asfalto", "onrock": "su roccia", "onsmooth": ", fondo buono",
+         "ford": "guado", "gutter": "cunetta", "gravel": "sterrato", "asphalt": "asfalto", "rock": "fondo roccioso", "smooth": "fondo buono"}
 WORDS |= {f"tightens{n}": f"chiude {NUMBER[n]}" for n in range(1, 7)}
-OTHER = {"caution": "attenzione", "n5": "cinque", "n4": "quattro", "n3": "tre", "n2": "due", "n1": "uno", "go": "via", "finish": "fine prova", "finish_best": "fine prova, miglior tempo, grande"}
+OTHER = {"caution": "attenzione", "brake": "frena", "watch": "occhio", "n5": "cinque", "n4": "quattro", "n3": "tre", "n2": "due", "n1": "uno", "go": "via", "finish": "fine prova", "finish_best": "fine prova, miglior tempo, grande"}
 
 def say(name):
     """From the name of a recording to its words: in_r4_tightens2_dontcut is "in destra quattro chiude due, non tagliare"."""
@@ -44,7 +46,7 @@ def lines():
     import subprocess
     return {n: say(n) for n in subprocess.run([f"{ROOT}/tests/bin/Release/net10.0/RallyTests.exe", "--calls"], capture_output=True, text=True, check=True).stdout.split()}
 
-LOUD = {"caution", "go", "finish_best"}   # an exclamation mark on every call drives the voice up
+LOUD = {"caution", "brake", "watch", "go", "finish_best"}   # an exclamation mark on every call drives the voice up
 def written(name, text): return text[0].upper() + text[1:] + ("!" if name in LOUD else ".")
 
 def model(kind):
@@ -142,16 +144,16 @@ def listen(folder, engine=None):
     With the sound of an engine (microphone.wav from the test program's --wav) it hears them as the player does at full throttle."""
     import glob, time, torch, soundfile as sf; from scipy.signal import resample_poly; from transformers import WhisperForConditionalGeneration, WhisperProcessor
     gpu = torch.cuda.is_available(); at, kind = ("cuda:0", torch.float16) if gpu else ("cpu", torch.float32); name = "openai/whisper-large-v3-turbo"
-    ear = WhisperForConditionalGeneration.from_pretrained(name, dtype=kind).to(at).eval(); hands = WhisperProcessor.from_pretrained(name); note = f"{folder}/{'heard_loud' if engine else 'heard'}.json"; L = lines()
+    ear = WhisperForConditionalGeneration.from_pretrained(name, dtype=kind).to(at).eval(); hands = WhisperProcessor.from_pretrained(name); note = f"{folder}/{'heard_loud' if engine else 'heard'}.json"
     if engine: e, rate = sf.read(engine); car = resample_poly(e.mean(1), 80, 147)[RATE // 2:]
     heard = json.load(open(note, encoding="utf-8")) if os.path.exists(note) else {}
-    hint = hands.get_prompt_ids("Note del navigatore di rally: destra tre chiude, in sinistra due stringe, tornante destro apre, sinistra sei lunga, per destra quattro, non tagliare, sinistra tre, taglia, tieni, ritarda, su dosso, ponte, sconnesso, cento, attenzione, via!", return_tensors="pt").to(at)
+    hint = hands.get_prompt_ids("Note del navigatore di rally: destra tre chiude, in sinistra due stringe, tornante destro apre, sinistra sei lunga, per destra quattro, non tagliare, sinistra tre, taglia, tieni, ritarda, su dosso, ponte, sconnesso, sassi fuori, vuoto fuori, nel guado, su cunetta, su sterrato, su asfalto, su roccia, fondo roccioso, fondo buono, cento, attenzione, frena, occhio, via!", return_tensors="pt").to(at)
     todo = [f for f in sorted(glob.glob(f"{folder}/takes/*.wav"), key=os.path.getmtime) if os.path.basename(f) not in heard and time.time() - os.path.getmtime(f) > 2]
     for i in range(0, len(todo), 16):
         some = todo[i:i + 16]; sound = []
         for f in some:
             w, sr = sf.read(f); w = trim(w.astype(np.float32), sr); quiet = np.zeros(sr // 3, np.float32)
-            if engine and len(w) > sr * .1: w = finish(w, sr, L[os.path.basename(f).split(".")[0]]).mean(1) * 1.5
+            if engine and len(w) > sr * .1: w = finish(w, sr, say(os.path.basename(f).split(".")[0])).mean(1) * 1.5
             w = np.concatenate([quiet, w, quiet]); w = np.clip((w + np.resize(car, len(w))) * .8, -1, 1) if engine else w; sound.append(resample_poly(w, 2, 3).astype(np.float32))
         x = hands(sound, sampling_rate=16000, return_tensors="pt").input_features.to(at, kind); x = torch.cat([x, x[-1:].repeat(16 - len(some), 1, 1)]) if len(some) < 16 else x   # one size only, or the card prepares anew
         with torch.no_grad(): said = ear.generate(x, language="it", task="transcribe", prompt_ids=hint, max_new_tokens=40, return_dict_in_generate=True, output_scores=True)
