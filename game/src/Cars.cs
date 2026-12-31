@@ -45,7 +45,7 @@ public sealed class CarInfo(string id, string name, string data)
     public Dictionary<string, Color> Colours = [];
 
     public string Maker = "Lancia";
-    /// <summary>For the menus: when the real car was homologated, its group, and the start number it carries there.</summary>
+    /// <summary>For the menus: when the real car was homologated, its group, and the start number it carries there, empty if it has none.</summary>
     public int Year; public string Group = "", Number = "";
     Texture2D? _picture;
     /// <summary>The car alone, on nothing.</summary>
@@ -118,7 +118,7 @@ public static class Cars
         },
         new("gta", "GTA", "alfa_gta_gr2")
         {
-            Maker = "Alfa Romeo", Year = 1969, Group = "Group 2", Number = "71",
+            Maker = "Alfa Romeo", Year = 1969, Group = "Group 2",
             Body = "gta", Wheel = "gta_wheel", Livery = "livery_gta", Cockpit = "gta_cockpit", SteeringWheel = "gta_steering_wheel", GearLever = "gta_gear_lever", Dials = "dials_gta", Cabin = "cockpit_gta",
             Boxes = [(new(1.62f, 0.50f, 3.86f), 0.48f, 0.20f), (new(1.08f, 0.38f, 1.5f), 1.00f, 0.52f)],
             Lamps = [new(0.435f, 0.533f, -0.62f)], Spots = [new(0.330f, 0.387f, -0.73f), new(0.540f, 0.393f, -0.72f)], TailLamp = new(0.466f, 0.545f, 3.27f), Corner = new(0.790f, 0.500f, 2.60f), CloseEye = new(-0.34f, 0.955f, 1.170f), Dipped = 0.30f, Flaps = new(new("1c1c20"), 0.45f),
@@ -128,7 +128,7 @@ public static class Cars
             // The usual H, reverse far right and back. A lever straight on the gearbox, photo H of the FIA form.
             Gate = new() { [1] = (-1, -1), [2] = (-1, 1), [3] = (0, -1), [4] = (0, 1), [5] = (1, -1), [-1] = (1, 1) },
             RevScale = 9500, Along = true,
-            Colours = new() { ["rim"] = new("c4c6c8"), ["belt"] = new("c4202a"), ["tube"] = new("1c1c1f"), ["lining"] = new("d9d9d2"), ["dash"] = new("232326"), ["pad"] = new("1f1f22"), ["cloth"] = new("26262a"), ["metal"] = new("a6a8ac"), ["alu"] = new("bfc1c2"), ["switch"] = new("19191c"), ["wood"] = new("4a281a") },
+            Colours = new() { ["rim"] = new("c4c6c8"), ["belt"] = new("c4202a"), ["tube"] = new("1c1c1f"), ["lining"] = new("a01418"), ["dash"] = new("232326"), ["pad"] = new("1f1f22"), ["cloth"] = new("26262a"), ["metal"] = new("a6a8ac"), ["alu"] = new("bfc1c2"), ["switch"] = new("19191c"), ["wood"] = new("4a281a") },
         },
     ];
     /// <summary>The car with this id. Unknown ones give the first car.</summary>

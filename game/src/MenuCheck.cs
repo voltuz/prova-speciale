@@ -25,12 +25,13 @@ public partial class MenuCheck : Node
     async Task Pick(string text, bool accept = true)
     {
         if (Current?.Menu is { Visible: true } menu && Focused is { } on && !menu.Rows.Contains(on) && !on.State.StartsWith(text)) await Tap(JoyButton.A); // into the category
-        for (int i = 0; i < 12; i++)
+        var way = JoyButton.DpadDown; // down to the last row, then up
+        for (int i = 0; i < 24; i++)
         {
             if (Focused is CardRow cards && cards.Names.ToList().FindIndex(n => n.StartsWith(text)) is var to and >= 0)
                 for (int k = 0; k < 12 && cards.Index != to; k++) await Tap(cards.Index < to ? JoyButton.DpadRight : JoyButton.DpadLeft);
             if (Focused?.State.StartsWith(text) == true) break;
-            await Tap(JoyButton.DpadDown);
+            var stood = Focused; await Tap(way); if (Focused == stood) way = JoyButton.DpadUp;
         }
         if (Focused?.State.StartsWith(text) != true) { Expect(false, $"no row \"{text}\", stopped at \"{Focused?.State}\""); return; }
         if (accept) await Tap(JoyButton.A);
@@ -134,8 +135,11 @@ public partial class MenuCheck : Node
         {
             front.Open(FrontEnd.Screen.Home); front.Enter(Mode.Trial); if (screen is FrontEnd.Screen.Home or FrontEnd.Screen.Showroom) front.Open(FrontEnd.Screen.Home); front.Open(screen);
             await Frames(2);
-            var first = Focused; int from = front.Rows.ToList().IndexOf(first!);
-            for (int i = 1; i <= front.Rows.Count; i++) { await Tap(JoyButton.DpadDown); rows++; if (Focused != front.Rows[(from + i) % front.Rows.Count]) lost += $" {screen} row {i}"; }
+            for (int i = 0; i < front.Rows.Count; i++) await Tap(JoyButton.DpadUp);
+            for (int i = 0; i < front.Rows.Count; i++) { rows++; if (Focused != front.Rows[i]) lost += $" {screen} row {i + 1}"; if (i + 1 < front.Rows.Count) await Tap(JoyButton.DpadDown); }
+            // Both ends are ends: no move and no click.
+            int ticks = MenuSound.Count; await Tap(JoyButton.DpadDown); await Key(Godot.Key.Down); if (Focused != front.Rows[^1] || MenuSound.Count != ticks) lost += $" {screen} goes on below its last row";
+            front.Rows[0].GrabFocus(); ticks = MenuSound.Count; await Tap(JoyButton.DpadUp); await Key(Godot.Key.Up); if (Focused != front.Rows[0] || MenuSound.Count != ticks) lost += $" {screen} goes on above its first row";
             foreach (var row in front.Rows.OfType<CardRow>().ToArray())
             {
                 row.GrabFocus(); for (int i = 0; i < row.Names.Count; i++) await Tap(JoyButton.DpadLeft);
@@ -143,7 +147,7 @@ public partial class MenuCheck : Node
             }
             await Tap(JoyButton.B); if (front.Now != (screen is FrontEnd.Screen.Home or FrontEnd.Screen.Drive or FrontEnd.Screen.Showroom ? FrontEnd.Screen.Home : FrontEnd.Screen.Drive)) lost += $" {screen} back";
         }
-        Expect(lost == "" && rows == 15 && cards == 3 + 3 + 3 + Stages.All.Length + Cars.All.Length + 2 + Stages.All.Length + 1 + 5 + Cars.All.Length + 5, $"every one of {rows} rows and {cards} cards can be reached, and Circle goes back one step on every screen{lost}");
+        Expect(lost == "" && rows == 15 && cards == 3 + 3 + 3 + Stages.All.Length + Cars.All.Length + 2 + Stages.All.Length + 1 + 5 + Cars.All.Length + 5, $"every one of {rows} rows and {cards} cards can be reached, up and down stop at the ends, and Circle goes back one step on every screen{lost}");
 
         Prompts.Settings.Tyres.Clear(); front.Open(FrontEnd.Screen.Home); // forget what was tried on the way
         int clicks = MenuSound.Count; await Pick("Settings");
@@ -180,7 +184,7 @@ public partial class MenuCheck : Node
         const int rim = 9; Prompts.Pretend = null; Binding.PretendWheel = rim; var keys = Prompts.Settings.Bindings; foreach (var (name, code) in new[] { (Controls.MenuAccept, 5), (Controls.MenuBack, 4) }) keys[name] = [new() { Kind = BindKind.Button, Device = Binding.GuidOf(rim), Code = code }];
         async Task Press(int b) { foreach (bool d in new[] { true, false }) { Input.ParseInputEvent(new InputEventJoypadButton { Device = rim, ButtonIndex = (JoyButton)b, Pressed = d }); await Frames(2); } }
         async Task Left() { for (int i = 0; i < 5; i++) await Press((int)JoyButton.DpadLeft); }
-        front.Open(FrontEnd.Screen.Home); await Left(); await Press(5); bool on = front.Now == FrontEnd.Screen.Drive && front.Mode == Mode.Trial && Focused?.State == "Start"; await Press((int)JoyButton.DpadUp); await Left(); await Press(5); on &= front.Now == FrontEnd.Screen.Stages;
+        front.Open(FrontEnd.Screen.Home); await Left(); await Press(5); bool on = front.Now == FrontEnd.Screen.Drive && front.Mode == Mode.Trial && Focused?.State == "Car"; await Left(); await Press(5); on &= front.Now == FrontEnd.Screen.Stages;
         await Left(); await Press((int)JoyButton.DpadRight); on &= front.Track == Stages.All[1].Id; await Press(3); on &= front.Now == FrontEnd.Screen.Stages; await Press(4); on &= Focused?.State == "Stage" && front.Now == FrontEnd.Screen.Drive; await Press(4);
         Expect(on && front.Now == FrontEnd.Screen.Home, "a steering wheel's D-pad and its two menu buttons are enough to get around"); keys[Controls.MenuAccept] = []; keys[Controls.MenuBack] = []; Binding.PretendWheel = null; Prompts.Pretend = PadStyle.PlayStation;
 
@@ -202,14 +206,14 @@ public partial class MenuCheck : Node
         front.Open(FrontEnd.Screen.Boards); await Pick("PS1", false);
         var board = Boards.Stage(falco);
         Expect(front.BoardCard.Shown == 1 && board.List.Count == 1 && board.List[0].Time == 171.25f && board.List[0].Date == day && board.List[0].Abs == null, $"the best time of 0.1.2 is on the leaderboard, {StageRun.Format(board.List[0].Time)} from {board.List[0].Date:yyyy-MM-dd}");
-        await Tap(JoyButton.A); Expect(front.Now == FrontEnd.Screen.Drive && Focused?.State == "Start" && front.Choice == new Session(Mode.Trial, falco, "tarmac"), $"accept there chooses that stage, ready to start: {front.Choice}");
+        await Tap(JoyButton.A); Expect(front.Now == FrontEnd.Screen.Drive && Focused?.State == "Car" && front.Choice == new Session(Mode.Trial, falco, "tarmac"), $"accept there chooses that stage and opens its time trial: {front.Choice}");
 
         // Whoever goes back finds the selection where it was: out of every door of every mode, by choosing and by turning round.
         {
             string moved = ""; int doors = 0; var was = (front.Track, front.Car, front.Mode);
             foreach (var mode in Enum.GetValues<Mode>())
             {
-                front.Open(FrontEnd.Screen.Home); front.Enter(mode); if (Focused?.State != "Start") moved += $" {mode} opens on {Focused?.State};";
+                front.Open(FrontEnd.Screen.Home); front.Enter(mode); if (Focused?.State != "Car") moved += $" {mode} opens on {Focused?.State};";
                 foreach (string door in front.Rows.OfType<CardRow>().First().Names.ToArray())
                     foreach (bool choose in new[] { true, false })
                     {
@@ -220,7 +224,7 @@ public partial class MenuCheck : Node
                 await Tap(JoyButton.B); if (Focused?.State != FrontEnd.ModeName(mode)) moved += $" back from {mode} to {Focused?.State};";
             }
             foreach (string tile in new[] { "Showroom", "Settings" }) { await Pick(tile); await Tap(JoyButton.B); doors++; if (front.Now != FrontEnd.Screen.Home || Focused?.State != tile) moved += $" back from {tile} to {Focused?.State};"; }
-            Expect(moved == "" && doors == 20, $"going back leads to the same card, {doors} ways tried{moved}"); front.Open(FrontEnd.Screen.Home); front.Enter(was.Mode); front.Track = was.Track; front.Car = was.Car; Prompts.Settings.Tyres.Clear();
+            Expect(moved == "" && doors == 20, $"every mode opens on the car, and going back leads to the same card, {doors} ways tried{moved}"); front.Open(FrontEnd.Screen.Home); front.Enter(was.Mode); front.Track = was.Track; front.Car = was.Car; Prompts.Settings.Tyres.Clear();
         }
 
         // --- Showroom ---
@@ -239,7 +243,7 @@ public partial class MenuCheck : Node
             Expect(odd == "", $"in the showroom every engine starts, idles, revs to its limiter and stops, and cabin, lamps and tyres work:{engines}{(odd == "" ? "" : " wrong:" + odd)}");
             int stood = Array.IndexOf(Cars.All, room.Car); await Tap(JoyButton.RightShoulder); bool turned = Array.IndexOf(Cars.All, room.Car) == (stood + 1) % Cars.All.Length; await Tap(JoyButton.B); await Wait(0.2);
             Expect(turned && front.Now == FrontEnd.Screen.Home && (front.Car, front.Tyres) == own && room.Alive == null && room.Car == own.Car, "looking at cars there changes nothing the player has chosen, and everything is quiet afterwards");
-            await Pick("Showroom"); await Pick("Delta", false); await Pick("Drive it"); Expect(front.Now == FrontEnd.Screen.Drive && front.Mode == Mode.Trial && front.Car.Id == "delta" && Focused?.State == "Start", "Drive it leads to a time trial with that car");
+            await Pick("Showroom"); await Pick("Delta", false); await Pick("Drive it"); Expect(front.Now == FrontEnd.Screen.Drive && front.Mode == Mode.Trial && front.Car.Id == "delta" && Focused?.State == "Car", "Drive it leads to a time trial with that car");
             // Back from there is back to the showroom, as it was left, even after a look at the leaderboards; only then to the first screen. From the first screen the mode leads back to it as ever.
             await Tap(JoyButton.B); await Wait(0.2); bool again = front.Now == FrontEnd.Screen.Showroom && Focused?.State == "Drive it" && room.Car?.Id == "delta" && room.Look == 0; await Pick("Wins", false); await Pick("View", false); await Tap(JoyButton.A); await Tap(JoyButton.A); await Pick("Drive it"); await Pick("Leaderboards"); await Tap(JoyButton.B); await Tap(JoyButton.B); await Wait(0.2);
             again &= front.Now == FrontEnd.Screen.Showroom && Focused?.State == "Drive it" && room.Look == 2 && front.Rows.OfType<CardRow>().First().State == "Wins" && room.Alive != null; await Tap(JoyButton.B); again &= front.Now == FrontEnd.Screen.Home && Focused?.State == "Showroom" && room.Alive == null; await Pick("Time trial"); await Tap(JoyButton.B); again &= front.Now == FrontEnd.Screen.Home;

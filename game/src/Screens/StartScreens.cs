@@ -82,8 +82,8 @@ public partial class DriveScreen : MenuScreen
     {
         bool rally = F.Mode == Mode.Rally; _times = rally ? Boards.Rally().List : F.Mode == Mode.Trial ? Boards.Stage(F.Track).List : [];
         _doors = rally ? All[1..] : All; int door = Array.FindIndex(_doors, d => d.door == From); // a rally drives every stage, so there is none to choose
-        Add(new CardRow([.. _doors.Select(d => d.name)], Math.Max(0, door), Card, null, i => F.Open(_doors[i].door), "{Change} choose   {Accept} change it") { Grow = 0.08f, Dim = 0.12f, Gap = 12, Quiet = true }, () => new(X0, 250, Wide, 92));
-        Add(new BigRow("Start", "flag", () => F.Go(F.Choice), "{Accept} start"), () => new(X0, 354, Wide, 86)); First = door >= 0 ? 0 : 1;
+        Add(new CardRow([.. _doors.Select(d => d.name)], door >= 0 ? door : Array.FindIndex(_doors, d => d.door == FrontEnd.Screen.Car), Card, null, i => F.Open(_doors[i].door), "{Change} choose   {Accept} change it") { Grow = 0.08f, Dim = 0.12f, Gap = 12, Quiet = true }, () => new(X0, 250, Wide, 92));
+        Add(new BigRow("Start", "flag", () => F.Go(F.Choice), "{Accept} start"), () => new(X0, 354, Wide, 86)); First = 0; // a mode opens on the car, or on the card the player comes back from, never on Start
         if (F.Mode == Mode.Free) return; // nothing is timed there
         var boards = Add(new TileRow("Leaderboards", "boards", () => F.Open(FrontEnd.Screen.Boards)), () => new(X0, 206, 176, 34)); Rows.Remove(boards); Rows.Insert(0, boards); First = From == FrontEnd.Screen.Boards ? 0 : First + 1;
     }

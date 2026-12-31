@@ -215,7 +215,8 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
         if (_audio != null && lap)
         {
             // The mirrors from both seats: the road behind, on its own side of the car, and a bit of the car itself.
-            controls.AutoDriver = _ => new CarInput { Brake = 1 }; string wrong = ""; int drawn = 0; for (int i = 0; i < 600 && car.LinearVelocity.Length() > 0.2f; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            controls.AutoDriver = _ => new CarInput { Brake = 1, Handbrake = 1 }; string wrong = ""; // the brake alone would select reverse
+            int drawn = 0; for (int i = 0, calm = 0; i < 900 && calm < 60; i++) { calm = car.LinearVelocity.Length() < 0.05f ? calm + 1 : 0; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); } // and it must have stopped rocking
             car.Mirrors.Always = true; // without a window the picture is too narrow for most of them
             foreach (int v in new[] { CarCamera.Driver, CarCamera.Close })
             {

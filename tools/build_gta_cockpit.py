@@ -2,7 +2,7 @@
      blender -b --factory-startup -P tools/build_gta_cockpit.py
 Left-hand drive, after the photos of chassis AR 775403 (reference/gta/bonhams): the black dashboard shaped like a wing with two large and two small dials,
 the wooden plate with the snake, an open glove box with one more dial, the wooden wheel with three drilled spokes, a long bright lever out of a rubber
-boot, a drilled plate under the driver's feet, and a bare shell painted white. The bar under the dashboard belongs to the roll cage. The dials are painted
+boot, a drilled plate under the driver's feet, and a bare shell in the colour of the car. The bar under the dashboard belongs to the roll cage. The dials are painted
 by paint_gta_dash.py. Seats, rear part and the trip meter are estimates. Also writes game/data/cockpit_gta.json.
 """
 import bpy, json, math, os, sys
@@ -97,9 +97,9 @@ def cabin():
     m.face("lining", [(-.70, .18, .36), (.70, .18, .36), (.70, .86, .43), (-.70, .86, .43)], (0, .5, -1)); m.box("lining", (.500, FLOOR, .32), (.72, .560, .655), True)
     # --- Behind the seats: the step where the rear bench was, wheel houses, wall, shelf under the window ---
     m.sym("lining", [(0, FLOOR, 1.95), (.70, FLOOR, 1.95), (.70, .370, 2.02), (0, .370, 2.02)], (0, .2, 9)); m.sym("lining", [(0, .370, 2.02), (.70, .370, 2.02), (.70, .400, 2.36), (0, .400, 2.36)], (0, 0, 2.1)); m.sym("lining", [(0, .400, 2.36), (.70, .400, 2.36), (.68, .800, 2.52), (0, .800, 2.52)], (0, .5, 9))
-    m.sym("pad", [(0, .800, 2.52), (.68, .800, 2.52), (.66, .804, 2.74), (.30, .806, 2.82), (0, .806, 2.86)], (0, 0, 2.6)); m.box("lining", (.385, .200, 1.93), (.720, .642, 2.60), True)
+    m.sym("pad", [(0, .800, 2.52), (.68, .800, 2.52), (.66, .804, 2.60), (.54, .806, 2.69), (.44, .806, 2.76), (.30, .806, 2.81), (0, .806, 2.84)], (0, 0, 2.6)); m.box("lining", (.385, .200, 1.93), (.720, .642, 2.60), True)
     m.sym("lining", [(.700, .560, 2.00), (.700, .560, 2.78), (.590, .836, 2.78), (.604, .836, 1.75)], (3, .7, 2.2))
-    low = [(x, y + D + .010, K.rear_z(x, y) - .012) for x, y in K.REAR[:6]]
+    low = [(x, y + D + .010, K.rear_z(x, y) - .012) for x, y in K.REAR[:K.REAR_LOW + 2]]
     for a, b in zip(low, low[1:]): m.sym("pad", [a, b, (b[0] + .004, .790, b[2] - .004), (a[0], .790, a[2] - .004)], (a[0] * 1.6, .8, 4))                       # the edge of the shelf, up to the rear window
     patch(m, "plate", [(-.585, FLOOR + .010, 1.00), (-.165, FLOOR + .010, 1.00), (-.165, FLOOR + .050, .60), (-.585, FLOOR + .050, .60)], (-.4, 0, .8)); m.face("alu", [(-.585, FLOOR + .010, 1.00), (-.165, FLOOR + .010, 1.00), (-.165, FLOOR, 1.004), (-.585, FLOOR, 1.004)], (-.4, .2, 0))
     m.face("alu", [(.170, FLOOR + .010, .90), (.600, FLOOR + .010, .90), (.600, FLOOR + .150, .55), (.170, FLOOR + .150, .55)], (.4, 0, .5))                               # the co-driver's footrest

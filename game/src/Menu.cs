@@ -227,11 +227,12 @@ public partial class Menu : MenuBase
     {
         if (Focused is not { } at) { FocusFirst(); return; }
         if (at.Editing) return; // first out of the setting
-        if (Within(at)) Rows[Mathf.PosMod(Rows.ToList().IndexOf(at) + by, Rows.Count)].GrabFocus();
+        // At either end nothing happens, as in every menu.
+        if (Within(at)) { int k = Rows.ToList().IndexOf(at), to = Math.Clamp(k + by, 0, Rows.Count - 1); if (to == k) return; Rows[to].GrabFocus(); }
         else
         {
-            // The categories from top to bottom, then the button below, and round again.
-            int i = Mathf.PosMod((at is Category c ? c.Number : Tabs) + by, Tabs + 1);
+            // The categories from top to bottom, then the button below.
+            int was = at is Category c ? c.Number : Tabs, i = Math.Clamp(was + by, 0, Tabs); if (i == was) return;
             if (i < Tabs) { Tab = i; _list[i].GrabFocus(); } else _bottom[0].GrabFocus();
         }
         MenuSound.Play(MenuSound.Kind.Move);

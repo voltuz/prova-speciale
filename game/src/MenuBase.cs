@@ -34,10 +34,10 @@ public abstract partial class MenuBase : PanelContainer
 
     protected virtual void Move(int by)
     {
-        // The rows from top to bottom, then the buttons below, and round again.
+        // The rows from top to bottom, then the buttons below. Both ends are ends: the player doesn't want it to go round.
         var at = Focused; var rows = Rows.ToList(); int n = rows.Count + (Bottom.Count > 0 ? 1 : 0);
         int i = at == null ? 0 : Bottom.Contains(at) ? rows.Count : Math.Max(0, rows.IndexOf(at));
-        i = at == null ? 0 : Mathf.PosMod(i + by, n);
+        int next = at == null ? 0 : Math.Clamp(i + by, 0, n - 1); if (at != null && next == i) return; i = next;
         var to = i == rows.Count ? Bottom[0] : rows[i];
         // From one line of cards to another it goes straight up or down, not to the card chosen there last.
         if (at is CardRow { Quiet: true } from && to is CardRow { Quiet: true } line && from != line) line.Choose(line.Below(from.GlobalPosition.X + from.Place(from.Index).GetCenter().X));

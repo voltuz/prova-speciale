@@ -62,8 +62,8 @@ public sealed record CarStory(string Line, string[] Story, (string year, string 
         ["gta"] = new("The little one that sings",
             [
                 "GTA means Gran Turismo Alleggerita, the lightened one: Giugiaro's coupé for Bertone with a skin of aluminium. In 1968 came a small one for the class up to 1.3 litres. It weighs 760 kg, and each of its four cylinders has two spark plugs.",
-                "This is chassis AR 775403, a works car of Autodelta, the racing department of Alfa Romeo. It was registered in Milan on 17 October 1969 and three weeks later started in the Tour de Corse with number 71, Enrico Pinto and Jacques Santonacci. They retired.",
-                "One historian says it was a prototype there, with a two-litre engine. Here it has the 1.3 it raced with for years afterwards. The car still exists, restored in white and green.",
+                "Autodelta, the racing department of Alfa Romeo, sent chassis AR 775403 to the Tour de Corse in November 1969, Enrico Pinto and Jacques Santonacci at the wheel. They retired. One historian says it had two litres there. Here it has the 1.3 it raced with for years afterwards.",
+                "The body is measured from that car and a red sister. It wears no number, only Alfa red with a white line, the cloverleaf of the racing cars since 1923 and the snake of the Visconti, once lords of Milan.",
             ],
             [
                 ("1969", "Tour de Corse, its first event, retired", "Pinto, Santonacci"), ("1971", "6 Hours of the Nürburgring, first in class", "Larini, Viarreggio, Colzani"), ("1971", "Zandvoort Trophy, sixth overall", "Massimo Larini"),

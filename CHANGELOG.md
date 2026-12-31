@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.29.1 (2026-12-31)
+- **The Alfa Romeo GTA is red now**, plain Alfa red with a white line along each side, the white cloverleaf on the front wings and the white snake of Milan on the bonnet. Numbers and sponsors are gone. Snake, cloverleaf and lettering are traced from a real red Group 2 car, and the bare shell inside is red too.
+- **Its rear window has the right shape:** the lower edge runs almost straight across and turns forward in round corners, as on the real car. Before, it came to a point in the middle. It was measured again on four photos, one of them from above.
+- **Menus stop at their ends:** down on the lowest button and up on the highest do nothing now, instead of jumping to the other end.
+- **Every mode opens on the car card**, no longer on START.
+- **Smarter automatic gears**, above all on gravel. The gearbox went up because the wheels were spinning and straight down again on full throttle, up to forty changes a kilometre. Now it asks what a gear can really put on the road, remembers where one has just spun, keeps its gear in a slide or when you lift in a bend, and goes down for a hairpin on the brakes as before. All five cars change gear less often on gravel, the GTA about five times less.
+
 ## 0.29.0 (2026-12-31)
 - **New car: Alfa Romeo Giulia GTA 1300 Junior, Group 2.** Autodelta's works car with start number 71 from the 1969 Tour de Corse, Enrico Pinto and Jacques Santonacci. Its body is measured from nine photos, of this very car and of another built to the same rules, and from the FIA form.
 - **Shapes:** the stepped nose with the shield, round wings held on by rivets, the rear window that wraps round, the scooped tail. Four extra lamps burn on full beam only.

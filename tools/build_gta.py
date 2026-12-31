@@ -70,8 +70,8 @@ def body():
     # --- Lines that two panels share ---
     ridge = [K.LIP[-1]] + [S.row(0, z) for z in (-.579, -.568, -.553, -.533, -.510, -.483, -.45, -.40, -.34, -.27, -.19, -.10, 0, .10, .20, .30, .40, .50, .60, .70)] + [K.gutter(.785)]
     belt = [K.gutter(.785)] + [S.row(0, z) for z in (.88, .98, 1.10, 1.25, 1.40, 1.55, 1.70, 1.85, 2.00, 2.12, 2.22, 2.32, 2.42, 2.52, 2.62)]; hip = [S.row(0, z) for z in (2.62, 2.70, 2.78, 2.86, 2.93, 3.00, 3.05, 3.09, 3.125, 3.16, 3.187)]
-    screen = [(x, y, K.screen_z(x, y)) for x, y in K.SCREEN]; rear = [(x, y, K.rear_z(x, y)) for x, y in K.REAR]; SL, SU, RL, RU = 5, 10, 4, 9      # where the pillars meet them: lower and upper corner
-    pillar = [K.gutter(z) for z in (.785, .835, .895, .950, .985, 1.015)]; rail = [K.gutter(z) for z in (1.015, 1.05, 1.10, 1.20, 1.32, 1.45, 1.58, 1.70, 1.82, 1.94, 2.04, 2.12)] + [rear[RU]]
+    screen = [(x, y, K.screen_z(x, y)) for x, y in K.SCREEN]; rear = [(x, y, K.rear_z(x, y)) for x, y in K.REAR]; SL, SU, RL, RU = 5, 10, K.REAR_LOW, K.REAR_HIGH      # where the pillars meet them: lower and upper corner
+    pillar = [K.gutter(z) for z in (.785, .835, .895, .950, .985, 1.015)]; rail = [K.gutter(z) for z in (1.015, 1.05, 1.10, 1.20, 1.32, 1.45, 1.58, 1.70, 1.82, 1.94, 2.04, 2.12, 2.18)] + [rear[RU]]
     nose = [(x, y, K.nose_z(x, y)) for x, y in dense(K.NOSE_EDGE, .035)]; chin = [(x, y, K.nose_z(x, y)) for x, y in dense(K.CHIN, .06)]
     nose[0] = K.LIP[-1]; low = [S.row(7, z) for z in (-.400, -.390)]; at_ = lambda L: [S.at(z, y) for z, y in L]
     arch_f, arch_r = at_(dense(K.FRONT_ARCH, .045)), at_(dense(K.REAR_ARCH, .045)); sill = [S.row(7, z) for z in (1.85, 1.70, 1.55, 1.40, 1.25, 1.10, .95, .80, .65, .55)]; under = [S.row(7, z) for z in (3.070, 3.02, 2.95, 2.88, 2.81)]

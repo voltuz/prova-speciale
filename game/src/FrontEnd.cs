@@ -56,7 +56,7 @@ public partial class FrontEnd : MenuBase
     }
     readonly Control _hold = new();
 
-    /// <summary>Shows a screen. The player's last choice is preselected on each. A mode opens on Start, or on the card the player comes back from.</summary>
+    /// <summary>Shows a screen. The player's last choice is preselected on each. A mode opens on the car, or on the card the player comes back from.</summary>
     public void Open(Screen screen, bool returning = false)
     {
         var from = Now; if (from == Screen.Drive) _before = (Track, _car, _tyres); if (screen == Screen.Showroom) _own = (_car, _tyres);

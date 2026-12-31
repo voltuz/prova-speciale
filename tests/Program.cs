@@ -230,6 +230,16 @@ if (args.Contains("--geometry"))
     return 0;
 }
 
+if (args.Contains("--gears"))
+{
+    // How the automatic gearbox behaves on whole stages: "--gears" for all cars, "--gears gta aetorachi Keys" for every change of one drive.
+    int at = Array.IndexOf(args, "--gears"); var cars = new[] { ("stratos", g4), ("delta", delta), ("impreza", impreza), ("106", peugeot), ("gta", gta) }; string one = args.Length > at + 3 ? args[at + 1] : "";
+    var jobs = (from c in cars where one == "" || c.Item1 == one from st in one == "" ? new[] { "aetorachi", "xeropetra", "passo_del_falco" } : [args[at + 2]] from how in Enum.GetValues<StageDrive.Style>() where one == "" || $"{how}" == args[at + 3] select (c, st, how)).ToArray();
+    foreach (var (line, _) in jobs.AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Max(1, Environment.ProcessorCount / 2)).Select(j => { var road = Stage(j.st); var d = new StageDrive(CarSpec.Parse(j.c.Item2, road.File.Surface), road, j.how, one == "" ? 4000 : 1e9f);
+        string all = one == "" ? "" : string.Join("\n", d.Shifts.Select(s => FormattableString.Invariant($"  {s.Time,6:F1} s {road.At(s.Index),5:F0} m  {s.From}-{s.To}  {s.Kmh,4:F0} km/h {s.Rpm,5:F0} rpm  gas {s.Throttle:F1} brake {s.Brake:F1} tail {s.Slide:F0}"))) + "\n";
+        return (FormattableString.Invariant($"{all}{j.c.Item1,-8}{j.st,-16}{j.how,-5} {d.Km:F1} km {d.Time,6:F1} s  {d.Shifts.Count / d.Km,5:F1} changes a km  hunting {d.Hunts,3}  wrong gear {100 * d.Wrong / MathF.Max(d.Pushing, 1),4:F1}% of {d.Pushing:F0} s  lost {d.Lost}"), 0); })) Console.WriteLine(line);
+    return 0;
+}
 if (args.Contains("--trace"))
 {
     void Line(Rig q) => Console.WriteLine(FormattableString.Invariant($"{q.Time,5:F2} v{q.Speed,5:F1} beta{q.Car.SlipAngle*57.3f,6:F1} yaw{q.YawRate,6:F2} steer{q.Car.Wheels[0].Steer*57.3f,6:F1} g{q.Car.Gear} thr{q.Car.Throttle:F1} rpm{q.Car.Rpm,5:F0} clu{q.Car.ClutchGrip:F1} | Fy-slip {q.Car.Wheels[0].SlipY,5:F2} {q.Car.Wheels[1].SlipY,5:F2} {q.Car.Wheels[2].SlipY,5:F2} {q.Car.Wheels[3].SlipY,5:F2} | rear x {q.Car.Wheels[2].SlipX,5:F2} {q.Car.Wheels[3].SlipX,5:F2} | N {q.Car.Wheels[0].Load,5:F0} {q.Car.Wheels[1].Load,5:F0} {q.Car.Wheels[2].Load,5:F0} {q.Car.Wheels[3].Load,5:F0}"));
@@ -289,6 +299,14 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
                     if (how == "floored") seen += $" {name} {s}{way}, {r.Kmh:F0} km/h;";
                 }
         return (bad == "", bad == "" ? "never leaves first before the start:" + seen : bad);
+    }),
+    ("the automatic gearbox does not hunt between gears on gravel, however the throttle is used", () =>
+    {
+        // Before 0.29.1 it went up because the wheels spun and straight down again on full throttle: up to 40 changes a kilometre, most of them taken back at once.
+        var drives = (from c in new[] { ("Stratos", g4), ("Delta", delta), ("Impreza", impreza), ("Peugeot", peugeot), ("GTA", gta) } from st in new[] { "aetorachi", "xeropetra" } from how in Enum.GetValues<StageDrive.Style>() select (c, st, how)).ToArray()
+            .AsParallel().AsOrdered().Select(j => { var road = Stage(j.st); return (j, d: new StageDrive(CarSpec.Parse(j.c.Item2, road.File.Surface), road, j.how, 2500)); }).ToArray();
+        var bad = drives.Where(x => x.d.Hunts > (x.j.how == StageDrive.Style.Keys ? 6 : 2) || x.d.Shifts.Count / x.d.Km > (x.j.how == StageDrive.Style.Keys ? 17 : 12)).Select(x => $"{x.j.c.Item1} {x.j.st} {x.j.how}: {x.d.Shifts.Count} changes, {x.d.Hunts} taken back;").ToArray();
+        return (bad.Length == 0, bad.Length > 0 ? string.Join(" ", bad) : string.Join("; ", drives.GroupBy(x => x.j.c.Item1).Select(g => FormattableString.Invariant($"{g.Key} {g.Sum(x => x.d.Shifts.Count) / g.Sum(x => x.d.Km):F1} changes a km, {g.Sum(x => x.d.Hunts)} of {g.Sum(x => x.d.Shifts.Count)} taken back"))));
     }),
     ("lands a 1.5 m drop at 90 km/h upright", () =>
     {

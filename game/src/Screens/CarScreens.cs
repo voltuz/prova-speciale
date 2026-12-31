@@ -41,8 +41,8 @@ public partial class CarScreen : MenuScreen
         var car = Cars.All[_at]; var spec = _specs[_at]; float a = Fresh, slide = (1 - a) * 16;
         Look.Blend(this, new Rect2(0, H * 0.6f, W, H * 0.4f), new Color(0, 0, 0, 0), new Color(0, 0, 0, 0.7f));
         // Left: number plate, name and how it is built.
-        float left = Mathf.Clamp(W * 0.26f, 226, 280); var box = new Rect2(X0, 70, left, 268); Look.Board(this, box, 0.8f); Look.Plate(this, new Rect2(X0 + 14 - slide, 86, 84, 66), car.Number);
-        Look.Text(this, X0 + 110, 104, car.Maker.ToUpperInvariant(), 12, Look.Gold); Look.Title(this, X0 + 110, 130, car.Name, 26, Look.White with { A = a }); Look.Text(this, X0 + 110, 149, $"{car.Group}, {car.Year}", 12, Look.Soft);
+        float left = Mathf.Clamp(W * 0.26f, 226, 280); var box = new Rect2(X0, 70, left, 268); Look.Board(this, box, 0.8f); float name = X0 + 14; if (car.Number != "") { Look.Plate(this, new Rect2(X0 + 14 - slide, 86, 84, 66), car.Number); name += 96; }
+        Look.Text(this, name, 104, car.Maker.ToUpperInvariant(), 12, Look.Gold); Look.Title(this, name, 130, car.Name, 26, Look.White with { A = a }); Look.Text(this, name, 149, $"{car.Group}, {car.Year}", 12, Look.Soft);
         string full = spec.Name.Replace(car.Maker + " ", ""); Look.Text(this, X0 + 14, 174, full, Look.Fit(Look.Body, full, 13, left - 28), Look.White);
         Chassis(new Rect2(X0 + 22, 190, 62, 132), spec); float x = X0 + 104; Look.Title(this, x, 205, spec.AllWheelDrive ? "ALL-WHEEL DRIVE" : spec.FrontWheelDrive ? "FRONT-WHEEL DRIVE" : "REAR-WHEEL DRIVE", Look.Fit(Look.Head, "FRONT-WHEEL DRIVE", 14, left - 112), Look.White);
         Look.Text(this, x, 220, spec.DrivesFront || spec.Rear!.Solid ? "engine in front" : "engine in the middle", 11, Look.Soft); Gate(new Rect2(x + 4, 240, 74, 62), car); Look.Text(this, x, 324, $"{spec.Gears.Length} gears", 11, Look.Soft);
@@ -133,7 +133,8 @@ public partial class ReadyScreen : MenuScreen
         }
         // The car, on its tyres.
         float foot = card.End.Y - 58; var p = F.Car.Picture; float k = Mathf.Min(Mathf.Min(foot - ly - 6, 108) * p.GetWidth() / p.GetHeight(), w - 124), h = k * p.GetHeight() / p.GetWidth(); DrawTextureRect(p, new Rect2(x + w - k - 6, ly + (foot - ly - h) / 2, k, h), false);
-        Look.Plate(this, new Rect2(x + 16, ly + 8, 58, 44), F.Car.Number); Look.Title(this, x + 16, ly + 74, F.Car.Name, 20, print); Icons.Draw(this, F.Tyres, new(x + 24, ly + 88), 15, pale); Look.Text(this, x + 36, ly + 92, $"{F.Tyres} tyres", 12, pale);
+        float named = ly + 46; if (F.Car.Number != "") { Look.Plate(this, new Rect2(x + 16, ly + 8, 58, 44), F.Car.Number); named += 28; }
+        Look.Title(this, x + 16, named, F.Car.Name, 20, print); Icons.Draw(this, F.Tyres, new(x + 24, named + 14), 15, pale); Look.Text(this, x + 36, named + 18, $"{F.Tyres} tyres", 12, pale);
         DrawRect(new Rect2(x + 16, foot, w - 32, 1.5f), print);
         if (F.Mode == Mode.Free) { Icons.Draw(this, "free", new(x + 30, foot + 28), 26, print); Look.Text(this, x + 52, foot + 32, "No clock, no ghost, no pace notes", 13, print); }
         else { Cell(x + 16, foot + 17, 130, rally ? "Best total" : "Time to beat", _best != null ? StageRun.Format(_best.Time) : "none yet", 22); if (_best != null) Look.Text(this, x, foot + 35, $"{Cars.Of(_best).Name}, {_best.Date:d MMM yyyy}", 12, pale, HorizontalAlignment.Right, w - 16); }

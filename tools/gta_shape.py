@@ -84,14 +84,17 @@ def gutter(z): x, y = gutter_(z); return (x, y, z)
 _base, _top = smooth([(0, (.851, .451)), (.20, (.847, .472)), (.38, (.838, .538)), (.50, (.831, .636)), (.58, (.826, .765)), (.65, (.822, .900))]), smooth([(0, (1.169, .929)), (.18, (1.166, .938)), (.34, (1.154, .962)), (.44, (1.137, .986)), (.50, (1.122, 1.003)), (.65, (1.075, 1.045))])
 def screen_z(x, y): x = abs(x); (a, p), (b, q) = _base(x), _top(x); t = (y - a) / (b - a); return p + (q - p) * t - .016 * 4 * clamp(t) * (1 - clamp(t)) * (1 - min(x / .56, 1) ** 2)
 SCREEN = [(0, .851), (.20, .847), (.38, .838), (.500, .832), (.548, .834), (.572, .846), (.576, .872), (.560, .930), (.534, 1.000), (.507, 1.062), (.484, 1.103), (.452, 1.130), (.400, 1.145), (.300, 1.158), (.160, 1.167), (0, 1.169)]
-_glass, _wrap = smooth([(.70, 2.945), (.787, 2.809), (.86, 2.690), (.96, 2.530), (1.06, 2.378), (1.129, 2.275), (1.16, 2.228)]), smooth([(.78, .320), (.86, .298), (.96, .262), (1.06, .232), (1.13, .215)])
-def rear_z(x, y): return _glass(y) - _wrap(y) * (abs(x) / .55) ** 2.0
-REAR = [(0, .774), (.300, .7735), (.445, .776), (.512, .786), (.549, .811), (.560, .858), (.554, .910), (.539, .968), (.517, 1.027), (.487, 1.073), (.442, 1.102), (.362, 1.121), (.220, 1.134), (0, 1.140)]
+# The rear window is nearly straight across and turns forward only near its sides: _bend. Measured on four photos at once, one of them from above, to 2 mm (reference/gta/tests/rear_window.py).
+_glass, _wrap = smooth([(.70, 2.935), (.760, 2.842), (.782, 2.808), (.86, 2.687), (.96, 2.535), (1.06, 2.388), (1.132, 2.280), (1.145, 2.261)]), smooth([(.77, .194), (.85, .236), (.95, .256), (1.05, .225), (1.10, .178), (1.14, .117)])
+_bend_ = smooth([(0, 0), (.10, .019), (.20, .077), (.30, .173), (.38, .307), (.45, .497), (.50, .687), (.55, 1.0), (.58, 1.33)])
+def rear_z(x, y): return _glass(y) - _wrap(y) * _bend_(abs(x))
+REAR = [(0, .772), (.100, .7715), (.200, .770), (.290, .768), (.370, .767), (.440, .768), (.500, .772), (.540, .780), (.560, .796), (.566, .820), (.564, .850), (.557, .885), (.546, .925), (.534, .970), (.521, 1.016), (.505, 1.054), (.479, 1.085), (.442, 1.103), (.362, 1.120), (.220, 1.134), (.110, 1.139), (0, 1.141)]
+REAR_LOW, REAR_HIGH = 8, 16              # its two corners: where deck and pillar, and pillar and roof meet
 def cabin_x(z, y):
     """Distance from the middle of the car above the ridge: nearly flat and leaning in at the windows; the rear pillar flows out into the wing."""
-    bx, by, _ = SIDE.row(0, z); dx, dy = gutter_(min(z, 2.19)); t = (y - by) / max(dy - by, 1e-4); k = clamp((z - 2.19) / .40); a = bx + (dx - bx) * t + .009 * 4 * clamp(t) * (1 - clamp(t)) * clamp((dy - by) / .3)
-    if k <= 0: return a
-    t = clamp((y - by) / .30); return bx + (.483 - bx) * t - .020 * k * math.sin(math.pi * min(t * 1.6, 1)) + .009 * 4 * t * (1 - t) * (1 - k)
+    bx, by, _ = SIDE.row(0, z); dx, dy = gutter_(min(z, 2.19)); t = (y - by) / max(dy - by, 1e-4); a = bx + (dx - bx) * t + .009 * 4 * clamp(t) * (1 - clamp(t)) * clamp((dy - by) / .3)
+    if z <= 2.19: return a
+    t = clamp((y - by) / .30); return bx + (.483 - bx) * t + .009 * 4 * t * (1 - t)
 ROOF_MID = smooth([(.929, 1.169), (.960, 1.1755), (1.02, 1.183), (1.12, 1.1895), (1.28, 1.194), (1.45, 1.195), (1.65, 1.1895), (1.85, 1.178), (2.05, 1.161), (2.20, 1.146), (2.258, 1.140)])
 def roof_y(x, z): m = ROOF_MID(z); e = gutter_(min(max(z, 1.03), 2.19))[1] if z > 1.03 else m - .048 - (z - .929) * .12; return m + (e - m) * min(abs(x) / .520, 1) ** 2.7
 
