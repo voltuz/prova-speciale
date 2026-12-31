@@ -54,6 +54,10 @@ public sealed class CarSpec
     public float CamberLoss { get; set; }
     public float GripFront { get; set; }
     public float GripRear { get; set; }
+    /// <summary>How much harder the front and the rear tyres hold sideways than lengthwise. 1 and 1 is what the rest of the file stands for; more is not
+    /// realistic but wanted: the car follows the steering more willingly, and pushes on less if the front has a little more of it than the rear. Brakes,
+    /// their balance and the pull of driven wheels stay as they are.</summary>
+    public float[] SideGrip { get; set; } = [1, 1];
     /// <summary>How much stiffer sideways the rear axle is than the front one apart from the width and load of its tyres, which are worked
     /// out and must not be counted here again: mostly the give in rack, column and joints, which only the front has.</summary>
     public float StiffRear { get; set; }
@@ -194,6 +198,7 @@ public sealed class CarSpec
         if (spec.FrontShare is < 0 or > 1 || spec.FrontWheelDrive && spec.CentrePreload + spec.CentreViscous + spec.DiffPreload + spec.DiffLock > 0)
             throw new InvalidDataException($"Car file '{spec.Name}': with front-wheel drive nothing may hold the rear wheels together or to the front ones");
         if (spec.AntiLag > 0 && (!spec.Turbo || spec.AntiLagRpm <= 0)) throw new InvalidDataException($"Car file '{spec.Name}': anti-lag needs a turbo and antiLagRpm");
+        if (spec.SideGrip.Length != 2) throw new InvalidDataException($"Car file '{spec.Name}': sideGrip needs two values, front and rear");
         if (spec.GearTeeth.Length != spec.Gears.Length) throw new InvalidDataException($"Car file '{spec.Name}' needs one gearTeeth value per gear");
         if (spec.Front == null || spec.Rear == null) throw new InvalidDataException($"Car file '{spec.Name}' needs the pivots of both axles, front and rear");
         spec.PeakTorque = spec.Torque.Max(t => t[1]);

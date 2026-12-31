@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.0 (2026-12-31)
+- **Finish line:** you have to cross it now, between the two posts of the gate. Before, driving past beside it counted too. If you miss it, the clock runs on and a line on screen tells you; go back, or reset the car, which puts it just before the line.
+- **Less understeer:** every car turns in more willingly, by about 5 to 11% at 50 km/h, and holds a tighter line in fast bends. Braking, brake balance and traction are as before.
+- **More grip on grass:** about 20% more with both tyres, so running wide costs less. The road still grips clearly better.
+- These two changes to the handling give up a little realism on purpose. Your saved times and ghosts stay, but should be easier to beat now.
+
 ## 0.27.1 (2026-12-31)
 - **Updates for everyone:** the game finds and fetches new versions by itself on any PC, without a GitHub account or any other program. It checks every download before using it, as before.
 - If you have an older version and updating doesn't work, download this one by hand once. From then on it goes by itself.

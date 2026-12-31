@@ -189,6 +189,25 @@ if (args.Contains("--brake"))
     return 0;
 }
 
+if (args.Contains("--turn"))
+{
+    // How willingly the car turns: at the limit, with full gamepad steering at three speeds, and what the tail does when the driver lifts off or floors it.
+    foreach (var surf in new[] { Surface.Tarmac, Surface.Gravel })
+    {
+        var (g, push) = Skidpad(surf); var line = new List<string>();
+        foreach (float kmh in new[] { 50f, 80f, 120f })
+            {
+                // Heading after one and two seconds of full steering at a steady throttle, and the radius from there on.
+                var r = new Rig(G4(surf), Flat(surf), kmh / 3.6f); r.Car.RequestGear(kmh < 60 ? 2 : kmh < 100 ? 3 : 4); r.Run(0.5f, q => Straight(q, 0.2f)); var f = new SteeringFilter(); float turn = 0, one = 0, way = 0, last = 0, slide = 0;
+                r.Run(2, q => { turn += q.YawRate * Rig.Dt; if (q.Time < 1.5f) one = turn; else { way += q.Speed * Rig.Dt; last += q.YawRate * Rig.Dt; } slide = MathF.Max(slide, MathF.Abs(q.Car.SlipAngle) * 57.3f); return new CarInput { Throttle = Math.Clamp((kmh / 3.6f - q.Speed) * 0.4f + 0.2f, 0, 0.6f), Steer = f.Update(Rig.Dt, 1, false, q.Car) }; });
+                line.Add(FormattableString.Invariant($"{kmh:F0} km/h {one * 57.3f:F0} deg in 1 s, {turn * 57.3f:F0} in 2, radius {way / last:F1} m, tail {slide:F0}"));
+            }
+        float Tail(float throttle) { var r = new Rig(G4(surf), Flat(surf), 22); r.Car.RequestGear(3); r.Run(1.5f, _ => new CarInput { Throttle = 0.3f, Steer = 0.09f }); float m = 0; r.Run(2.5f, q => { m = MathF.Max(m, MathF.Abs(q.Car.SlipAngle) * 57.3f); return new CarInput { Throttle = throttle, Steer = 0.09f }; }); return m; }
+        Console.WriteLine(FormattableString.Invariant($"{surf,-6} circle {g:F2} g, front minus rear slip {push:F2} | {string.Join(" | ", line)} | tail out {Tail(0):F0} deg lifting off, {Tail(1):F0} floored"));
+    }
+    return 0;
+}
+
 if (args.Contains("--geometry"))
 {
     // What the pivots in the car file make of the wheels: over the travel, then over the steering.
@@ -413,7 +432,7 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
             var t = new Rig(CarSpec.Parse(car, "tarmac"), Flat(Surface.Grass), 80 / 3.6f); t.Car.RequestGear(3); float slide = 0;
             float Heading() => MathF.Atan2(t.S.Velocity.X, -t.S.Velocity.Z); CarInput Bend(Rig q) { slide = MathF.Max(slide, MathF.Abs(q.Car.SlipAngle) * 57.3f); return new CarInput { Steer = 0.1f }; } // off the throttle, where the tail is lightest
             t.Run(1, q => Straight(q, 0.2f)); t.Run(0.5f, Bend); float from = Heading(); t.Run(1, Bend); float turn = (Heading() - from) * t.Speed / 9.81f;
-            ok &= grass > road * 1.6f && grass > block && grass < 45 && turn is > 0.42f and < 0.6f && slide < (car == g4 ? 16 : 12) && go.Time < (car == peugeot ? 12.5f : 8.5f); // front-wheel drive takes the weight off the wheels that pull
+            ok &= grass > road * 1.6f && grass > block && grass < 38 && turn is > 0.52f and < 0.68f && slide < (car == g4 ? 16 : 12) && go.Time < (car == peugeot ? 12.5f : 8.5f); // front-wheel drive takes the weight off the wheels that pull
             text.Add($"{name}: from 80 in {grass:F0} m (road {road:F0}, gravel tyres {block:F0}), turns {turn:F2} g with the tail {slide:F0} deg out, 0-50 in {go.Time:F1} s");
         }
         return (ok, string.Join("; ", text));
@@ -731,6 +750,19 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         k.Run(5, q => { float y = MathF.Abs(q.YawRate); if (q.Time < 2) early = MathF.Max(early, y); if (q.Time > 4) late = MathF.Max(late, y); return new CarInput { Throttle = 0.6f, Steer = q.Time is > 1f and < 1.2f ? 0.03f : 0 }; });
         return (t / dt is > 0.85f and < 1.03f && g / dg is > 0.85f and < 1.05f && bt > 0 && bg > 0 && early > 0.05f && late < early * 0.1f, $"tarmac {t:F2} g against {dt:F2} for the Delta, gravel {g:F2} against {dg:F2}; circle {st:F2} g (Stratos {a:F2}) and {sg:F2}, front minus rear slip {bt:F2} and {bg:F2}; yaw {early:F2} then {late:F4} rad/s");
     }),
+    ("every car turns in a little harder than the real figures alone would have it, and brakes and pulls exactly as before", () =>
+    {
+        bool ok = true; var text = new List<string>();
+        foreach (var (name, car) in new[] { ("Stratos", g4), ("Delta", delta), ("Impreza", impreza), ("Peugeot", peugeot) })
+            foreach (var s in new[] { Surface.Tarmac, Surface.Gravel })
+            {
+                CarSpec Spec(bool real) { var spec = G4(s, car); if (real) spec.SideGrip = [1, 1]; return spec; }
+                float Turn(bool real) { var r = new Rig(Spec(real), Flat(s), 14); r.Car.RequestGear(2); r.Run(0.5f, q => Straight(q, 0.2f)); var f = new SteeringFilter(); float turn = 0; r.Run(1.5f, q => { turn += q.YawRate * Rig.Dt; return new CarInput { Throttle = Math.Clamp((14 - q.Speed) * 0.4f + 0.2f, 0, 0.6f), Steer = f.Update(Rig.Dt, 1, false, q.Car) }; }); return turn; }
+                float Line(bool real) { var r = new Rig(Spec(real), Flat(s)); r.Run(4, _ => new CarInput { Throttle = 1 }); r.Run(2, _ => new CarInput { Brake = 1 }); return -r.S.Position.Z; }
+                float more = Turn(false) / Turn(true), way = MathF.Abs(Line(false) / Line(true) - 1); ok &= more is > 1.03f and < 1.15f && way < 0.01f; text.Add($"{name} {s} {100 * (more - 1):F0}%");
+            }
+        return (ok, "turned after 1.5 s of full steering at 50 km/h, more by " + string.Join(", ", text));
+    }),
     ("Peugeot sound: an even four that follows the revs, drier than the turbos and as loud as the others, crackles on lifting, and it never breaks", () =>
     {
         const int Fs = 44100, N = 16384; var l = new float[N]; var r = new float[N]; bool ok = true; var text = new List<string>();
@@ -800,6 +832,16 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         }
         double ms = sw.Elapsed.TotalMilliseconds; return (sane && ms < 3000, $"10 s of sound in {ms:F0} ms");
     }),
+    ("the finish counts only between its posts and forward", () => EachStage(name =>
+    {
+        var r = Stage(name); int g = r.FinishIndex; float post = r.Width[g] / 2 + StageRoute.GatePost; var d = r.Dir[g];
+        Vector3 At(float along, float side) => new(r.Pos[g].X + d.X * along - d.Y * side, r.Pos[g].Y, r.Pos[g].Z + d.Y * along + d.X * side);
+        bool inside = new[] { -post + 0.1f, 0, post - 0.1f }.All(s => r.Through(g, At(-0.1f, s), At(0.1f, s))), beside = new[] { -40, -post - 0.1f, post + 0.1f, 40 }.Any(s => r.Through(g, At(-0.1f, s), At(0.1f, s)));
+        bool other = r.Through(g, At(0.1f, 0), At(-0.1f, 0)) || r.Through(g, At(-0.3f, 0), At(-0.1f, 0)) || r.Through(g, At(0.1f, 0), At(0.3f, 0));
+        // Driven slowly down the middle it counts exactly once.
+        int count = 0; for (int i = g - 20; i < g + 20; i++) for (int k = 0; k < 10; k++) if (r.Through(g, Vector3.Lerp(r.Pos[i], r.Pos[i + 1], k / 10f), Vector3.Lerp(r.Pos[i], r.Pos[i + 1], (k + 1) / 10f))) count++;
+        return (inside && !beside && !other && count == 1, $"{2 * post:F1} m wide");
+    })),
     ("every stage is a sound road", () => EachStage(name =>
     {
         var r = Stage(name); float close = 1e9f, steep = 0;

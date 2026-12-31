@@ -345,7 +345,7 @@ public partial class Main : Node3D
     void ResetToRoad()
     {
         if (_run is { State: not StageRun.Phase.Running }) { if (_rally == null) Restart(); return; } // at the finish, R starts again
-        _car.Teleport(_world.ResetPose(_car.GlobalPosition));
+        _car.Teleport(_run?.ResetPose ?? _world.ResetPose(_car.GlobalPosition));
         _camera.CallDeferred(CarCamera.MethodName.Snap);
     }
 

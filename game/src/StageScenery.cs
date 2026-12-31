@@ -521,7 +521,7 @@ public partial class StageWorld
         void Gantry(int i, string tex, Color col)
         {
             if (Greece) tex += "_gr";
-            float w = Half(i) + 1.1f; Vector3 a = Foot(i, -w), b = Foot(i, w); float y = P(i, 0).Y + 4.6f;
+            float w = Half(i) + StageRoute.GatePost; Vector3 a = Foot(i, -w), b = Foot(i, w); float y = P(i, 0).Y + 4.6f;
             foreach (var p in new[] { a, b }) { legs.Box(new Transform3D(Along(i), p with { Y = (p.Y + y) / 2 }), new(0.22f, y - p.Y + 1, 0.22f), col); Block(new Transform3D(Along(i), p + Vector3.Up * 2), new BoxShape3D { Size = new(0.25f, 5, 0.25f) }); }
             if (!pictures.TryGetValue(tex, out var m)) pictures[tex] = m = new MeshBuffer();
             Vector3 l = a with { Y = y - 0.5f }, r = b with { Y = y - 0.5f }, u = Vector3.Up * 1.0f; for (int k = 0; k <= 12; k++) _screens.Add(new(l.Lerp(r, k / 12f), 0.4f, -0.1f, 1.1f)); m.Quad(l, r, l + u, r + u, Colors.White, Toward(i)); m.Quad(r, l, r + u, l + u, Colors.White, -Toward(i));

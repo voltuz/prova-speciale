@@ -94,6 +94,8 @@
   // One complete setup per surface, as for the other cars. All grip, spring and damper values are [E].
   // Brakes, Nm per wheel: front wheels lock just before the rears. Discs and calipers [W]: tarmac 368 mm with six pistons and 310 mm with
   // four, gravel 316 mm; the balance is set from the cabin ("brake preload" knobs on its dash).
+  // [G] = for the game, by the player's wish and not realistic: sideGrip, how much harder the tyres hold sideways than "grip" says, so that the
+  // car turns in more, and "grass" in "grip", 0.62 and 0.66 where 0.52 and 0.55 were the estimates.
   "setups": {
     "tarmac": {
       "tyre": "Tarmac",
@@ -101,7 +103,8 @@
       "wheelRadius": 0.325,                      // [W] 650 mm, written on the tyre in evo's photo
       "wheelInertia": 1.40, "relaxX": 0.10, "relaxY": 0.24,
       "gripFront": 1.04, "gripRear": 1.04, "stiffRear": 1.20,
-      "grip": { "tarmac": [1.27, 0.10, 0.13, 0.80], "gravel": [0.58, 0.20, 0.22, 0.86], "grass": [0.52, 0.16, 0.18, 0.90] },
+      "sideGrip": [1.08, 1.06],                  // [G] front, rear
+      "grip": { "tarmac": [1.27, 0.10, 0.13, 0.80], "gravel": [0.58, 0.20, 0.22, 0.86], "grass": [0.62, 0.16, 0.18, 0.90] },
       "camberThrust": 0.10, "camberBest": 3.0, "camberLoss": 0.22,
       "camberFront": -2.6, "camberRear": -1.8, "toeFront": 0.0, "toeRear": 0.12,
       "rideHeight": 0.0, "bumpTravel": 0.08, "droopTravel": 0.08,
@@ -116,7 +119,8 @@
       "wheelRadius": 0.325,                      // [W] follows from that size
       "wheelInertia": 1.55, "relaxX": 0.18, "relaxY": 0.37,
       "gripFront": 1.03, "gripRear": 1.03, "stiffRear": 1.20,
-      "grip": { "tarmac": [0.96, 0.13, 0.17, 0.84], "gravel": [0.79, 0.22, 0.24, 0.94], "grass": [0.55, 0.22, 0.25, 0.90] },
+      "sideGrip": [1.07, 1.065],                  // [G] front, rear
+      "grip": { "tarmac": [0.96, 0.13, 0.17, 0.84], "gravel": [0.79, 0.22, 0.24, 0.94], "grass": [0.66, 0.22, 0.25, 0.90] },
       "camberThrust": 0.08, "camberBest": 2.0, "camberLoss": 0.18,
       "camberFront": -1.2, "camberRear": -1.0, "toeFront": 0.0, "toeRear": 0.10,
       "hubDrop": 0.040,                          // [E] as on the Delta

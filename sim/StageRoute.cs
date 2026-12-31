@@ -348,6 +348,16 @@ public sealed class StageRoute
         return hint >= 0 && d2 > 900 ? Nearest(x, z) : best;
     }
 
+    /// <summary>How far beside the road the posts of the gates over start, splits and finish stand, metres.</summary>
+    public const float GatePost = 1.1f;
+    /// <summary>Whether a point that moved from one place to another went through the gate at a sample: forward, and between its posts.</summary>
+    public bool Through(int gate, Vector3 from, Vector3 to)
+    {
+        float Along(Vector3 p) => (p.X - Pos[gate].X) * Dir[gate].X + (p.Z - Pos[gate].Z) * Dir[gate].Y;
+        float before = Along(from), after = Along(to); if (before >= 0 || after < 0) return false;
+        var at = Vector3.Lerp(from, to, before / (before - after)); return MathF.Abs(Side(gate, at.X, at.Z)) < Width[gate] / 2 + GatePost;
+    }
+
     /// <summary>Sideways offset of a point from the centre line at a sample, + = right.</summary>
     public float Side(int i, float x, float z) => (x - Pos[i].X) * -Dir[i].Y + (z - Pos[i].Z) * Dir[i].X;
 }

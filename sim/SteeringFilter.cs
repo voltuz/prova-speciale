@@ -26,7 +26,7 @@ public sealed class SteeringFilter
             // leave a useful slide alone and only catch what goes beyond it.
             float want = MathF.Abs(input);
             float slide = Beyond(car.SlipAngle, want * 0.20f);
-            float yaw = Beyond(car.YawRate, want * (surface.Mu * 9.81f / v + 0.35f));
+            float yaw = Beyond(car.YawRate, want * (surface.Mu * car.Spec.SideGrip[1] * 9.81f / v + 0.35f));
             counter = (slide - 0.22f * yaw) * Help * Math.Clamp((v - 5) / 6, 0, 1);
         }
 

@@ -51,6 +51,7 @@ public partial class StageRun : Node
     /// <summary>Tape time at which the finish was crossed.</summary>
     public float FinishedAt { get; private set; }
     int _tick; float _stood;
+    Vector3? _nose, _tail; // where the two ends of the car were a tick ago
 
     /// <summary>Records from before the start until the car has stopped after the finish.</summary>
     void Film(float dt)
@@ -101,7 +102,7 @@ public partial class StageRun : Node
         NewBest = false;
         Splits.Clear();
         _track.Clear(); Tape.Clear(); _tick = 0; _stood = 0; _filmedAt = Hour; Sky.Set(Hour);
-        _index = World.Route.StartIndex;
+        _index = World.Route.StartIndex; _nose = _tail = null;
         Car.Teleport(World.StartPose);
         World.Daring?.Restart();
         _abs = _traction = _stability = 0; _auto = false;
@@ -170,8 +171,23 @@ public partial class StageRun : Node
         var marks = World.Route.File.Splits;
         if (Splits.Count < marks.Length && Distance >= marks[Splits.Count])
             Splits.Add(Clock); // shown in the results only: the player finds times on screen distracting while driving
-        if (Splits.Count == marks.Length && _index >= World.Route.FinishIndex) Finish();
+        // Only the line itself counts, between the posts and forward, with whichever end of the car gets there first.
+        var body = Car.Info.Boxes[0]; var basis = Car.GlobalBasis; bool nose = Through(ref _nose, p + basis.Z * (body.back - body.size.Z / 2)), tail = Through(ref _tail, p + basis.Z * (body.back + body.size.Z / 2));
+        if (Splits.Count == marks.Length && (nose || tail)) Finish();
+        else if (Missed) Hud.Say("You drove past the finish line, not across it. Go back, or press {Reset car}.", 0.3);
     }
+
+    bool Through(ref Vector3? was, Vector3 now)
+    {
+        var from = was ?? now; was = now;
+        return from.DistanceSquaredTo(now) < 9 && World.Route.Through(World.Route.FinishIndex, new(from.X, from.Y, from.Z), new(now.X, now.Y, now.Z)); // further is a jump to another place, not driving
+    }
+
+    /// <summary>The car is beyond the finish, but came there beside the line. The clock runs on.</summary>
+    public bool Missed => State == Phase.Running && _index > World.Route.FinishIndex + 1;
+
+    /// <summary>Where the car is put back on the road. Never beyond the finish line, which still has to be crossed.</summary>
+    public Transform3D ResetPose => World.PoseAt(Math.Min(World.Route.Nearest(Car.GlobalPosition.X, Car.GlobalPosition.Z), World.Route.FinishIndex - 10));
 
     void Finish()
     {

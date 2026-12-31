@@ -257,7 +257,7 @@ public sealed class Vehicle
         _stabilityGain = MathF.Min(1, _stabilityGain + 2.5f * dt);
         if (Assists.Stability > 0 && GroundedWheels >= 3 && ForwardSpeed > 4)
         {
-            float a = Assists.Stability, limit = Spec.On(Wheels[2].Surface).Mu * Gravity / ForwardSpeed;
+            float a = Assists.Stability, limit = Spec.On(Wheels[2].Surface).Mu * Spec.SideGrip[1] * Gravity / ForwardSpeed;
             float want = Math.Clamp(ForwardSpeed * MathF.Tan(input.Steer) / Spec.Wheelbase, -limit, limit);
             float free = 0.42f - 0.32f * a; // slide it leaves alone: about 18 degrees on low, 6 on full
             float slide = MathF.Sign(SlipAngle) * MathF.Max(0, MathF.Abs(SlipAngle) - free);
@@ -690,6 +690,7 @@ public sealed class Vehicle
         // Leaning a little into the bend keeps the whole tread on the road; braking and accelerating want the wheel upright.
         float sideways = len > 1e-4f ? y * y / (len * len) : 0, best = Spec.CamberBest * MathF.PI / 180, off = w.Lean * MathF.Sign(y) - best;
         mu *= 1 - MathF.Min(0.3f, Spec.CamberLoss * 32.8f * firm * (sideways * off * off + (1 - sideways) * 0.5f * w.Lean * w.Lean));
+        mu *= 1 + (Spec.SideGrip[w.Front ? 0 : 1] - 1) * sideways;
         // curve(len)/len, with curve(1) = 1 at the peak, then easing down to the sliding share
         float bell = 2 / (1 + len * len);
         float g = len <= 1 ? bell : (p.Slide + (1 - p.Slide) * bell * len) / len;

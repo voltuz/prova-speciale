@@ -63,12 +63,29 @@ public partial class MenuCheck : Node
     /// <summary>Pulls the handbrake on the start line until the countdown begins.</summary>
     async Task Begin() { if (Current!.Run!.State != StageRun.Phase.Waiting) return; Hold(Godot.Key.Space, true); await Wait(0.8); Hold(Godot.Key.Space, false); if (Current.Run.State != StageRun.Phase.Countdown) Expect(false, $"the handbrake starts no countdown, still {Current.Run.State}"); }
 
+    /// <summary>Beside the posts on either side, and backwards through them, the finish doesn't count. Resetting puts the car before the line.</summary>
+    async Task PastTheFinish()
+    {
+        var run = Current!.Run!; var car = Current.Car; var route = run.World.Route; int line = route.FinishIndex; string bad = "";
+        await Begin(); for (int i = 0; i < 160 && run.State == StageRun.Phase.Countdown; i++) await Wait(0.05);
+        foreach (int side in new[] { -1, 1 })
+        {
+            car.Teleport(run.World.PoseAt(line - 30)); await Wait(0.2); // so that every split is counted
+            var beside = run.World.PoseAt(line - 4); beside.Origin += beside.Basis.X * side * (route.Width[line] / 2 + StageRoute.GatePost + 2) + Vector3.Up * 3; // over whatever stands there
+            car.Teleport(beside, 30); await Wait(0.5); var at = car.GlobalPosition; float over = (at.X - route.Pos[line].X) * route.Dir[line].X + (at.Z - route.Pos[line].Z) * route.Dir[line].Y;
+            if (run.State != StageRun.Phase.Running || !run.Missed || over < 4) bad += $" {(side < 0 ? "left" : "right")}: {run.State}, {over:F0} m past, missed {run.Missed};";
+        }
+        var back = run.World.PoseAt(line + 6); back.Basis = back.Basis.Rotated(Vector3.Up, Mathf.Pi); car.Teleport(back, 15); await Wait(1.2); if (run.State != StageRun.Phase.Running || run.Missed) bad += $" backwards: {run.State}, missed {run.Missed};";
+        car.Teleport(run.World.PoseAt(line + 20)); await Wait(0.3); await Key(Godot.Key.R); await Wait(0.3); int put = route.Nearest(car.GlobalPosition.X, car.GlobalPosition.Z); if (put >= line - 5 || run.Missed) bad += $" reset to {(put - line) * StageRoute.Step:F0} m from the line;";
+        Expect(bad == "", bad == "" ? "the finish counts only when the line is crossed: not beside the posts, not from behind; reset puts the car before it" : "the finish line:" + bad);
+    }
+
     /// <summary>Sets the car down shortly before the finish at speed. Returns once the finish panel can be used.</summary>
     async Task DriveToFinish()
     {
         var run = Current!.Run!; var car = Current.Car;
         await Begin(); for (int i = 0; i < 160 && run.State == StageRun.Phase.Countdown; i++) await Wait(0.05);
-        car.Teleport(run.World.PoseAt(run.World.Route.FinishIndex - 30), 30);
+        car.Teleport(run.World.PoseAt(run.World.Route.FinishIndex - 10), 30); // nobody steers, so from further away it would miss the line in a bend
         float before = 0, after = 0; int calm = 0; // the force on the player's steering wheel, before and after the finish
         for (int i = 0; i < 900 && Current.Finish == null; i++) { await Frames(1); float f = Mathf.Abs(ForceFeedback.Shared.Force); if (run.State == StageRun.Phase.Finished) { if (++calm > 24) after = Mathf.Max(after, f); } else before = Mathf.Max(before, f); }
         for (int i = 0; i < 20; i++) { await Wait(0.05); after = Mathf.Max(after, Mathf.Abs(ForceFeedback.Shared.Force)); }
@@ -291,6 +308,7 @@ public partial class MenuCheck : Node
             Hold(Godot.Key.Up, false); set.AutoGears = byItself; Expect(counted > 3 && others == 0 && revved > Current.Car.Sim.Spec.ShiftUpRpm, $"with the throttle down for {counted:F1} s of countdown the gearbox stays in first, at up to {revved:F0} rpm; {others} frames in another gear");
             go.Restart(); set.AutoClutch = true; await Turn(0); set.Bindings[Controls.Wheel] = []; Binding.PretendWheel = null;
         }
+        await PastTheFinish();
         await DriveToFinish();
         var end = Current.Finish; var run = Current.Run!;
         Expect(end != null && run.Place == 1 && run.NewBest && end.Board.Shown == 2 && Boards.Stage(falco).List is [{ Tyres: "gravel", Abs: > 0.6f, Hour: 21 }, { Time: 171.25f, Hour: null }], $"the finish shows place {run.Place} of {end?.Board.Shown}, saved with its tyres and helps");
