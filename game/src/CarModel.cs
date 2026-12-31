@@ -13,16 +13,16 @@ public partial class CarModel : Node3D
         ["lining"] = new("5a5856"), ["dash"] = new("77746f"), ["pad"] = new("413f3e"), ["cloth"] = new("4d4b52"), ["belt"] = new("ff3226"),
         ["alu"] = new("e4e2dc"), ["white"] = new("fff9e8"), ["tape"] = new("8f979c"), ["tube"] = new("66645f"), ["floor"] = new("3b3937"), ["switch"] = new("26252a"),
         ["rim"] = new("f2c21e"), ["flap"] = new("b5b5aa"), ["seam"] = new("4a4a4a"), ["tyre"] = new("1d1d20"), ["fan"] = new("131316"), ["gold"] = new("d8ac3a"),
-        ["lens"] = new("d6dee2"), ["taillens"] = new("a01c14"),
+        ["lens"] = new("d6dee2"), ["spot"] = new("d6dee2"), ["wood"] = new("4a281a"), ["taillens"] = new("a01c14"),
     };
     readonly ShaderMaterial _tail = Textures.Material(Palette["red"]), _lamp = Textures.Material(Palette["lamp"]);
-    readonly ShaderMaterial _lens, _tailLens; // lamps with a picture of their glass, from the livery
+    readonly ShaderMaterial _lens, _tailLens, _spot; // lamps with a picture of their glass, from the livery
 
     public CarModel(CarInfo car, CarSpec spec)
     {
-        var livery = GD.Load<Texture2D>($"res://models/{car.Livery}.png"); _lens = Textures.Material(Colors.White, livery); _tailLens = Textures.Material(Colors.White, livery);
+        var livery = GD.Load<Texture2D>($"res://models/{car.Livery}.png"); _lens = Textures.Material(Colors.White, livery); _tailLens = Textures.Material(Colors.White, livery); _spot = Textures.Material(Colors.White, livery); _spot.SetShaderParameter("shine_until", 0.5f);
         var flap = Textures.Flap(car.Flaps.Colour);
-        var body = Load(car, car.Body, new() { ["red"] = _tail, ["lamp"] = _lamp, ["lens"] = _lens, ["taillens"] = _tailLens, ["paint"] = Textures.Paint(Palette["paint"], livery), ["flap"] = flap });
+        var body = Load(car, car.Body, new() { ["red"] = _tail, ["lamp"] = _lamp, ["lens"] = _lens, ["taillens"] = _tailLens, ["spot"] = _spot, ["paint"] = Textures.Paint(Palette["paint"], livery), ["flap"] = flap });
         body.Position = Origin(spec);
         AddChild(body);
         foreach (var mi in body.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
@@ -66,6 +66,7 @@ public partial class CarModel : Node3D
         _tail.SetShaderParameter("tint", brake ? new Color(2.6f, 0.35f, 0.2f) : on ? new Color(1.3f, 0.16f, 0.1f) : Palette["red"]); _tail.SetShaderParameter("shine", !on ? 0 : brake ? 0.8f : 0.35f);
         _lamp.SetShaderParameter("shine", on ? 2.5f : 0);
         _lens.SetShaderParameter("shine", on ? 2.6f : 0); _lens.SetShaderParameter("tint", on ? new Color(1.25f, 1.15f, 0.9f) : Colors.White);
+        _spot.SetShaderParameter("shine", mode == 2 ? 2.6f : 0); _spot.SetShaderParameter("tint", mode == 2 ? new Color(1.25f, 1.15f, 0.9f) : Colors.White);
         _tailLens.SetShaderParameter("shine", brake ? 1.1f : on ? 0.4f : 0); _tailLens.SetShaderParameter("tint", brake ? new Color(1.7f, 0.75f, 0.5f) : on ? new Color(1.2f, 0.65f, 0.5f) : Colors.White);
     }
 

@@ -18,6 +18,11 @@ public sealed class AxleSpec
     public float[][] Strut { get; set; } = [];
     /// <summary>The track rod of a steered axle, as a link. The rack moves its inner end sideways.</summary>
     public float[][] Tie { get; set; } = [];
+    /// <summary>For a live axle, one stiff beam from wheel to wheel: [height of the guide in the middle that holds it sideways, distance of the
+    /// springs from the middle]. Links then holds only its two rods lengthwise, the lower one first; a guide in the middle counts as one. Empty for
+    /// independent wheels.</summary>
+    public float[] Beam { get; set; } = [];
+    public bool Solid => Beam.Length == 2;
 }
 
 /// <summary>Where a wheel stands and how it moves, seen from the car. Sideways is outwards, so it holds for both sides.</summary>
@@ -57,7 +62,7 @@ public sealed class Suspension
     public static Suspension Of(AxleSpec axle, string name, float halfTrack, float radius, float rideHeight, float droop, float bump, float maxSteer, float camber, float toe, float hubDrop)
     {
         // The same car is built many times over, and the table never changes.
-        var numbers = axle.Links.SelectMany(l => l).Concat(axle.Strut).Concat(axle.Tie).SelectMany(p => p).Concat([axle.Hub, axle.Links.Length, axle.Strut.Length, axle.Tie.Length, halfTrack, radius, rideHeight, droop, bump, maxSteer, camber, toe, hubDrop]);
+        var numbers = axle.Links.SelectMany(l => l).Concat(axle.Strut).Concat(axle.Tie).SelectMany(p => p).Concat(axle.Beam).Concat([axle.Hub, axle.Links.Length, axle.Beam.Length, axle.Strut.Length, axle.Tie.Length, halfTrack, radius, rideHeight, droop, bump, maxSteer, camber, toe, hubDrop]);
         string key = string.Join(' ', numbers.Select(v => v.ToString("R", CultureInfo.InvariantCulture)));
         return Known.GetOrAdd(key, _ => new Suspension(axle, name, halfTrack, radius, rideHeight, droop, bump, maxSteer, camber, toe, hubDrop));
     }
@@ -65,6 +70,10 @@ public sealed class Suspension
     Suspension(AxleSpec axle, string name, float halfTrack, float radius, float rideHeight, float droop, float bump, float maxSteer, float camber, float toe, float hubDrop)
     {
         bool steers = maxSteer > 0;
+        if (axle.Beam.Length is not (0 or 2)) throw new InvalidDataException($"{name}: a beam needs two numbers, the height of its guide and the distance of its springs from the middle");
+        // Going straight up, a beam keeps its wheels upright and in line. Three rods from far away do just that; what happens when it tilts is
+        // up to the vehicle, which knows both wheels.
+        if (axle.Solid) axle = new AxleSpec { Hub = axle.Hub, Links = [.. axle.Links, .. new[] { (0f, 0f), (0.2f, 0f), (0f, 0.2f) }.Select(p => new[] { new[] { halfTrack - 500, axle.Hub + p.Item1, p.Item2 }, new[] { halfTrack, axle.Hub + p.Item1, p.Item2 } })] };
         if (axle.Links.Any(l => l.Length != 2 || l.Any(p => p.Length != 3)) || axle.Strut.Length is not (0 or 2) || axle.Strut.Any(p => p.Length != 3) || axle.Tie.Any(p => p.Length != 3))
             throw new InvalidDataException($"{name}: every pivot needs three numbers, every rod two pivots");
         if (steers != (axle.Tie.Length == 2)) throw new InvalidDataException($"{name}: a steered axle needs a tie rod, another must not have one");

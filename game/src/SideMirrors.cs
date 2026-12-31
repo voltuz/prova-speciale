@@ -57,8 +57,8 @@ public partial class SideMirrors : Node3D
     /// <summary>Turns a mirror so that this seat sees the road behind and a strip of the car's own side.</summary>
     void Set(Glass g, Vector3 seat)
     {
-        int side = Mathf.Sign(g.At.X); var tail = _car.TailLamp; float half = Mathf.Atan(g.Half.X / Near((seat - _origin).DistanceTo(g.At)));
-        float corner = Mathf.Atan2(side * (side * (tail.X + 0.12f) - g.At.X), tail.Z - g.At.Z), outward = corner + half * 0.55f; // the corner of the car's tail about a quarter of the way in
+        int side = Mathf.Sign(g.At.X); var tail = _car.Corner; float half = Mathf.Atan(g.Half.X / Near((seat - _origin).DistanceTo(g.At)));
+        float corner = Mathf.Atan2(side * (side * tail.X - g.At.X), tail.Z - g.At.Z), outward = corner + half * 0.55f; // the corner of the car's tail about a quarter of the way in
         Vector3 want = new Vector3(side * Mathf.Sin(outward), -0.05f, Mathf.Cos(outward)).Normalized(), eye = (seat - _origin - g.At).Normalized(); g.Normal = (want + eye).Normalized();
     }
     static float Near(float d) => d * (Bulge / 2) / (d + Bulge / 2);

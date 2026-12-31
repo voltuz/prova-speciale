@@ -125,7 +125,8 @@ public sealed class Vehicle
     public float YawRate { get; private set; }
     public int GroundedWheels { get; private set; }
 
-    readonly float _a, _b, _loadF, _loadR, _travel;
+    readonly float _a, _b, _loadF, _loadR, _travel, _springBase = 1; // springs of a live axle, distance from the middle as a share of the wheels'
+    float _axleTorque; // what the propeller shaft made of the engine at the rear wheels, Nm, mean of the last step
     readonly Suspension _front, _rear;
     float _steer, _steerThen = float.NaN, _steerSpeed, _kick;
     float _shiftTimer, _shiftCooldown, _reverseTimer, _overRevTimer, _roadSpeed, _limiterTimer, _tractionGain = 1, _stabilityGain = 1, _handbrake;
@@ -149,6 +150,7 @@ public sealed class Vehicle
         }
         _front = Suspension.Of(spec.Front!, spec.Name + ", front axle", spec.TrackFront / 2, spec.WheelRadius, spec.RideHeight, spec.DroopTravel, spec.BumpTravel, spec.MaxSteer, spec.CamberFront, spec.ToeFront, spec.HubDrop);
         _rear = Suspension.Of(spec.Rear!, spec.Name + ", rear axle", spec.TrackRear / 2, spec.WheelRadius, spec.RideHeight, spec.DroopTravel, spec.BumpTravel, 0, spec.CamberRear, spec.ToeRear, spec.HubDrop);
+        if (spec.Rear!.Solid) { if (spec.DrivesFront) throw new InvalidDataException($"{spec.Name}: a live axle is only there for rear-wheel drive"); _springBase = spec.Rear.Beam[1] / (spec.TrackRear / 2); }
         Reset();
     }
 
@@ -159,7 +161,7 @@ public sealed class Vehicle
         _shiftTimer = _shiftCooldown = _reverseTimer = _overRevTimer = _limiterTimer = 0;
         _tractionGain = _stabilityGain = 1;
         IgnitionCut = false;
-        _onPower = _onBrake = 0;
+        _onPower = _onBrake = _axleTorque = 0;
         Throttle = Boost = _steer = _steerSpeed = _kick = SteerTorque = 0; _steerThen = float.NaN;
         foreach (var w in Wheels) { w.Omega = w.Ux = w.Uy = w.ForceX = w.ForceY = w.BrakeTorque = w.Twist = 0; w.Aim = float.NaN; w.AbsGain = 1; w.Bump = w.Hop = 0; w.Compression = Spec.DroopTravel; w.Pose = PoseOf(w); }
     }
@@ -177,7 +179,18 @@ public sealed class Vehicle
     }
 
     /// <summary>Where the rods hold a wheel at its present travel and steering.</summary>
-    WheelPose PoseOf(Wheel w) => (w.Front ? _front : _rear).At(Math.Clamp(w.Compression, 0, _travel) - Spec.DroopTravel, w.Side * _steer);
+    WheelPose PoseOf(Wheel w)
+    {
+        if (w.Front || !Spec.Rear!.Solid) return (w.Front ? _front : _rear).At(Math.Clamp(w.Compression, 0, _travel) - Spec.DroopTravel, w.Side * _steer);
+        // A live axle goes up by the mean of both wheels and tilts by their difference, about the guide in its middle.
+        float own = Math.Clamp(w.Compression, 0, _travel) - Spec.DroopTravel, other = Math.Clamp(Wheels[w.Left ? 3 : 2].Compression, 0, _travel) - Spec.DroopTravel, half = Spec.TrackRear / 2;
+        float mean = (own + other) / 2, d = (own - other) / 2, tilt = MathF.Asin(Math.Clamp(d / half, -0.5f, 0.5f)), arm = GuideHeight(mean); var p = _rear.At(mean);
+        var shift = new Vector3(arm * tilt, d, 0); p.Foot += shift; p.Hub += shift with { X = (arm - Spec.WheelRadius) * tilt };
+        p.Axle = Vector3.Normalize(p.Axle + new Vector3(0, MathF.Sin(tilt), 0)); p.Spring += d * _springBase; p.FootOut = arm / Spec.TrackRear;
+        return p;
+    }
+    /// <summary>Height of a live axle's guide above the ground.</summary>
+    float GuideHeight(float travel) => Spec.Rear!.Beam[0] + Spec.RideHeight - travel;
     /// <summary>The guiding rods of an axle, to look into.</summary>
     public Suspension Axle(bool front) => front ? _front : _rear;
 
@@ -333,7 +346,7 @@ public sealed class Vehicle
     {
         const float Lift = 0.35f; // start rays above the wheel so a hard landing can't miss the ground
         GroundedWheels = 0; _steer = input.Steer;
-        Span<float> rate = stackalloc float[4];
+        Span<float> rate = stackalloc float[4], sway = stackalloc float[4]; bool solid = Spec.Rear!.Solid;
         for (int i = 0; i < 4; i++)
         {
             var w = Wheels[i];
@@ -372,8 +385,10 @@ public sealed class Vehicle
             float hop = (w.Bump - w.Hop) * (1 - MathF.Exp(-dt * 75)); w.Hop += hop;
             float swing = Math.Clamp(rate[i] - bumpRate + hop / dt, -1.5f, 1.5f);
             w.Vx = Vector3.Dot(v, w.Fwd) - w.Pose.HubBack * swing;
-            w.Vy = Vector3.Dot(v, w.Right) + w.Side * w.Pose.FootOut * swing;
+            w.Vy = Vector3.Dot(v, w.Right); if (w.Front || !solid) w.Vy += w.Side * w.Pose.FootOut * swing; else sway[i] = swing;
         }
+        // Tilting, a live axle moves both its tyres to the same side.
+        if (solid) for (int i = 2; i < 4; i++) if (Wheels[i].Grounded) Wheels[i].Vy += Wheels[i].Pose.FootOut * (sway[3] - sway[2]);
 
         for (int i = 0; i < 4; i++)
         {
@@ -385,18 +400,38 @@ public sealed class Vehicle
             float bar = w.Front ? Spec.AntirollFront : Spec.AntirollRear;
 
             ref var p = ref w.Pose; float beyond = w.Compression - Math.Clamp(w.Compression, 0, _travel), travel = p.Spring + beyond, speed = rate[i] * p.SpringRise;
+            bool live = solid && !w.Front; if (live) speed = (rate[i] * (1 + _springBase) + rate[i ^ 1] * (1 - _springBase)) / 2 * p.SpringRise;
             float f = (w.Front ? _loadF : _loadR) + spring * travel;
             f = MathF.Max(0, f);
             f += damp * speed / (1 + MathF.Abs(speed) / 1.5f); // blow-off on sharp hits
             f += bar * (travel - (other.Grounded ? other.Pose.Spring : -Spec.DroopTravel));
             float stop = travel - (Spec.BumpTravel - 0.03f);
             if (stop > 0) f += stop * 160000f + MathF.Max(0, speed) * 4000f;
-            w.SpringForce = f;
+            w.SpringForce = f; if (live) continue; // the beam shares it out first
             // The rods carry the part of the tyre's forces that would push the wheel up or down its path; the springs feel the
             // rest. Roll centre, jacking, anti-dive and anti-squat are nothing else. The forces are those of the last step.
             f = f * p.SpringRise - (w.Side * w.ForceY * p.FootOut - w.ForceX * p.HubBack + w.BrakeTorque * p.Turn);
             w.Load = Math.Clamp(f, 0, 60000f);
             Add(s, w.ContactNormal * w.Load, w.ContactPoint, ref force, ref torque);
+        }
+        if (solid) LiveAxle(s, ref force, ref torque);
+    }
+
+    /// <summary>
+    /// The loads under a live axle, by the same virtual work as for the others, except that one wheel's way up moves half the beam: springs, brakes
+    /// and drive of both wheels count for each, and the guide in the middle takes the side force of both. The housing holds the brakes and the
+    /// final drive, so both turn it, and the propeller shaft tries to roll it: under power the left wheel is pressed down and the right one lifted.
+    /// </summary>
+    void LiveAxle(in BodyState s, ref Vector3 force, ref Vector3 torque)
+    {
+        Wheel l = Wheels[2], r = Wheels[3]; if (!l.Grounded && !r.Grounded) return;
+        float sideways = l.ForceY + r.ForceY, along = l.ForceX + r.ForceX, turning = l.BrakeTorque + r.BrakeTorque - _axleTorque, shaft = _axleTorque / Spec.FinalDrive / Spec.TrackRear;
+        foreach (var w in new ReadOnlySpan<Wheel>(Wheels, 2, 2))
+        {
+            if (!w.Grounded) continue;
+            var other = w.Left ? r : l; ref var p = ref w.Pose; float springs = (w.SpringForce * (1 + _springBase) + (other.Grounded ? other.SpringForce : 0) * (1 - _springBase)) / 2;
+            float f = springs * p.SpringRise - (w.Side * sideways * p.FootOut - along / 2 * p.HubBack + turning / 2 * p.Turn) - w.Side * shaft;
+            w.Load = Math.Clamp(f, 0, 60000f); Add(s, w.ContactNormal * w.Load, w.ContactPoint, ref force, ref torque);
         }
     }
 
@@ -603,6 +638,7 @@ public sealed class Vehicle
         _limiterTimer -= dt;
         if (IgnitionCut && _limiterTimer <= 0 && (Rpm < Spec.LimiterRpm - 150 || _limiterTimer < -0.08f)) IgnitionCut = false;
 
+        float driven = 0;
         for (int n = 0; n < Substeps; n++)
         {
             // Engine
@@ -632,7 +668,7 @@ public sealed class Vehicle
                 EngineOmega = MathF.Max(0, EngineOmega - j / ie);
                 float toWheels = j * ratio * (j * ratio * (rl.Omega + rr.Omega) > 0 ? eff : 1);
                 rl.Omega += toWheels / 2 / iw;
-                rr.Omega += toWheels / 2 / iw;
+                rr.Omega += toWheels / 2 / iw; driven += toWheels;
                 carried = MathF.Abs(toWheels) / h;
             }
 
@@ -654,6 +690,7 @@ public sealed class Vehicle
                 w.BrakeTorque += (before - w.Omega) * iw / h;
             }
         }
+        _axleTorque = driven / dt;
         foreach (var w in Wheels) { w.ForceX /= Substeps; w.ForceY /= Substeps; w.BrakeTorque /= Substeps; }
     }
 

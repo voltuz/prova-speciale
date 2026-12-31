@@ -117,7 +117,7 @@ def both(m, mat, pts, away, uv=None):
         q = [(s * p[0], p[1], p[2]) for p in pts]; n = len(m.faces); m.face(mat, q, (s * o[0], o[1], o[2]), uv=[uv(p, s) for p in q] if uv and mat in TEXTURED else None)
         if len(m.faces) > n: out.append(n)
     return out
-TEXTURED = ("paint", "lens", "taillens")
+TEXTURED = ("paint", "lens", "taillens", "spot")
 
 def weld(m, near=3e-4):
     """Where the corner of one face lies on the edge of another, that edge gets the corner too. Otherwise the game's coarse

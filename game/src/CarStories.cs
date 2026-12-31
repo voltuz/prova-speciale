@@ -3,7 +3,8 @@ namespace RallyGame;
 /// <summary>
 /// What the showroom tells about a car. Checked for 0.23.0 against Wikipedia (season results 1992 and 1998, list of the Stratos's wins, Delta HF,
 /// Impreza WRC), Stellantis Heritage, Classic and Sports Car, evo ("The anatomy of a WRC car", about this very Impreza) and the FIA forms.
-/// The 106 was added in 0.25.0 from supercars.net (1993 Peugeot 106 Rallye), juwra.com (Corsica 1994), Motor Sport (December 1994) and evo. Sources disagree on how many Stratos were built, so the number is left out. Figures of the game itself come from the car files.
+/// The 106 was added in 0.25.0 from supercars.net (1993 Peugeot 106 Rallye), juwra.com (Corsica 1994), Motor Sport (December 1994) and evo. The GTA was added in 0.29.0 from Bonhams
+/// (sale of this very chassis, 2017), Wikipedia (Alfa Romeo GTA, after Maurizio Tabucchi), ewrc-results.com and FIA form 1557. Sources disagree on how many Stratos were built, so the number is left out. Figures of the game itself come from the car files.
 /// </summary>
 public sealed record CarStory(string Line, string[] Story, (string year, string what, string who)[] Wins, string Tally, string Engine, string Drive, string Listen)
 {
@@ -58,5 +59,17 @@ public sealed record CarStory(string Line, string[] Story, (string year, string 
             ],
             "13th overall in Corsica, with 1.3 litres", "4 cylinders, 1.3 litres, 8 valves, across the nose", "front wheels, plate-type locking differential",
             "The smallest engine here works the hardest. It wakes up above 5,000 rpm and sings to 8,300. Lift off, and it crackles."),
+        ["gta"] = new("The little one that sings",
+            [
+                "GTA means Gran Turismo Alleggerita, the lightened one: Giugiaro's coupé for Bertone with a skin of aluminium. In 1968 came a small one for the class up to 1.3 litres. It weighs 760 kg, and each of its four cylinders has two spark plugs.",
+                "This is chassis AR 775403, a works car of Autodelta, the racing department of Alfa Romeo. It was registered in Milan on 17 October 1969 and three weeks later started in the Tour de Corse with number 71, Enrico Pinto and Jacques Santonacci. They retired.",
+                "One historian says it was a prototype there, with a two-litre engine. Here it has the 1.3 it raced with for years afterwards. The car still exists, restored in white and green.",
+            ],
+            [
+                ("1969", "Tour de Corse, its first event, retired", "Pinto, Santonacci"), ("1971", "6 Hours of the Nürburgring, first in class", "Larini, Viarreggio, Colzani"), ("1971", "Zandvoort Trophy, sixth overall", "Massimo Larini"),
+                ("1972", "Brno, second overall", "Larini, Dini"), ("70-71", "European touring cars, makers' title twice", "Alfa Romeo"),
+            ],
+            "Second overall in Brno, with 1.3 litres", "4 cylinders, 1.3 litres, twin cams, eight plugs", "rear wheels, live axle, limited-slip differential",
+            "Four open carburettor throats, one for each cylinder. Below 5,000 rpm it grumbles, above it howls, and it goes on howling to 9,000."),
     };
 }

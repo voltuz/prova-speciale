@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.29.0 (2026-12-31)
+- **New car: Alfa Romeo Giulia GTA 1300 Junior, Group 2.** Autodelta's works car with start number 71 from the 1969 Tour de Corse, Enrico Pinto and Jacques Santonacci. Its body is measured from nine photos, of this very car and of another built to the same rules, and from the FIA form.
+- **Shapes:** the stepped nose with the shield, round wings held on by rivets, the rear window that wraps round, the scooped tail. Four extra lamps burn on full beam only.
+- **Driving:** 160 PS at 7,800 rpm, 950 kg with the crew, five gears and 9,000 rpm. 0 to 100 km/h takes 6 seconds on tarmac, top speed is about 210 km/h. It turns in neatly, and power brings the tail out.
+- **The first live rear axle:** both rear wheels sit on one stiff beam. They stay upright while the body leans, a bump under one moves the other, and under full power the car pulls a little to one side.
+- **Sound:** four open carburettor throats that howl up to 9,000 rpm. The exhaust ends under the left door, and so do its flames.
+- **Cabin:** the black wing-shaped dashboard with its blue rev counter and wooden plate, a wooden steering wheel with drilled spokes, and a bare white shell. In the showroom you can read its story.
+
 ## 0.28.0 (2026-12-31)
 - **Finish line:** you have to cross it now, between the two posts of the gate. Before, driving past beside it counted too. If you miss it, the clock runs on and a line on screen tells you; go back, or reset the car, which puts it just before the line.
 - **Less understeer:** every car turns in more willingly, by about 5 to 11% at 50 km/h, and holds a tighter line in fast bends. Braking, brake balance and traction are as before.

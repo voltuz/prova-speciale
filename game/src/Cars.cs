@@ -20,11 +20,18 @@ public sealed class CarInfo(string id, string name, string data)
     public Vector3[] Lamps = [];
     /// <summary>Lamps this far from the middle or further are the dipped ones. All of them burn on full beam.</summary>
     public float Dipped;
+    /// <summary>More lamps at the front that burn on full beam only, made of the material "spot".</summary>
+    public Vector3[] Spots = [];
+    /// <summary>The engine lies lengthwise, so that a blip rolls the car instead of nodding it.</summary>
+    public bool Along;
     /// <summary>How far out the tyres are drawn at most, front and rear, so that they end flush with the fenders as on the real car. Looks only: the physics keep the track.</summary>
     public Vector2 TyresTo = new(9, 9);
     /// <summary>The rubber behind the wheels.</summary>
     public FlapKind Flaps = null!;
     public Vector3 TailLamp;
+    Vector3? _corner;
+    /// <summary>Where the car's own side ends in its mirrors: just outside the tail lamps, unless the wings stand out further than the tail.</summary>
+    public Vector3 Corner { get => _corner ?? TailLamp with { X = TailLamp.X + 0.12f }; init => _corner = value; }
     /// <summary>Where the eye is in the view close to the instruments, in the coordinates of the body model.</summary>
     public Vector3 CloseEye;
     /// <summary>Exhausts, left bank first, and what comes out of them when fuel goes off inside.</summary>
@@ -84,7 +91,7 @@ public static class Cars
         },
         new("impreza", "Impreza", "impreza_wrc98")
         {
-            Maker = "Subaru", Year = 1998, Group = "WRC", Number = "3",
+            Maker = "Subaru", Year = 1998, Group = "WRC", Number = "3", Along = true,
             Body = "impreza", Wheel = "impreza_wheel", GravelWheel = "impreza_wheel_gravel", Livery = "livery_555", Cockpit = "impreza_cockpit", SteeringWheel = "impreza_steering_wheel", GearLever = "impreza_gear_lever", Dials = "dials_impreza", Cabin = "cockpit_impreza",
             Boxes = [(new(1.74f, 0.58f, 4.20f), 0.53f, 0.13f), (new(1.24f, 0.42f, 1.9f), 1.08f, 0.60f)],
             Lamps = [new(0.440f, 0.578f, -0.775f), new(0.565f, 0.584f, -0.740f)], TailLamp = new(0.60f, 0.71f, 3.34f), CloseEye = new(-0.36f, 0.985f, 1.220f), Dipped = 0.50f, Flaps = new(new("1c1c20"), 0.45f),
@@ -108,6 +115,20 @@ public static class Cars
             // Six-speed box, extension 07/06 VO of the FIA form: odd gears forward, reverse far right and back.
             Gate = new() { [1] = (-1, -1), [2] = (-1, 1), [3] = (0, -1), [4] = (0, 1), [5] = (1, -1), [6] = (1, 1), [-1] = (2, 1) },
             Colours = new() { ["rim"] = new("ecebe6"), ["belt"] = new("c4202a"), ["tube"] = new("d6d6d0"), ["lining"] = new("b9bab6"), ["floor"] = new("7d7e7c"), ["dash"] = new("3d3e42"), ["pad"] = new("2d2e32"), ["cloth"] = new("22346e"), ["metal"] = new("9a9ba0"), ["switch"] = new("1c1c1f") },
+        },
+        new("gta", "GTA", "alfa_gta_gr2")
+        {
+            Maker = "Alfa Romeo", Year = 1969, Group = "Group 2", Number = "71",
+            Body = "gta", Wheel = "gta_wheel", Livery = "livery_gta", Cockpit = "gta_cockpit", SteeringWheel = "gta_steering_wheel", GearLever = "gta_gear_lever", Dials = "dials_gta", Cabin = "cockpit_gta",
+            Boxes = [(new(1.62f, 0.50f, 3.86f), 0.48f, 0.20f), (new(1.08f, 0.38f, 1.5f), 1.00f, 0.52f)],
+            Lamps = [new(0.435f, 0.533f, -0.62f)], Spots = [new(0.330f, 0.387f, -0.73f), new(0.540f, 0.393f, -0.72f)], TailLamp = new(0.466f, 0.545f, 3.27f), Corner = new(0.790f, 0.500f, 2.60f), CloseEye = new(-0.34f, 0.955f, 1.170f), Dipped = 0.30f, Flaps = new(new("1c1c20"), 0.45f),
+            // Four carburettor throats go on feeding for a moment, and the pipe ends under the left door: short orange tongues, to the side. [E]
+            Pipes = [new(new(-0.735f, 0.153f, 1.165f), new(-1, 0, 0.12f), 0.036f)],
+            Flames = new(0.36f, 0.14f, 0.10f, new("ff9a40"), new("ffe39a"), new("ff6418"), 0.9f),
+            // The usual H, reverse far right and back. A lever straight on the gearbox, photo H of the FIA form.
+            Gate = new() { [1] = (-1, -1), [2] = (-1, 1), [3] = (0, -1), [4] = (0, 1), [5] = (1, -1), [-1] = (1, 1) },
+            RevScale = 9500, Along = true,
+            Colours = new() { ["rim"] = new("c4c6c8"), ["belt"] = new("c4202a"), ["tube"] = new("1c1c1f"), ["lining"] = new("d9d9d2"), ["dash"] = new("232326"), ["pad"] = new("1f1f22"), ["cloth"] = new("26262a"), ["metal"] = new("a6a8ac"), ["alu"] = new("bfc1c2"), ["switch"] = new("19191c"), ["wood"] = new("4a281a") },
         },
     ];
     /// <summary>The car with this id. Unknown ones give the first car.</summary>

@@ -134,7 +134,7 @@ public sealed class CarSpec
     public float AntiLagRpm { get; set; }
     public float AntiLagPush { get; set; }
 
-    /// <summary>Which engine to synthesise: "V6", "I4 na", "I4 turbo" or "B4 turbo".</summary>
+    /// <summary>Which engine to synthesise: "V6", "I4 na", "I4 twin cam", "I4 turbo" or "B4 turbo".</summary>
     public string Engine { get; set; } = "V6";
     /// <summary>Teeth of the driving gear for each speed, for the gear whine. The second is the pair behind them.</summary>
     public int[] GearTeeth { get; set; } = [];

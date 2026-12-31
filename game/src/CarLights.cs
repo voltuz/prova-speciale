@@ -28,6 +28,7 @@ public partial class CarLights : Node3D
         AddChild(_back = new OmniLight3D { Position = car.TailLamp with { X = 0, Z = car.TailLamp.Z + 0.5f }, OmniRange = 9, OmniAttenuation = 1.2f, LightColor = new Color("ff2a14"), LightCullMask = ~Own, Visible = false });
         _glare = Halo(new Color("fff0d0"), 6); _outer = Halo(new Color("fff0d0"), 6); _red = Halo(new Color("ff2010"), 2);
         foreach (var l in car.Lamps) foreach (int s in l.X > 0.01f ? new[] { -1, 1 } : [1]) Glare(l.X >= car.Dipped ? _outer : _glare, new(l.X * s, l.Y, l.Z), 0.55f, false);
+        foreach (var l in car.Spots) foreach (int s in new[] { -1, 1 }) Glare(_glare, l with { X = l.X * s }, 0.55f, false);
         foreach (int s in new[] { -1, 1 }) Glare(_red, car.TailLamp with { X = car.TailLamp.X * s }, 0.32f, true);
     }
 

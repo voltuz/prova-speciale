@@ -71,9 +71,9 @@ public partial class ShowCar : Node3D
             if (State == Run.Dying && Rpm <= 0) State = Run.Off;
             var m = new CarMoment(); Sim.Write(ref m); m.Rpm = Rpm; m.Throttle = m.Boost = 0; Sim.Show(m); // for the gauges
         }
-        // A blip twists the car on its springs, along the way its crankshaft lies: lengthways in the Subaru, across in the others.
+        // A blip twists the car on its springs, along the way its crankshaft lies: lengthways in some, across in the others.
         float push = Mathf.Clamp((Rpm - _before) / Mathf.Max(dt, 0.001f) / 12000, -1, 1); _before = Rpm; _rollSpeed += (push * 1.3f - _roll * 160 - _rollSpeed * 11) * dt; _roll += _rollSpeed * dt;
-        _model.Position = _stands; _model.Rotation = Info.Id == "impreza" ? new(0, 0, _roll) : new(-_roll * 0.7f, 0, 0);
+        _model.Position = _stands; _model.Rotation = Info.Along ? new(0, 0, _roll) : new(-_roll * 0.7f, 0, 0);
 
         _sound.Listen(Sim, Rpm, State, Inside);
         while (_sound.NextBang(out var bang)) Fire.Fire(bang.Pipe, bang.Size);

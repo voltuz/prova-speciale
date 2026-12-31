@@ -1,0 +1,114 @@
+{
+  // Alfa Romeo Giulia GTA 1300 Junior, Group 2. Looks: Autodelta's chassis AR 775403, number 71 of Pinto and Santonacci in the 1969 Tour de Corse.
+  // [S] = sourced from FIA homologation form 1557, in force from 1 January 1969 (page of the form, extension given)
+  // [W] = published elsewhere: automobile-catalog.com (GTA 1300 Junior Autodelta) and Bonhams (this very chassis) unless named
+  // [E] = my estimate, free to tune for feel
+  // [G] = for the game, not realistic, by the player's wish
+  "name": "Alfa Romeo GTA 1300 Junior Gr.2",
+
+  "mass": 950,               // [S p2] 760 kg without fuel, + [E] crew 150 kg, 30 kg fuel, 10 kg for the rally lamps and their brackets
+  "frontWeight": 0.53,       // [E] engine and gearbox in front, crew in the middle, tank and battery [S p10] in the boot
+  "cgHeight": 0.44,          // [E] above ground on the tarmac setup; rideHeight in each setup adds to it
+  "inertiaPitch": 1130,      // [E]
+  "inertiaYaw": 1160,        // [E]
+  "inertiaRoll": 290,        // [E]
+
+  "wheelbase": 2.350,        // [S p2]
+  "trackFront": 1.390,       // [S 7/4V] with 8 inch rims and the wide wings, 1.350 with 7 inches [S p2]
+  "trackRear": 1.370,        // [S 7/4V], 1.300 with 7 inches
+
+  // Pivots of the right-hand wheels, explained in stratos_gr4.json. The form shows the layout [S p11 photos D and E] but no dimensions: every position is [E].
+  // Front: a lower wishbone; above it a short arm across the car and a rod that runs forward from it; steering arm behind the wheel.
+  // Rear: a live axle. "beam" = height of the guide in the middle that holds it sideways, and how far from the middle the springs stand. Autodelta put the
+  // guide lower than on the road car [S p10 item 78, photos p15]. Lengthwise a long lower arm on each side and the reaction arm over the middle.
+  "front": {
+    "hub": 0.290,
+    "links": [
+      [[0.320, 0.188, 0.110], [0.652, 0.176, -0.002]],   // lower wishbone, rear leg
+      [[0.320, 0.186, -0.130], [0.652, 0.176, -0.002]],  // and front leg
+      [[0.395, 0.408, 0.020], [0.622, 0.424, 0.016]],    // upper arm across the car
+      [[0.430, 0.400, -0.360], [0.622, 0.424, 0.016]]    // the rod to the front that holds it
+    ],
+    "tie": [[0.334, 0.249, 0.128], [0.638, 0.246, 0.132]]
+  },
+  "rear": {
+    "hub": 0.290,
+    "beam": [0.255, 0.455],
+    "links": [
+      [[0.560, 0.235, -0.660], [0.560, 0.205, -0.020]],  // lower arm
+      [[0.000, 0.405, -0.320], [0.000, 0.430, -0.020]]   // reaction arm
+    ]
+  },
+
+  "maxSteerDeg": 34,         // [E]
+  "steerTurns": 3.7,         // [S p3] lock to lock, worm and roller, no power steering
+
+  // Lever on the floor, cables to small drums inside the rear discs [W common to the 105 series]. All values [E].
+  "handbrake": 1150, "handbrakeSlack": 0.08, "handbrakeCurve": 1.35, "handbrakeLag": 0.06,
+
+  // 160 PS at 7800 rpm [W] on two Weber 45 DCOE 14 [S p6]. Bonhams: "well over 150 bhp", "more than 9,000 rpm". Shape [E]: two valves, wild cams.
+  "torque": [[0,48],[1000,60],[2000,82],[3000,101],[4000,121],[5000,138],[6000,148],[6600,151],[7200,149.5],[7800,144],[8400,132],[8800,120],[9200,104]],
+  "idleRpm": 1200,           // [E]
+  "limiterRpm": 9000,        // [W]
+  "shiftUpRpm": 8500,        // [E]
+  "engineInertia": 0.095,    // [E] from the 10.6 kg of flywheel and clutch [S p5]
+  "engineDrag": 0.55,        // [E] 1290 cc [S p5] against the 2 to 2.4 litres of the others
+  "clutchTorque": 270,       // [E]
+  "engine": "I4 twin cam",
+
+  "gears": [2.54, 1.70, 1.26, 1.00, 0.86],      // [S p10] one of three sets
+  "gearTeeth": [18, 23, 27, 23, 32], "dropTeeth": 23, // [S p10] driving gears; fourth is direct, so there it is the pair that turns along
+  "reverse": 3.01,           // [S p10]
+  "dropGear": 1.0,
+  "finalDrive": 5.375,       // [S p13] 8/43, one of eleven listed from 3.788 to 6.83; the choice is [E]: 213 km/h at the limiter
+  "driveEfficiency": 0.90,   // [E]
+  "diffPreload": 45,         // [E] limited-slip [S p9]
+  "diffLock": 0.35,          // [E]
+
+  "dragArea": 0.70,          // [E] m2, with four lamps in the wind
+  "downforceFront": 0.01,    // [E]
+  "downforceRear": 0.02,     // [E]
+
+  // One complete setup per surface, as for the other cars. All grip, spring and damper values are [E].
+  // Tyres of 1969: a little less grip than the low radials of the later cars.
+  // antirollRear: the axle has a bar [S p4]. Its springs stand close together, which "beam" takes care of.
+  // Brakes, Nm per wheel: front wheels lock just before the rears. Two pistons of 48 mm in front on 267 mm discs, two of 30 mm behind on discs of
+  // the same size [S p4]: 72% at the front by the calipers; two adjustable pumps [S 7/4V] take it back.
+  // stiffRear is higher than on the others: a steering box with its long linkage gives more than a rack.
+  // sideGrip and "grass" are [G], as explained for the Stratos.
+  "setups": {
+    "tarmac": {
+      "tyre": "Tarmac",
+      "widthFront": 0.200, "widthRear": 0.200,   // [E] on 14 inch rims, 7 inches wide [S p3] or more
+      "wheelRadius": 0.290,                      // [E]
+      "wheelInertia": 0.85, "relaxX": 0.10, "relaxY": 0.25,
+      "gripFront": 1.00, "gripRear": 1.00, "stiffRear": 1.33,
+      "sideGrip": [1.08, 1.07],                  // [G] front, rear
+      "grip": { "tarmac": [1.17, 0.10, 0.135, 0.82], "gravel": [0.58, 0.20, 0.22, 0.86], "grass": [0.62, 0.16, 0.18, 0.90] },
+      "camberThrust": 0.10, "camberBest": 2.0, "camberLoss": 0.18,
+      "camberFront": -2.2, "camberRear": 0.0, "toeFront": 0.0, "toeRear": 0.0,
+      "rideHeight": 0.0, "bumpTravel": 0.08, "droopTravel": 0.08,
+      "springFront": 28000, "springRear": 25000,
+      "bumpFront": 1900, "bumpRear": 1700, "reboundFront": 3100, "reboundRear": 2850,
+      "antirollFront": 20000, "antirollRear": 1000,
+      "brakeFront": 1740, "brakeRear": 672
+    },
+    "gravel": {
+      "tyre": "Gravel",
+      "widthFront": 0.175, "widthRear": 0.175,   // [E]
+      "wheelRadius": 0.300,                      // [E]
+      "wheelInertia": 1.00, "relaxX": 0.18, "relaxY": 0.37,
+      "gripFront": 1.00, "gripRear": 1.00, "stiffRear": 1.33,
+      "sideGrip": [1.06, 1.06],                  // [G] front, rear
+      "grip": { "tarmac": [0.95, 0.13, 0.17, 0.84], "gravel": [0.79, 0.22, 0.24, 0.94], "grass": [0.66, 0.22, 0.25, 0.90] },
+      "camberThrust": 0.08, "camberBest": 1.5, "camberLoss": 0.16,
+      "camberFront": -1.0, "camberRear": 0.0, "toeFront": 0.0, "toeRear": 0.0,
+      "hubDrop": 0.030,                          // [E]
+      "rideHeight": 0.06, "bumpTravel": 0.14, "droopTravel": 0.12,
+      "springFront": 17000, "springRear": 17000,
+      "bumpFront": 1300, "bumpRear": 1250, "reboundFront": 2150, "reboundRear": 2100,
+      "antirollFront": 6500, "antirollRear": 2000,
+      "brakeFront": 1200, "brakeRear": 548
+    }
+  }
+}

@@ -204,7 +204,7 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
         if (!OS.GetCmdlineUserArgs().Contains("--portraits")) GD.Print($"CHECK {(ok ? "PASS" : "FAIL")}: {car.Info.Name}, {car.Setup} tyres, lap {(lap ? $"{_time:F1} s" : $"not finished, {_progress * 100 / Goal}%")}, length {Goal * area.Spacing:F0} m, furthest from centre {_maxOff:F1} m, longest jump {_maxAir:F2} s, worst tilt {Mathf.RadToDeg(Mathf.Acos(_worstTilt)):F0} deg, slowest {_slowest * 3.6f:F0} km/h, top km/h: {tops}, {Engine.GetFramesPerSecond()} fps{_plants}");
         if (_audio != null && lap)
         {
-            int have = car.Model.Flaps.All.Count(f => f != null), should = car.Info.Id == "stratos" ? 2 : 4; float Mean(int pace) => Mathf.RadToDeg((float)(_flapSum[pace] / Math.Max(1, _flapCount[pace]))); float blown = Mean(1) - Mean(0), low = Mathf.RadToDeg(_flapLow), high = Mathf.RadToDeg(_flapHigh); bool fine = have == should && !_flapsWrong && _flapCount[0] > 0 && _flapCount[1] > 0 && blown is > 8 and < 60 && low < -5 && high is > 30 and < 98; ok &= fine;
+            int have = car.Model.Flaps.All.Count(f => f != null), should = car.Info.Id is "stratos" or "gta" ? 2 : 4; float Mean(int pace) => Mathf.RadToDeg((float)(_flapSum[pace] / Math.Max(1, _flapCount[pace]))); float blown = Mean(1) - Mean(0), low = Mathf.RadToDeg(_flapLow), high = Mathf.RadToDeg(_flapHigh); bool fine = have == should && !_flapsWrong && _flapCount[0] > 0 && _flapCount[1] > 0 && blown is > 8 and < 60 && low < -5 && high is > 30 and < 98; ok &= fine;
             GD.Print($"CHECK {(fine ? "PASS" : "FAIL")}: {have} mud flaps, trailing {blown:F0} deg further back above 72 km/h than below 29, and moving between {low:F0} and {high:F0} deg from where they were built");
         }
         if (_audio != null && lap)
@@ -222,11 +222,11 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
                 camera.View = v; for (int i = 0; i < 20; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); drawn = Math.Max(drawn, car.Mirrors.Drawn);
                 foreach (var (at, eye) in car.Mirrors.All)
                 {
-                    int side = Mathf.Sign(at.X); var tail = CarModel.Origin(car.Sim.Spec) + car.Info.TailLamp; bool Sees(Vector3 p) => eye.IsPositionInFrustum(car.GlobalTransform * p);
-                    string which = $" {(side < 0 ? "left" : "right")} in view {v}"; if (!Sees(new(side * 2.2f, 0.4f, 25))) wrong += which + " misses the road behind;"; if (Sees(new(-side * 3.5f, 0.4f, 25))) wrong += which + " sees through the car;"; if (!Sees(new(side * (tail.X + 0.1f), tail.Y, tail.Z))) wrong += which + " misses the car's own side;"; if ((eye.CullMask & 4) != 0) wrong += which + " can see itself;";
+                    int side = Mathf.Sign(at.X); var tail = CarModel.Origin(car.Sim.Spec) + car.Info.Corner; bool Sees(Vector3 p) => eye.IsPositionInFrustum(car.GlobalTransform * p);
+                    string which = $" {(side < 0 ? "left" : "right")} in view {v}"; if (!Sees(new(side * 2.2f, 0.4f, 25))) wrong += which + " misses the road behind;"; if (Sees(new(-side * 3.5f, 0.4f, 25))) wrong += which + " sees through the car;"; if (!Sees(new(side * (tail.X - 0.02f), tail.Y, tail.Z))) wrong += which + " misses the car's own side;"; if ((eye.CullMask & 4) != 0) wrong += which + " can see itself;";
                 }
             }
-            camera.View = 0; for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); int want = car.Info.Id == "stratos" ? 1 : 2; bool fine = wrong == "" && drawn == want && car.Mirrors.Count == want && car.Mirrors.Drawn == 0; ok &= fine;
+            camera.View = 0; for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); int want = car.Info.Id is "stratos" or "gta" ? 1 : 2; bool fine = wrong == "" && drawn == want && car.Mirrors.Count == want && car.Mirrors.Drawn == 0; ok &= fine;
             GD.Print($"CHECK {(fine ? "PASS" : "FAIL")}: {car.Mirrors.Count} side mirror{(want > 1 ? "s" : "")}, {(wrong == "" ? "each showing the road behind and a strip of the car from both seats, " : "")}{car.Mirrors.Drawn} drawn from outside{wrong}");
         }
         if (main.Voice is { } voice && !OS.GetCmdlineUserArgs().Contains("--portraits") && lap)

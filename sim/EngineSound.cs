@@ -49,7 +49,7 @@ public sealed class EngineSound
 
     readonly float _fs;
     readonly Bank[] _banks;
-    readonly bool _turbo, _boxer, _small;
+    readonly bool _turbo, _boxer, _small, _twin;
     readonly int _n;
     readonly Intake[] _intakes;
     readonly float[] _cycle, _gain, _weak;
@@ -65,13 +65,13 @@ public sealed class EngineSound
     // Turbo: smoothed pressure, wheel position, muffled exhaust, whistle, and the sigh after lifting off
     float _boost, _spin, _turbine, _plenum, _side, _sighAge = 9, _sighSize, _sigh1, _sigh2, _hot, _air1, _air2;
 
-    /// <param name="engine">"V6" with open pipes and carburettors, "I4 na" for a small four without a turbo, "I4 turbo" or "B4 turbo".</param>
+    /// <param name="engine">"V6" with open pipes and carburettors, "I4 na" for a small four without a turbo, "I4 twin cam" for one with a carburettor throat to each cylinder, "I4 turbo" or "B4 turbo".</param>
     public EngineSound(float sampleRate, string engine = "V6")
     {
         _fs = sampleRate;
-        _boxer = engine == "B4 turbo"; _turbo = _boxer || engine == "I4 turbo"; _small = engine == "I4 na";
-        if (!_turbo && !_small && engine != "V6") throw new ArgumentException($"No sound for an engine called '{engine}'");
-        var fire = _boxer ? B4 : _turbo || _small ? I4 : V6; _n = fire.Length;
+        _boxer = engine == "B4 turbo"; _turbo = _boxer || engine == "I4 turbo"; _small = engine == "I4 na"; _twin = engine == "I4 twin cam";
+        if (!_turbo && !_small && !_twin && engine != "V6") throw new ArgumentException($"No sound for an engine called '{engine}'");
+        var fire = _boxer ? B4 : _turbo || _small || _twin ? I4 : V6; _n = fire.Length;
         _intakes = new Intake[_n]; _cycle = new float[_n]; _weak = new float[_n]; _gain = new float[_n]; Array.Fill(_gain, 1);
         if (_turbo)
         {
@@ -84,6 +84,13 @@ public sealed class EngineSound
             // The pipe goes on to the back of the car, but the waves turn round where it opens into the silencer.
             _banks = [new Bank(sampleRate, [0.54f, 0.56f, 0.57f, 0.55f], 1.10f)];
             for (int i = 0; i < _n; i++) { _intakes[i] = new Intake(sampleRate, 0.36f + 0.004f * i); _cycle[i] = fire[i]; }
+            return;
+        }
+        if (_twin)
+        {
+            // Long separate pipes into one that ends under the door, and four open trumpets.
+            _banks = [new Bank(sampleRate, [0.78f, 0.81f, 0.80f, 0.77f], 1.32f)];
+            for (int i = 0; i < _n; i++) { _intakes[i] = new Intake(sampleRate, 0.285f + 0.004f * i); _cycle[i] = fire[i]; }
             return;
         }
         _banks = [new Bank(sampleRate, [0.70f, 0.74f, 0.79f], 1.05f), new Bank(sampleRate, [0.72f, 0.76f, 0.80f], 1.12f)];
@@ -115,6 +122,7 @@ public sealed class EngineSound
                 _popWait = 0.16f + 0.55f * (Noise() * 0.5f + 0.5f) / (0.4f + overrun);
                 _popAge = 0; _popSide = Noise() > 0 ? 0 : 1; _popSize = overrun * (0.9f + 1.1f * (Noise() * 0.5f + 0.5f)); _popRise = 0.0006f + 0.0007f * (Noise() * 0.5f + 0.5f);
                 if (_small) { _popSide = 0; _popWait *= 0.55f; _popSize *= 0.50f; _popRise *= 0.45f; } // injection, and little cylinders: small dry crackles
+                if (_twin) { _popSide = 0; _popWait *= 0.80f; _popSize *= 0.72f; _popRise *= 0.62f; } // carburettors and one open pipe: fewer but fuller than from the small one
                 // What burns is the fuel, however loud the player wants it. Behind a turbo it takes the pressure of a moment ago to fill the pipe with it.
                 float fuel = _popSize / Pops * 0.5f; if (!_boxer) Tell(_popSide, _turbo ? fuel * (0.30f + 0.85f * _hot) : fuel); else if (!_burning) Tell(0, fuel * 0.5f);
             }
@@ -151,6 +159,7 @@ public sealed class EngineSound
             float exL, exR, airL, airR, blower = 0;
             if (_turbo) TurboEngine(flow, pop, slow, out exL, out exR, out airL, out airR, out blower);
             else if (_small) SmallFour(flow, pop, out exL, out exR, out airL, out airR);
+            else if (_twin) TwinCam(flow, pop, out exL, out exR, out airL, out airR);
             else
             {
                 exL = _banks[0].Tick(flow[..3], _cycle, 0, _popSide == 0 ? pop : 0); exR = _banks[1].Tick(flow[3..], _cycle, 3, _popSide == 1 ? pop : 0);
@@ -238,6 +247,17 @@ public sealed class EngineSound
         airL = airR = (_plenum * 0.45f + _box2 * 0.55f) * (0.12f + 0.88f * _throttle);
     }
     float _box1, _box2;
+
+    /// <summary>
+    /// A racing four with twin camshafts: the exhaust comes out on the left under the door, hard and hollow; on the right each cylinder gulps
+    /// through a throat of its own, and nothing is between them and the ear. Wide open that howl is louder than the exhaust.
+    /// </summary>
+    void TwinCam(Span<float> flow, float pop, out float exL, out float exR, out float airL, out float airR)
+    {
+        float raw = _banks[0].Tick(flow, _cycle, 0, pop); exL = raw * 0.74f; _side += (exL - _side) * 0.40f; exR = _side * 0.70f + exL * 0.20f;
+        float draw = 0; foreach (var i in _intakes) draw += i.Out;
+        _plenum += (draw - _plenum) * 0.62f; airR = _plenum * (0.16f + 0.84f * _throttle) * 0.72f; airL = airR * 0.72f;
+    }
 
     /// <summary>
     /// What a turbo changes: the turbine takes the edge off the exhaust pulses, the more it is working the more; the intake
