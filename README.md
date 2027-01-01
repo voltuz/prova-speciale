@@ -89,7 +89,7 @@ All stages are invented. Drive one against the clock and your own ghost in a **t
 
 <p align="center"><img src="docs/media/pace_notes.png" alt="Ten pace note pictures, from hairpins with rocks outside to a ford, a jump and a bridge" width="100%"></p>
 
-He reads real pace notes in Italian, timed to your own speed: how fast a bend is, where it tightens, where you may cut, and *"Frena!"* where you had better brake. The pictures at the top of the screen say the same without a word. His voice is made with speech synthesis.
+He reads real pace notes in Italian, timed to your own speed: how fast a bend is, where it tightens, where you may cut, and *"Frena!"* where you had better brake. The pictures at the top of the screen show exactly what he reads, with the metres between the bends. His voice is made with speech synthesis.
 
 ### Any hour of the day
 

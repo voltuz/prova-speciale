@@ -1034,6 +1034,35 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
         }
         return (ok, string.Join(", ", text));
     })),
+    ("the pictures of the pace notes are what the co-driver says: nothing before he says it, nothing he leaves out, metres only where he reads them", () => EachStage(name =>
+    {
+        var words = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(data, "voice.json"))).RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetProperty("length").GetSingle());
+        var r = Stage(name); var text = new List<string>(); bool ok = true; var row = new List<CoDriver.Picture>();
+        foreach (float push in new[] { 0.55f, 0.8f, 1.05f })
+        {
+            var c = new CoDriver(r, words); float at = 0, v = 0; const float Dt = 1 / 60f; var said = new List<string>(); int wrong = 0, most = 0, read = 0, could = 0, flips = 0, back = 0, gone = 0, unfilled = 0; var mine = (-1, 0); float done = 0; string first = ""; float since = 0;
+            float Want(float s) { float w = 45; for (int k = 0; k < 60; k += 2) { int i = r.IndexAt(s + k * 2); float corner = push * MathF.Sqrt(9 / MathF.Max(MathF.Abs(r.Curve[i]), 1e-4f)); w = MathF.Min(w, MathF.Sqrt(corner * corner + 2 * 6 * k * 2)); } return w; }
+            while (at < r.Length)
+            {
+                if (back == 0 && at > r.Length / 2) { back = 1; at -= 300; } // put back on the road further behind: he reads those bends again, and they show again
+                if (c.Step(Dt, at, v) is { } clip) { said.Add(clip); if (clip[0] == 'd' && char.IsDigit(clip[1])) read++; }
+                c.Row(at, row); most = Math.Max(most, row.Count(p => p.Call != null));
+                // Spelled out, the row must be the end of what he has said so far.
+                var shown = row.SelectMany(p => p.Call is { } n ? (n.Warn != "" ? new[] { n.Warn, n.Clip } : [n.Clip]) : ["d" + p.Metres]).ToList(); var tail = said.Skip(said.Count - shown.Count).ToList(); if (said.Count > 0 && said[^1] is "brake" or "caution" or "watch" && shown.Count > 0) { shown.RemoveAt(shown.Count - 1); tail = said.Skip(Math.Max(0, said.Count - 1 - shown.Count)).Take(shown.Count).ToList(); if (shown.Count > 0 && shown[^1] == said[^1]) tail = said.Skip(said.Count - shown.Count).ToList(); }
+                if (said.Count < shown.Count || !shown.SequenceEqual(tail)) { wrong++; if (wrong == 1) text.Add($"at {at:F0} m he said {string.Join(" ", said.TakeLast(5))}, shown {string.Join(" ", shown)}"); }
+                // It fills from nothing to all while the car drives through it, never backwards, and only then the next one follows.
+                if (row.Count > 0) { var p = row[0]; var id = (p.Note, p.Metres); if (id != mine) { if (mine.Item1 >= 0 && p.Note >= mine.Item1 && done < 0.9f || p.Done > 0.1f && said.Count > 0 && r.Calls[p.Note].At > at - 5 && p.Call != null) unfilled++; mine = id; } else if (p.Done < done) unfilled++; done = p.Done; }
+                // In the middle of the screen, first in the row, is the bend the car is in if he has read it, and never one that is behind it. It doesn't flicker either.
+                int inside = r.Calls.FindLastIndex(n => n.At <= at && n.At + n.Length > at); if (row.Count > 0 && row[0].Call is { } mid) { if (mid.At + MathF.Max(mid.Length, CoDriver.Least) <= at) { wrong++; text.Add($"{mid.Clip} still shown at {at:F0} m"); } if (inside >= 0 && row[0].Note > inside && row.Any(p => p.Note == inside && p.Call != null)) { wrong++; text.Add($"in {r.Calls[inside].Clip} at {at:F0} m {mid.Clip} is in the middle"); } }
+                if (inside >= 0 && back == 0 && !row.Any(p => p.Note == inside && p.Call != null)) gone++;
+                string now = row.Count == 0 ? "" : row[0].Call?.Clip ?? "d" + row[0].Metres; if (now != first) { if (since < 0.3f && first != "") flips++; first = now; since = 0; } since += Dt;
+                v = MathF.Max(1, v + Math.Clamp(Want(at) - v, -8 * Dt, 4.5f * Dt)); at += v * Dt;
+            }
+            could = r.Calls.Count(n => n.Gap > 0); ok &= wrong == 0 && gone == 0 && unfilled == 0 && most <= 5 && read > 0 && flips <= 2;
+            text.Add($"{push * 100:F0}% pace: {wrong} frames differ, {gone} in a bend without its picture, {unfilled} not filled from left to right, at most {most} notes at a time, {read} of {could} distances read and shown, {flips} pictures shorter than 0.3 s");
+        }
+        return (ok, string.Join(", ", text));
+    })),
     ("pace notes name every bend that needs braking, leave out the rest, and only allow cutting where the inside is free", () => EachStage(name =>
     {
         var r = Stage(name); var (limit, speed) = PaceNotes.Pace(r, PaceNotes.Line(r)); var bends = r.Calls.Where(c => c.Bend).ToArray(); var text = new List<string>(); bool ok = true; int brakes = 0;

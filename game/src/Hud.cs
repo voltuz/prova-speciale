@@ -19,6 +19,7 @@ public partial class Hud : Control
 
     public override void _Ready()
     {
+        ProcessPriority = 1; // after the car, the clock and the co-driver, or everything on screen is a frame behind them
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore; TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         foreach (var box in _boxes) AddChild(box);
@@ -27,7 +28,7 @@ public partial class Hud : Control
     float _bar = 1; // how far the bar of the start line is up
     /// <summary>On the start line nothing is shown but the bar with what is still to do.</summary>
     bool Waiting => !Replaying && Run is { State: StageRun.Phase.Waiting };
-    public override void _Process(double delta) { _messageTime -= delta; _bar = Mathf.MoveToward(_bar, Waiting ? 1 : 0, (float)delta * 4); ShowNotes(); QueueRedraw(); }
+    public override void _Process(double delta) { _messageTime -= delta; _bar = Mathf.MoveToward(_bar, Waiting ? 1 : 0, (float)delta * 4); ShowNotes((float)delta); QueueRedraw(); }
 
     void Text(Vector2 at, string s, int size, Color c, HorizontalAlignment align = HorizontalAlignment.Left, float width = -1)
     {
@@ -73,7 +74,6 @@ public partial class Hud : Control
         DrawRect(new Rect2(right - 124, 45, 120, 4), new Color(1, 1, 1, 0.22f)); DrawRect(new Rect2(right - 124, 45, 120 * done, 4), Look.Gold);
         foreach (float s in run.World.Route.File.Splits) DrawRect(new Rect2(right - 124 + 120 * s / run.World.Route.Length, 43, 2, 8), Colors.White);
 
-        if (run.State != StageRun.Phase.Finished) DrawNotes(run, size); // then the finish panel takes over
     }
 
     static string Turned(float a) => $"{Mathf.Abs(a):F0}\u00b0 to the {(a > 0 ? "right" : "left")}, turn it {(a > 0 ? "left" : "right")}";
@@ -117,31 +117,34 @@ public partial class Hud : Control
         }
     }
 
-    readonly NoteBox[] _boxes = [new(), new(), new()];
-    PaceCall[] _next = [];
-    /// <summary>The next pace notes, the same the co-driver reads, as pictures only. They lie behind what is drawn anew in every frame.</summary>
-    void ShowNotes()
+    /// <summary>He decides what is shown: see CoDriver.Row.</summary>
+    public CoDriverVoice? Voice;
+    readonly NoteBox[] _boxes = [.. Enumerable.Range(0, 9).Select(_ => new NoteBox())];
+    const float NotesTop = 10;
+    List<CoDriver.Picture> _row = [];
+    /// <summary>
+    /// The pace notes exactly as the co-driver has read them, as pictures in one row with the metres between them. In the middle of the screen is where the car
+    /// is now: the bend it is in or comes to, and between two bends the metres. To the right of it is what comes after, in order. They lie behind what is
+    /// drawn anew in every frame.
+    /// </summary>
+    void ShowNotes(float dt)
     {
-        _next = !Replaying && Run is { State: StageRun.Phase.Countdown or StageRun.Phase.Running } run ? [.. run.World.Route.Calls.Where(n => n.At + n.Length * 0.55f > run.Distance && n.At < run.Distance + 330).Take(_boxes.Length)] : [];
-        float x = (Size.X - NoteIcon.Size.X) / 2;
-        for (int k = 0; k < _boxes.Length; k++)
+        _row = !Replaying && Voice != null ? Voice.Row() : []; while (_row.Count > _boxes.Length) _row.RemoveAt(_row.Count - 1);
+        // All bends are of the same size, so that a new one is seen at once. If the row would reach the clock, those after the first get smaller.
+        float small = 1; while (small > 0.5f && Enumerable.Range(1, Math.Max(0, _row.Count - 1)).Sum(k => Wide(k, small)) > Size.X / 2 - 142 - NoteIcon.Size.X / 2) small -= 0.05f;
+        float x = (Size.X - NoteIcon.Size.X) / 2, middle = NotesTop + NoteIcon.Size.Y / 2; foreach (var b in _boxes) if (!_row.Any(b.Is)) b.Visible = false;
+        for (int k = 0; k < _row.Count; k++)
         {
-            if (k >= _next.Length) { _boxes[k].Visible = false; continue; }
-            float s = k == 0 ? 1 : 0.66f; _boxes[k].Show(_next[k], new(x, 10), s, k == 0); x += NoteIcon.Size.X * s + 6;
+            var p = _row[k]; bool large = Large(k); float s = k == 0 ? 1 : small; var size = (large ? NoteIcon.Size : NoteIcon.Metres) * s;
+            var box = _boxes.FirstOrDefault(b => b.Visible && b.Is(p)) ?? _boxes.First(b => !b.Visible); var to = new Vector2(x, middle - size.Y / 2); x += Wide(k, s);
+            // A new one is there at once. When a bend is done the others slide up, so that the eye can follow them.
+            box.Show(p, box.Visible ? new(Mathf.Lerp(box.Position.X, to.X, 1 - Mathf.Exp(-dt * 22)), to.Y) : to, s, large, k == 0, k > 0 && p.Call is { Link: not "" }); box.Fill(k == 0 ? p.Done : 0);
         }
     }
-
-    /// <summary>What moves on them: the bar on the first runs out as it comes closer.</summary>
-    void DrawNotes(StageRun run, Vector2 size)
-    {
-        var next = _next; float x = (size.X - NoteIcon.Size.X) / 2;
-        for (int k = 0; k < next.Length; k++)
-        {
-            float s = k == 0 ? 1 : 0.66f; if (k == 0) NoteIcon.Bar(this, new(x, 10), s, next[k], (next[k].At - run.Distance) / 200); x += NoteIcon.Size.X * s;
-            if (k + 1 < next.Length && next[k + 1].Link != "") DrawRect(new Rect2(x - 1, 34, 8, 4), Look.Gold); // linked bends: a bar joins the two boxes
-            x += 6;
-        }
-    }
+    /// <summary>Metres are as large as a bend while the car is on its way to the next one. Before that they are a small plate between two boxes.</summary>
+    bool Large(int k) => _row[k].Call != null || k == 0;
+    /// <summary>A picture and the gap after it. Small plates touch the boxes on either side.</summary>
+    float Wide(int k, float s) => !Large(k) ? NoteIcon.Metres.X * s : NoteIcon.Size.X * s + (k + 1 < _row.Count && !Large(k + 1) ? 0 : 6);
 
     /// <summary>How much of the right edge the readout takes, for whatever else lies at the bottom.</summary>
     public const float ReadoutWide = 232;

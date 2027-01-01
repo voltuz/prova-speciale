@@ -10,6 +10,14 @@ public sealed class CoDriver
     /// <summary>A call as it was made, for the checks: how long it takes, how many bends lay before it, and whether it came too late to be made at all.</summary>
     public readonly record struct Spoken(int Note, float Length, int Ahead, bool Short, bool Missed);
 
+    /// <summary>
+    /// One picture of the row on screen, in the order he reads: a call as it was said, without what was left out, or the metres to the next one.
+    /// Note is the number of the call, Done how much of it the car has behind it, from 0 to 1: of the bend, or of the way to the next one.
+    /// </summary>
+    public readonly record struct Picture(int Note, PaceCall? Call, int Metres, float Done);
+    sealed class Heard(int note, PaceCall call) { public readonly int Note = note; public readonly PaceCall Call = call; public int Metres; }
+    readonly List<Heard> _heard = [];
+
     const float Breath = 0.06f, Brake = 6.5f, Pull = 4.5f;
 
     readonly StageRoute _route;
@@ -31,7 +39,7 @@ public sealed class CoDriver
         for (int i = route.Count - 2; i >= 0; i--) _pace[i] = MathF.Min(_pace[i], MathF.Sqrt(_pace[i + 1] * _pace[i + 1] + 2 * Brake * StageRoute.Step));
     }
 
-    public void Restart() { _next = 0; _busy = 0; _own = 0.8f; _last = 0; _rest.Clear(); Log.Clear(); }
+    public void Restart() { _next = 0; _busy = 0; _own = 0.8f; _last = 0; _rest.Clear(); Log.Clear(); _heard.Clear(); }
 
     float Long(string clip) => _length.TryGetValue(clip, out float s) ? s : 0.9f;
 
@@ -75,7 +83,7 @@ public sealed class CoDriver
     public string? Step(float dt, float distance, float speed)
     {
         // Back on the road somewhere behind: the bends that come again are called again.
-        if (distance < _last - 25) { _rest.Clear(); _next = _route.Calls.FindIndex(n => n.At > distance + 5) is >= 0 and var k ? k : _route.Calls.Count; }
+        if (distance < _last - 25) { _rest.Clear(); _next = _route.Calls.FindIndex(n => n.At > distance + 5) is >= 0 and var k ? k : _route.Calls.Count; _heard.Clear(); }
         _last = distance;
         if (distance > 60) _own += (Math.Clamp(speed / _pace[_route.IndexAt(distance)], 0.4f, 1.15f) - _own) * MathF.Min(1, dt / 4); // how this driver goes
         _busy -= dt;
@@ -112,9 +120,32 @@ public sealed class CoDriver
         if (Latest(eta, start, Bare) < -0.6f) less = _route.Calls[_next].Warn == "brake" ? 2 : Bare; // no time for anything, but that one word he always finds
         foreach (string clip in Call(_next, less)) _rest.Enqueue(clip);
         Log.Add(new(_next, Time(_next, less) - Breath, ahead, less >= 2, false));
+        var call = _route.Calls[_next]; _heard.RemoveAll(h => h.Note >= _next || call.At - _route.Calls[h.Note].At > 600); _heard.Add(new(_next, call with { Warn = less < Bare ? call.Warn : "", Words = less < 2 || !call.Bend ? call.Words : [] }));
         _next++;
         return Say(_rest.Dequeue());
     }
 
-    string Say(string clip) { _busy = Long(clip) + Breath; return clip; }
+    string Say(string clip)
+    {
+        if (_heard.Count > 0 && _heard[^1].Call.Gap > 0 && clip == "d" + _heard[^1].Call.Gap) _heard[^1].Metres = _heard[^1].Call.Gap;
+        _busy = Long(clip) + Breath; return clip;
+    }
+
+    public const float Least = 20; // metres: a crest or a bridge is over in a few, too quick to be seen
+
+    /// <summary>
+    /// What the screen shows: exactly what he has read and the driver still needs, from the moment he says it. The first picture is where the car is now:
+    /// a bend until the car is out of it, then the metres until the next one begins. The others are what comes after, the last what he read last.
+    /// </summary>
+    public void Row(float distance, List<Picture> row)
+    {
+        row.Clear();
+        foreach (var h in _heard)
+        {
+            float end = h.Call.At + MathF.Max(h.Call.Length, Least); if (h.Note + 1 < _route.Calls.Count) end = MathF.Min(end, _route.Calls[h.Note + 1].At); bool driven = end <= distance; if (!driven) row.Add(new(h.Note, h.Call, 0, Part(h.Call.At, end)));
+            if (h.Metres == 0) continue; float next = _route.Calls[h.Note + 1].At;
+            if (distance < next) row.Add(new(h.Note, null, h.Metres, Part(end, next)));
+        }
+        float Part(float from, float to) => Math.Clamp((distance - from) / MathF.Max(to - from, 1), 0, 1);
+    }
 }

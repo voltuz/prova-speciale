@@ -10,17 +10,22 @@ namespace RallyGame;
 /// </summary>
 public static class NoteIcon
 {
-    public static readonly Vector2 Size = new(84, 94);
+    public static readonly Vector2 Size = new(84, 94), Metres = new(36, 24);
     static readonly Color Object = new("a9d4ff");
     public static Color Of(int grade) => grade switch { < 0 => Object, 0 or 1 => new("ff4a34"), 2 => new("ff8a2a"), 3 => new("ffc83a"), 4 => new("d8e04a"), _ => new("7fe07a") };
 
     /// <summary>The number a bend ends with: "chiude due" makes a 2 of a 4.</summary>
     static int End(PaceCall n) => n.Words.FirstOrDefault(w => w.StartsWith("tightens") && w.Length > 8) is { } t ? t[8] - '0' : n.Grade;
 
-    /// <summary>The bar on top, which runs out as the bend comes closer: 1 far away, 0 there.</summary>
-    public static void Bar(CanvasItem c, Vector2 corner, float s, PaceCall n, float near)
+    /// <summary>What everything else lies on.</summary>
+    /// <param name="strong">Where the car is now: darker.</param>
+    public static void Ground(CanvasItem c, Vector2 size, bool strong) => c.DrawRect(new Rect2(Vector2.Zero, size), Look.Panel with { A = strong ? 0.82f : 0.62f });
+
+    /// <summary>How much of a note the car has behind it, from 0 to 1: the box fills from left to right, with a bright line where it is now. Behind the picture, or it would change its colours.</summary>
+    public static void Progress(CanvasItem c, Vector2 corner, float s, PaceCall? n, float done)
     {
-        var size = Size * s; c.DrawRect(new Rect2(corner, new(size.X, 4)), new Color(1, 1, 1, 0.16f)); c.DrawRect(new Rect2(corner, new(size.X * Mathf.Clamp(near, 0, 1), 4)), Of(n.Grade));
+        if (done <= 0) return; var size = Size * s; float wide = size.X * Mathf.Min(done, 1); var col = n == null ? Look.White : Of(n.Grade);
+        c.DrawRect(new Rect2(corner, new(wide, size.Y)), col with { A = 0.30f }); c.DrawRect(new Rect2(corner + new Vector2(Mathf.Max(0, wide - 2.5f), 0), new(2.5f, size.Y)), col);
     }
 
     /// <summary>
@@ -40,13 +45,11 @@ public static class NoteIcon
         }
     }
 
-    /// <summary>Everything but the bar.</summary>
-    /// <param name="next">The one that comes first. It gets a bar, so the picture leaves out the coloured edge.</param>
-    public static void Draw(CanvasItem c, Vector2 corner, float s, PaceCall n, bool next)
+    /// <summary>The picture itself, without the ground it lies on.</summary>
+    public static void Draw(CanvasItem c, Vector2 corner, float s, PaceCall n)
     {
         var box = new Rect2(corner, Size * s); Color first = Of(n.Grade), last = Of(n.Bend ? End(n) : -1);
-        c.DrawRect(box, Look.Panel with { A = next ? 0.82f : 0.62f });
-        if (!next) c.DrawRect(new Rect2(box.Position, new(box.Size.X, 2.5f)), first);
+        c.DrawRect(new Rect2(box.Position, new(box.Size.X, 2.5f)), first);
         if (!n.Bend) { Icons.Draw(c, "note_" + n.Words[0], box.GetCenter() + new Vector2(0, 2), 58 * s, Object); Warn(c, box, n, box.Position + new Vector2(13, 15) * s, s); return; }
 
         bool Has(string w) => n.Words.Contains(w);
@@ -116,12 +119,31 @@ public static class NoteIcon
 /// <summary>One picture that stays on screen. A picture takes dozens of smooth lines and circles, so it is only drawn again for another note.</summary>
 public partial class NoteBox : Node2D // a Control would be moved to whole pixels
 {
-    PaceCall? _note; float _scale; bool _next;
-    public override void _Ready() { ShowBehindParent = true; Visible = false; TextureFilter = TextureFilterEnum.LinearWithMipmaps; }
-    public void Show(PaceCall note, Vector2 at, float scale, bool next)
+    PaceCall? _note; int _id = -1, _metres; float _scale; bool _large, _first, _linked;
+    public bool Is(CoDriver.Picture p) => p.Note == _id && p.Metres == _metres;
+    readonly Node2D _fill = new(), _ink = new(); float _done;
+    public override void _Ready()
     {
-        Position = at; Visible = true; if (note.Equals(_note) && scale == _scale && next == _next) return;
-        _note = note; _scale = scale; _next = next; QueueRedraw();
+        ShowBehindParent = true; Visible = false; TextureFilter = TextureFilterEnum.LinearWithMipmaps; AddChild(_fill); AddChild(_ink); _ink.Draw += Ink;
+        _fill.Draw += () => { if (_first) NoteIcon.Progress(_fill, Vector2.Zero, _scale, _note, _done); };
     }
-    public override void _Draw() { if (_note is { } n) NoteIcon.Draw(this, Vector2.Zero, _scale, n, _next); }
+    /// <summary>How much of it is done. Only this part is drawn again while it changes.</summary>
+    public void Fill(float done) { if (done == _done) return; _done = done; _fill.QueueRedraw(); }
+    /// <param name="large">For metres: a box like those of the bends, not a small plate between two of them.</param>
+    /// <param name="first">Where the car is now, in the middle of the screen: a little stronger than the others. It fills as the car drives through it.</param>
+    /// <param name="linked">It follows straight from the one before: a gold bar joins the two boxes.</param>
+    public void Show(CoDriver.Picture p, Vector2 at, float scale, bool large, bool first, bool linked)
+    {
+        Position = at; Visible = true; if (Is(p) && Equals(p.Call, _note) && scale == _scale && large == _large && first == _first && linked == _linked) return;
+        _note = p.Call; _id = p.Note; _metres = p.Metres; _scale = scale; _large = large; _first = first; _linked = linked; QueueRedraw(); _fill.QueueRedraw(); _ink.QueueRedraw();
+    }
+    Vector2 Box => (_large ? NoteIcon.Size : NoteIcon.Metres) * _scale;
+    public override void _Draw() => NoteIcon.Ground(this, Box, _first);
+    void Ink()
+    {
+        if (_linked) _ink.DrawRect(new Rect2(-7, NoteIcon.Size.Y * _scale / 2 - 2, 8, 4), Look.Gold);
+        if (_note is { } n) { NoteIcon.Draw(_ink, Vector2.Zero, _scale, n); return; }
+        // The metres to the next one: large while the car is on its way there, a small plate between two boxes before that.
+        string text = _metres.ToString(); int font = Look.Fit(Look.Head, text, (int)((_large ? 42 : 17) * _scale), Box.X - 4); Look.Title(_ink, 0, Box.Y / 2 + font * 0.35f, text, font, Look.White, HorizontalAlignment.Center, Box.X);
+    }
 }

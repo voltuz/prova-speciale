@@ -489,7 +489,7 @@ public partial class NoteSheet : Control
         foreach (string k in kinds)
         {
             var part = k.Split('_'); string warn = part[0] is "brake" or "watch" or "caution" ? part[0] : ""; if (warn != "") part = part[1..]; bool bend = part[0].Length == 2 && char.IsDigit(part[0][1]); var n = new RallySim.PaceCall(0, 40, bend ? part[0][1] - '0' : -1, part[0][0] == 'r', "", bend ? part[1..] : part) { Warn = warn };
-            const float S = 0.86f; NoteIcon.Draw(this, new(x, y), S, n, true); NoteIcon.Bar(this, new(x, y), S, n, 0.7f); Look.Text(this, x - 4, y + 90, k, 6, Colors.White, HorizontalAlignment.Center, 80); x += 82; if (x > Size.X - 76) { x = 14; y += 94; }
+            const float S = 0.86f; DrawRect(new Rect2(x, y, NoteIcon.Size.X * S, NoteIcon.Size.Y * S), Look.Panel with { A = 0.82f }); NoteIcon.Progress(this, new(x, y), S, n, 0.4f); NoteIcon.Draw(this, new(x, y), S, n); Look.Text(this, x - 4, y + 90, k, 6, Colors.White, HorizontalAlignment.Center, 80); x += 82; if (x > Size.X - 76) { x = 14; y += 94; }
         }
     }
 }

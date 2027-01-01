@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.0 (2027-01-01)
+- **Pace notes on screen, rebuilt.** In the middle is the turn you are doing now, and it stays there until you are out of it. What comes after it stands to the right, in order and in the same size.
+- **The metres between two turns** are shown as well: as a small number between two notes, and large in the middle while you are on your way from one turn to the next.
+- **Screen and co-driver say the same.** A note appears when he reads it, a moment before you hear him, and no longer long before. Whatever he leaves out because time is short, or because one turn runs into the next, is not on screen either. This also holds with the co-driver turned off.
+- **The note in the middle fills from left to right** as you drive through the turn, or along the metres to the next one. It replaces the thin bar that counted down to a turn.
+- "Pace notes: Late, Normal, Early" under Settings, Sound now moves the pictures together with the voice.
+
 ## 0.34.0 (2027-01-01)
 - **Flares and smoke at night:** some spectators hold up bengal flares, mostly red, now and then green or white, which drop sparks and bathe everything up to 30 metres around them in their colour: people, road, walls, trees and your car. Others have smoke cans in green, white, red, blue, yellow or orange. They are fewer than the people with cameras, and there are more of them the larger the crowd is. Whoever runs takes the flare along, and replays show them too.
 - **The Stratos has the steering wheel of the Group 4 cars:** a Momo Prototipo with a black suede rim, three flat drilled spokes and six bolts, built after photos. The wheel of the road car is gone.

@@ -117,7 +117,7 @@ public partial class Main : Node3D
                 _run = new StageRun { Car = _car, World = stage, Controls = _controls, Hud = _hud, Settings = _settings, Sky = _sky, Hour = _session.Hour, Saving = !_checking, Done = Finished };
                 world.AddChild(_run);
                 world.AddChild(_voice = new CoDriverVoice { Run = _run, Settings = _settings, Engine = _audio });
-                _hud.Run = _run;
+                _hud.Run = _run; _hud.Voice = _voice;
             }
         }
 
