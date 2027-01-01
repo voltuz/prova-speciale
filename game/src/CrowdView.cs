@@ -9,7 +9,7 @@ namespace RallyGame;
 public partial class StageWorld
 {
     /// <summary>Somebody in the landscape. Gone while they are awake and belong to RoadCrowd.</summary>
-    public sealed class Person { public Transform3D At; public int Model; public Vector4 Wear; public bool Gone, Runs, Chair; internal float Shot = 999; }
+    public sealed class Person { public Transform3D At; public int Model; public Vector4 Wear; public bool Gone, Runs, Left; internal float Shot = 999; }
     People.Library _people = null!; readonly Dictionary<(int, int), List<Person>> _tiles = [], _near = []; const float TileSize = 32, CloseBy = 46, CrowdSeen = 330, NearCell = 4;
     public People.Library Faces => _people;
     MultiMesh?[] _full = [], _simple = []; float[][] _fullData = [], _simpleData = []; Vector3 _crowdFrom = Vector3.Inf; bool _crowdChanged;
@@ -76,7 +76,9 @@ public partial class StageWorld
     public void LineUp(Vector3 at, bool summer)
     {
         var m = new MeshBuffer(); int k = 0;
-        foreach (var pose in Enum.GetValues<Pose>()) for (int q = 0; q < 2 && pose != Pose.EmptyChair; q++, k++) RallyGame.People.Build(m, new Transform3D(Basis.FromEuler(new(0, Mathf.Pi + 0.3f, 0)), new(k % 18 * 1.25f - 10.6f, k / 18 * 0.9f, -(k / 18) * 2.6f)), new Random(k * 31 + (summer ? 1000 : 5)), summer, pose);
+        foreach (var pose in Enum.GetValues<Pose>()) for (int q = 0; q < 2 ; q++, k++) RallyGame.People.Build(m, new Transform3D(Basis.FromEuler(new(0, Mathf.Pi + 0.3f, 0)), new(k % 18 * 1.25f - 10.6f, k / 18 * 0.9f, -(k / 18) * 2.6f)), new Random(k * 31 + (summer ? 1000 : 5)), summer, pose);
+        // In front of them those who carry something, running, cheering and standing.
+        k = 0; foreach (var pose in new[] { Pose.Child, Pose.Flag, Pose.Scarf, Pose.Reflex, Pose.Shoulder }) foreach (var act in new[] { RallyGame.People.Act.RunA, RallyGame.People.Act.Cheer, RallyGame.People.Act.Stand }) RallyGame.People.Build(m, new Transform3D(Basis.FromEuler(new(0, Mathf.Pi + 0.9f, 0)), new(k++ * 1.05f - 7.3f, -1.5f, 3.4f)), new Random((int)pose), summer, pose, act);
         AddChild(new MeshInstance3D { Mesh = m.Mesh(Textures.Plain), Position = at });
     }
 }

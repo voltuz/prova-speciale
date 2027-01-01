@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.33.0 (2027-01-01)
+- **Spectators give a stranded car room.** If you hit a tree, a rock or a wall, or end up beside the road or across it, the people around step back a few metres, leave the space in front of and behind the car free, and open the way back to the road. They return to their places once you have driven on.
+- **Nobody runs away from behind a wall or guard rail any more.** They know that the car can't get through. Only at the end of a wall, where a car can come round it, they still look out for themselves.
+- **Children stay on their parents' shoulders while these run.** They used to vanish and come back. Flags, scarves, drinks and cameras stay in people's hands as well, and chairs and tripods stay where they were.
+
 ## 0.32.0 (2027-01-01)
 - **Much larger crowds:** what used to be "Huge" is the new "Medium", and the one the game starts with. Above it come two new levels, "High" and "Group B".
 - **Group B**, as in Portugal and on Corsica in the eighties: people line nearly the whole stage with their arms up. At the best places they fill the road from both sides until you can't see it any more, open just in front of your car like a zip, and close in again behind it.

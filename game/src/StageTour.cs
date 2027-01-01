@@ -71,6 +71,22 @@ public partial class StageTour(StageWorld world, CarCamera camera, PlayerCar car
         {
             // A drive kept by "--check --replay --tape": each place as the car comes by, with its dust, from behind, from the seat and from beside the road.
             var tape = ReplayTape.Load(args[film + 1]); float Metres(float t) { var q = tape.At(t).Position; return r.At(r.Nearest(q.X, q.Z)); }
+            if (args.Contains("--crash"))
+            {
+                // Sends the car off the road into the people at each place and photographs how they give it room: at once, later, and from the side.
+                camera.SetProcess(false); var folk = world.Daring!; folk.SetProcess(false);
+                foreach (float m in places)
+                {
+                    int i = r.IndexAt(m); var d = r.Dir[i]; var way = new Vector3(d.X, 0, d.Y).Rotated(Vector3.Up, -0.35f * (world.Land.Edge(i, 1) is "none" or "ditch" ? 1 : -1)); var here = world.OnGround(i, 0) + Vector3.Up * 0.45f; folk.Restart(); int picture = 0;
+                    for (int f = 0; f < 60 * 9; f++)
+                    {
+                        bool drives = f < 45; if (drives) here += way * 12 / 60; here.Y = world.GroundHeight(here.X, here.Z) + 0.45f; var facing = Basis.LookingAt(way, Vector3.Up); folk.Step(1 / 60f, here, facing, drives ? way * 12 : Vector3.Zero); if (f is not (20 or 46 or 90 or 530)) continue;
+                        car.Show(tape.At(0) with { Position = new(here.X, here.Y, here.Z), Rotation = facing.GetRotationQuaternion() is var q ? new(q.X, q.Y, q.Z, q.W) : default }); camera.Fov = 52; camera.LookAtFromPosition(here + new Vector3(d.X, 0, d.Y) * -11 + Vector3.Up * 6.5f, here + Vector3.Up * 0.5f, Vector3.Up); world.CrowdChanged();
+                        for (int k = 0; k < 6; k++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); Picture.Take(GetViewport()).SavePng($"{folder}/crash{m:0000}_{picture++}.png");
+                    }
+                }
+                GetTree().Quit(); return;
+            }
             if (args.Contains("--pace"))
             {
                 // Plays the drive in real time and looks at every single frame: start with --disable-vsync in front of the "--".
