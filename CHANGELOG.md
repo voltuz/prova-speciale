@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.30.1 (2027-01-01)
+- **Automatic gears, rebuilt.** Climbing back to the road, the car kept changing between first and second, because the wheels were spinning. And in hairpins it could stay in third or fourth, without power, because the gearbox refused to go down while the car was sliding.
+- **Now** it goes up only if the next gear still pushes the car on, uphill too. It goes down in a slide as well, over two gears at once if needed. And it takes a change back only once the speed has really changed.
+- Tested with a new driver who really attacks: late on the brakes, sliding, pulling the handbrake, running off the road and climbing back, with every car on every stage. Changes taken back at once became about 15 times rarer, and moments flat out without power nearly disappeared.
+
 ## 0.30.0 (2026-12-31)
 - **The co-driver warns you**, in three ways, on every stage: **"Frena!"** where you have to brake hard for about two seconds, **"Occhio!"** for something to look out for, and **"Attenzione!"** where a mistake ends badly. They come only now and then, or they would mean nothing.
 - **Rocks beside the gravel are called:** "sassi fuori" for every bend where rocks wait on the outside. Before, he only knew about those on the inside. Single boulders used to lie anywhere, unknown to him; now he knows each of them, and fewer lie where cars run wide.

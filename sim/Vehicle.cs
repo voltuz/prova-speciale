@@ -131,7 +131,8 @@ public sealed class Vehicle
     float _steer, _steerThen = float.NaN, _steerSpeed, _kick;
     float _shiftTimer, _shiftCooldown, _reverseTimer, _overRevTimer, _roadSpeed, _limiterTimer, _tractionGain = 1, _stabilityGain = 1, _handbrake;
     int _nextGear = 1;
-    float _grip, _spunAt, _sinceSpin = 99, _sinceUp = 99; // for the automatic gearbox: grip of the driven wheels in N, and where and when the gear below spun
+    // For the automatic gearbox: grip of the driven wheels in N, how steep it goes up, and the speeds below and above which it may take the last change back.
+    float _grip, _climb, _floor = 99, _ceiling;
     float _onPower, _onBrake; // how far the computer has the active differentials closed, 0 to 1
 
     public Vehicle(CarSpec spec)
@@ -160,7 +161,7 @@ public sealed class Vehicle
         EngineOmega = Spec.IdleRpm / RpmPerRad;
         Gear = _nextGear = 1;
         _shiftTimer = _shiftCooldown = _reverseTimer = _overRevTimer = _limiterTimer = 0;
-        _grip = _spunAt = 0; _sinceSpin = _sinceUp = 99;
+        _grip = _climb = _ceiling = 0; _floor = 99;
         _tractionGain = _stabilityGain = 1;
         IgnitionCut = false;
         _onPower = _onBrake = _axleTorque = 0;
@@ -219,7 +220,7 @@ public sealed class Vehicle
         _roadSpeed = MathF.Sqrt(ForwardSpeed * ForwardSpeed + side * side);
         force = torque = Vector3.Zero;
 
-        Gearbox(dt, ref input);
+        Gearbox(dt, ref input, fwd.Y);
         Springs(dt, s, input, ground, up, fwd, ref force, ref torque);
         Drivetrain(dt, input);
 
@@ -437,7 +438,7 @@ public sealed class Vehicle
         }
     }
 
-    void Gearbox(float dt, ref CarInput input)
+    void Gearbox(float dt, ref CarInput input, float climb)
     {
         float wheelRpm = MathF.Abs(ForwardSpeed / Spec.WheelRadius) * RpmPerRad;
 
@@ -451,7 +452,7 @@ public sealed class Vehicle
             if (_nextGear == 0) RequestGear(1);
             if (_nextGear < 0) (input.Throttle, input.Brake) = (input.Brake, input.Throttle);
 
-            Automatic(dt, input);
+            Automatic(dt, input, climb);
         }
 
         if (_shiftTimer > 0)
@@ -508,58 +509,50 @@ public sealed class Vehicle
     }
 
     /// <summary>
-    /// The automatic gearbox. Like a driver it asks what a gear is good for: the push that reaches the road at this speed is the engine's or the
-    /// grip's, whichever is less, so a lower gear that would only spin the wheels is no reason to change. It judges by the speed over the ground,
-    /// which neither wheelspin nor a slide confuses, and remembers where a gear has just spun, or it would go down and up again all the time.
+    /// The automatic gearbox. Three questions, always about the speed over the ground, since wheelspin says nothing about it. Up: is this gear used up, or do the
+    /// wheels only spin in it, and will the next one still push the car on, uphill as well? Down: would the lower gear push harder here? And has the speed
+    /// really changed since the last change? Without that it goes back and forth.
     /// </summary>
-    void Automatic(float dt, in CarInput input)
+    void Automatic(float dt, in CarInput input, float climb)
     {
         // The grip there is to push with: what the tyres carry, less what a bend uses up. Bumps and stones are smoothed out.
         float grip = 0, side = 0; int first = Spec.DrivesFront ? 0 : 2, last = Spec.FrontWheelDrive ? 2 : 4;
         for (int i = first; i < last; i++) { var w = Wheels[i]; if (w.Grounded) { grip += Spec.On(w.Surface).Mu * (1 - w.GripLoss) * w.Load; side += w.ForceY; } }
-        grip = MathF.Sqrt(MathF.Max(grip * grip - side * side, 0.3f * grip * grip)); _grip += (grip - _grip) * (_grip == 0 ? 1 : 1 - MathF.Exp(-dt / 0.5f));
+        grip = MathF.Sqrt(MathF.Max(grip * grip - side * side, 0.3f * grip * grip)); float soft = _grip == 0 ? 1 : 1 - MathF.Exp(-dt / 0.4f); _grip += (grip - _grip) * soft; _climb += (climb - _climb) * soft;
 
-        _shiftCooldown -= dt; _sinceUp += dt; _sinceSpin += dt;
-        if (Gear <= 0 || Shifting || _shiftCooldown > 0 || GroundedWheels < 2) return;
-        float top = Spec.ShiftUpRpm, roadRpm = _roadSpeed / Spec.WheelRadius * RpmPerRad, rpm = roadRpm * Spec.Ratio(Gear);
+        bool braking = input.Brake > 0.2f || input.Handbrake > 0.3f, power = input.Throttle > 0.5f; if (braking) _floor = 99;
+        _shiftCooldown -= dt; if (Gear <= 0 || Shifting || _shiftCooldown > 0 || GroundedWheels < 2) return;
+        // In a slide the car goes sideways too. What it will do when it is straight again lies between the two speeds.
+        float top = Spec.ShiftUpRpm, speed = MathF.Sqrt(_roadSpeed * Math.Clamp(MathF.Abs(ForwardSpeed), _roadSpeed * 0.3f, _roadSpeed)), road = speed / Spec.WheelRadius * RpmPerRad, hill = Spec.Mass * Gravity * _climb;
+        _ceiling = MathF.Min(_ceiling, speed * 1.4f); // counted from the slowest point of the bend
+        float Share(int gear) => road * Spec.Ratio(gear) / top;
         // With the clutch down, as on the start line, the engine turns freely and its revs say nothing about the wheels.
-        float revs = ClutchGrip > 0.5f ? Rpm : 0;
-        _overRevTimer = revs > top - (_overRevTimer > 0 ? 700 : 0) ? _overRevTimer + dt : 0;
+        float revs = ClutchGrip > 0.5f ? Rpm : 0; _overRevTimer = revs > top - (_overRevTimer > 0 ? 700 : 0) ? _overRevTimer + dt : 0;
 
         if (Gear < Spec.Gears.Length)
         {
-            // Spinning wheels are a reason for the next gear if little push is lost by it, or if the engine is strong enough to keep them spinning there.
-            bool spinning = _overRevTimer > 0.35f && rpm < top * 0.95f && (Push(Gear + 1, roadRpm) > 0.90f * Push(Gear, roadRpm) || Strong(Gear + 1));
-            if (rpm > top || spinning)
-            {
-                ShiftUp(); _sinceUp = _overRevTimer = 0;
-                if (spinning) { _spunAt = _roadSpeed; _sinceSpin = 0; }
-                return;
-            }
+            float next = Push(Gear + 1, road); bool pulls = next - hill > 0.3f * Spec.Mass, spent = Share(Gear) > 1;
+            bool spinning = _overRevTimer > 0.3f && speed > _ceiling && Share(Gear + 1) > 0.42f && next > 0.8f * Push(Gear, road);
+            if (!braking && (spent || spinning) && (pulls || !power) || Share(Gear) > 1.04f && !power) { ShiftUp(); _floor = speed * 0.75f; _ceiling = 0; _overRevTimer = 0; return; }
         }
         if (Gear == 1) return;
 
-        bool braking = input.Brake > 0.2f, power = input.Throttle > 0.5f; float lower = roadRpm * Spec.Ratio(Gear - 1);
-        float here = Push(Gear, power && ClutchGrip > 0.9f ? MathF.Max(roadRpm, Rpm / Spec.Ratio(Gear)) : roadRpm), there = Push(Gear - 1, roadRpm);
-        // On the throttle the lower gear must last for a second and a half at least, or it isn't worth the changes. Lifting in a bend keeps the gear.
-        // On the brakes it goes down by the revs alone: that engine braking is part of how the car turns in.
-        float most = braking ? 0.78f : power ? MathF.Min(0.78f, 1 / (1 + 1.5f * there / Spec.Mass / MathF.Max(_roadSpeed, 3))) : 0.55f;
-        bool spun = _sinceSpin < 8 && _roadSpeed > _spunAt * 0.8f, sliding = MathF.Abs(SlipAngle) > 0.26f && !braking, soon = _sinceUp < 1.5f && !braking;
-        bool dying = rpm < top * (power && !spun && !sliding ? 0.28f : 0.20f); // too slow for this gear, whatever else speaks against a change
-        if (lower < top * most && (braking && !spun || dying || there > here * 1.15f && !spun && !sliding && !soon)) ShiftDown();
+        // How far up the lower gear may land. On the brakes it goes by the revs alone: that engine braking is part of how the car turns in. First is for
+        // hairpins and starts: there the limit follows from the revs left in second, as the step between the two differs from car to car.
+        bool Better(int gear) => Share(gear - 1) < (gear == 2 ? (braking ? 0.54f : power ? 0.49f : 0.40f) * Spec.Ratio(1) / Spec.Ratio(2) : braking ? 0.78f : power ? 0.74f : 0.58f) && (braking || Share(gear) < 0.47f || Push(gear - 1, road) > 1.12f * Push(gear, road));
+        bool stuck = power && Push(Gear, road) - hill < 0.3f * Spec.Mass && Share(Gear - 1) < 0.85f && Push(Gear - 1, road) > 1.1f * Push(Gear, road); // it doesn't get up here in this gear
+        if (!stuck && (speed > _floor || !Better(Gear))) return;
+        int to = Gear - 1; while (to > 1 && Better(to)) to--; RequestGear(to); _ceiling = speed * 1.4f; _floor = 99;
     }
 
     /// <summary>What reaches the road in this gear at this speed, given as the revs of a gear of 1 to 1: the engine's pull or the grip, whichever is less.</summary>
-    float Push(int gear, float roadRpm)
+    float Push(int gear, float road)
     {
-        float rpm = roadRpm * Spec.Ratio(gear); if (gear == 1) rpm = MathF.Max(rpm, 3000); // there the clutch slips until the engine is up
+        float rpm = road * Spec.Ratio(gear); if (gear == 1) rpm = MathF.Max(rpm, 3000); // there the clutch slips until the engine is up
         float boost = Spec.Turbo ? 0.8f * Smooth((rpm - Spec.SpoolRpm[0]) / (Spec.SpoolRpm[1] - Spec.SpoolRpm[0])) : 0; // a turbo needs a moment, longer at low revs
         float engine = (Spec.Turbo ? Spec.TorqueAt(rpm, boost) : Spec.TorqueAt(rpm)) * Spec.Ratio(gear) * Spec.DriveEfficiency / Spec.WheelRadius;
         return MathF.Min(engine, _grip);
     }
-
-    /// <summary>Whether the engine can overcome the grip of the driven wheels in this gear.</summary>
-    bool Strong(int gear) => gear <= Spec.Gears.Length && Spec.PeakTorque * Spec.Ratio(gear) * Spec.DriveEfficiency / Spec.WheelRadius > _grip * 1.1f;
 
     static float Smooth(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 

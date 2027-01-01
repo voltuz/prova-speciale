@@ -59,6 +59,12 @@ game delta1 60 --check --car delta
 game impreza1 60 --check --car impreza
 game peugeot1 60 --check --car 106
 game gta1 60 --check --car gta
+# A driver who really attacks, with automatic gears: every car on another stage. All of them on all stages: see --check-gears in CLAUDE.md.
+game gears1 60 --check-gears --car gta --track xeropetra
+game gears2 60 --check-gears --car stratos --track aetorachi
+game gears3 60 --check-gears --car delta --track passo_del_falco
+game gears4 60 --check-gears --car impreza --track colle_della_ronda --keys
+game gears5 60 --check-gears --car 106 --track costa_dei_corvi
 game keys 60 --check-input
 game pad 60 --check-pad
 [ "$1" = shots ] && (APPDATA="$PLAYER" timeout 60 "$GODOT" --fixed-fps 60 --disable-vsync --path game -- --check --shots "$2" > "$OUT/shots.txt" 2>&1) &
@@ -66,6 +72,7 @@ game pad 60 --check-pad
 wait
 grep -E 'FAIL|passed|error|warning' "$OUT/physics.txt"
 grep -E 'CHECK|WALL|SWITCH|GHOST|ERROR|Exception' "$OUT/lap.txt" "$OUT/lap2.txt" "$OUT/stage.txt" "$OUT/switch.txt" "$OUT/ghost.txt" "$OUT/ghost2.txt" "$OUT/coast.txt" "$OUT/hills.txt" "$OUT/ghost3.txt" "$OUT"/walls*.txt "$OUT"/firs*.txt "$OUT"/gulf*.txt "$OUT"/delta?.txt "$OUT"/impreza?.txt "$OUT"/peugeot?.txt "$OUT"/gta?.txt -h | sort -u | head -99
+grep -hE 'GEARS|ERROR:|Exception' "$OUT"/gears?.txt | grep -v leaked
 grep -hE 'INPUT|PAD|ERROR|Exception' "$OUT/keys.txt" "$OUT/pad.txt" | sort -u | head -99
 grep -hE 'MENU|ERROR|Exception' "$OUT/menu.txt" | sort -u | head -99
 [ -f "$OUT/shots.txt" ] && grep -hE 'gaps in|starts silent' "$OUT/sound.txt"

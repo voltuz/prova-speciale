@@ -33,7 +33,7 @@ public sealed class StageDrive
     public readonly record struct Shift(float Time, int Index, int From, int To, float Kmh, float Rpm, float Throttle, float Brake, float Slide);
     public readonly List<Shift> Shifts = [];
     public float Time, Km; public int Lost;
-    /// <summary>Gear changes taken back within three seconds although the driver never braked: hunting.</summary>
+    /// <summary>Gear changes taken back within four seconds although the driver never braked and the speed hardly changed: hunting, as in GearWatch.</summary>
     public int Hunts;
     /// <summary>Seconds on the throttle, and how many of them another gear would have pushed a good deal harder.</summary>
     public float Pushing, Wrong;
@@ -76,7 +76,7 @@ public sealed class StageDrive
             if (brake > 0.1f) braked = rig.Time;
             if (v.Gear != gear)
             {
-                var s = new Shift(rig.Time, at, gear, v.Gear, rig.Kmh, before, gas, brake, tail); if (Shifts.Count > 0 && Shifts[^1] is var last && last.From == s.To && last.To == s.From && s.Time - last.Time < 3 && braked < last.Time - 0.3f) Hunts++;
+                var s = new Shift(rig.Time, at, gear, v.Gear, rig.Kmh, before, gas, brake, tail); if (Shifts.Count > 0 && Shifts[^1] is var last && last.From == s.To && last.To == s.From && s.Time - last.Time < 4 && braked < last.Time - 0.2f && MathF.Abs(s.Kmh - last.Kmh) < MathF.Max(0.3f * last.Kmh, 6)) Hunts++;
                 Shifts.Add(s); gear = v.Gear;
             }
             if (gas > 0.7f && v.Gear > 0 && !v.Shifting && v.GroundedWheels > 2)

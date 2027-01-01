@@ -55,7 +55,7 @@ public partial class Main : Node3D
         bool switching = args.Contains("--check-switch");
         bool pad = args.Contains("--check-pad");
         bool ghost = args.Contains("--check-ghost"); lap |= ghost;
-        _checking = lap || keys || switching || pad || args.Contains("--check-walls") || args.Contains("--tour") || args.Contains("--photo") || args.Contains("--photo-cars") || args.Contains("--check-update"); // checks never read or change the player's settings
+        _checking = lap || keys || switching || pad || args.Contains("--check-walls") || args.Contains("--check-gears") || args.Contains("--tour") || args.Contains("--photo") || args.Contains("--photo-cars") || args.Contains("--check-update"); // checks never read or change the player's settings
         if (Array.IndexOf(args, "--check-remember") is var file and >= 0) { Settings.FileOverride = args[file + 1]; AddChild(new RememberCheck(this)); }
         int folder = Array.IndexOf(args, "--check-menu"); bool menus = folder >= 0;
         if (menus) Settings.FolderOverride = args[folder + 1]; // plays like a person, but with its own saved files
@@ -65,7 +65,7 @@ public partial class Main : Node3D
         {
             // The game starts in the main menu; the checks and "--track" go straight to a place.
             string? track = Array.IndexOf(args, "--track") is var t and >= 0 ? args[t + 1] : _checking && !args.Contains("--photo-cars") && !args.Contains("--check-update") ? Stages.Test : Settings.FileOverride != null ? _settings.Track : null;
-            if (track != null) _next = new(track == Stages.Test || args.Contains("--check-walls") ? Mode.Free : Mode.Trial, track, null, Array.IndexOf(args, "--car") is var c and >= 0 ? args[c + 1] : _checking ? Cars.All[0].Id : _settings.Car, Array.IndexOf(args, "--hour") is var o and >= 0 ? float.Parse(args[o + 1]) : _settings.StartHour);
+            if (track != null) _next = new(track == Stages.Test || args.Contains("--check-walls") || args.Contains("--check-gears") ? Mode.Free : Mode.Trial, track, null, Array.IndexOf(args, "--car") is var c and >= 0 ? args[c + 1] : _checking ? Cars.All[0].Id : _settings.Car, Array.IndexOf(args, "--hour") is var o and >= 0 ? float.Parse(args[o + 1]) : _settings.StartHour);
             _started = true;
         }
         if (Updater.Shared == null)
@@ -135,6 +135,7 @@ public partial class Main : Node3D
             SwitchCheck.Current = this;
         }
         if (args.Contains("--check-walls") && _world is StageWorld walled) AddChild(new WallCheck(walled, _car, _controls));
+        if (args.Contains("--check-gears") && _world is StageWorld driven) AddChild(new GearCheck(driven, _car, _controls));
         if (ghost && _run != null) AddChild(new GhostCheck(_run, _car, _camera));
         if (lap) AddChild(new CheckRun(this, _car, _world, _controls, _camera, _hud, _menu, _run));
         if (pad) AddChild(new PadCheck(this, _menu, _settings, _hud));
