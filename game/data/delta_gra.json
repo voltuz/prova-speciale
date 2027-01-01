@@ -88,6 +88,8 @@
   // bores and a regulator for the rear brakes in the cabin [S ext. 01/01 VO p5] take it further. The road car has 74% [S p8, p9].
   // [G] = for the game, by the player's wish and not realistic: sideGrip, how much harder the tyres hold sideways than "grip" says, so that the
   // car turns in more, and "grass" in "grip", 0.62 and 0.66 where 0.52 and 0.55 were the estimates.
+  // slideGrip, also [G], makes slides easy: up to which slip a wheel under power, or a rear one on the handbrake, loses sideways grip (1 = where its grip
+  // peaks, lower is gentler), and the share of its grip that the rear keeps on top in a slide. sideGrip is lower at the rear so that the tail comes out.
   "setups": {
     "tarmac": {
       "tyre": "Tarmac",
@@ -95,7 +97,9 @@
       "wheelRadius": 0.315,                      // [E]
       "wheelInertia": 1.35, "relaxX": 0.10, "relaxY": 0.25,
       "gripFront": 1.02, "gripRear": 1.02, "stiffRear": 1.20,
-      "sideGrip": [1.10, 1.08],                  // [G] front, rear
+      "sideGrip": [1.10, 1.05],                  // [G] front, rear
+      "slideGrip": [1.60, 0.60, 0.25],           // [G] under power, handbrake, kept by the rear
+      "downforceRear": 0.54,                   // [G] far more than it had, so that fast bends stay calm although slow ones slide easily
       "grip": { "tarmac": [1.27, 0.10, 0.13, 0.80], "gravel": [0.58, 0.20, 0.22, 0.86], "grass": [0.62, 0.16, 0.18, 0.90] },
       "camberThrust": 0.10, "camberBest": 3.0, "camberLoss": 0.22,   // [E]
       // [E] works values. Road car [W J&L Techno]: camber -1.5 to -0.5 in front, -2 to -1 behind, rear toe 0.2 to 0.36 each wheel.
@@ -113,7 +117,9 @@
       "wheelRadius": 0.325,                      // [E]
       "wheelInertia": 1.5, "relaxX": 0.18, "relaxY": 0.38,
       "gripFront": 1.01, "gripRear": 1.01, "stiffRear": 1.20,
-      "sideGrip": [1.08, 1.06],                  // [G] front, rear
+      "sideGrip": [1.08, 1.01],                  // [G] front, rear
+      "slideGrip": [0.65, 0.80, 0.25],           // [G] under power, handbrake, kept by the rear
+      "downforceRear": 0.49,                   // [G] more than it had, for the same reason as on tarmac, but less: fast slides stay possible
       "grip": { "tarmac": [0.96, 0.13, 0.17, 0.84], "gravel": [0.79, 0.22, 0.24, 0.94], "grass": [0.66, 0.22, 0.25, 0.90] },
       "camberThrust": 0.08, "camberBest": 2.0, "camberLoss": 0.18,   // [E]
       "camberFront": -1.2, "camberRear": -1.0, "toeFront": 0.0, "toeRear": 0.12,   // [E]

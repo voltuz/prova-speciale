@@ -4,7 +4,7 @@ namespace RallySim;
 public sealed class SteeringFilter
 {
     /// <summary>0 = none, 1 = strong. Turns the front wheels toward the direction of travel in a slide.</summary>
-    public float Help = 0.6f;
+    public float Help = 0.3f;
     float _value;
 
     public void Reset() => _value = 0;

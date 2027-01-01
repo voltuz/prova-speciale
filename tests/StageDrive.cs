@@ -38,7 +38,8 @@ public sealed class StageDrive
     /// <summary>Seconds on the throttle, and how many of them another gear would have pushed a good deal harder.</summary>
     public float Pushing, Wrong;
 
-    public StageDrive(CarSpec spec, StageRoute route, Style style, float metres = 1e9f, Action<Assists>? set = null, int from = 0)
+    /// <param name="path">0 = he steers by where the nose points, and saws at the wheel in every slide; 1 = by where the car is going. People are in between.</param>
+    public StageDrive(CarSpec spec, StageRoute route, Style style, float metres = 1e9f, Action<Assists>? set = null, int from = 0, float path = 0)
     {
         var ground = new RoadGround(route); int start = Math.Max(route.StartIndex, 4) + from / 2, at = start; var rig = new Rig(spec, ground); set?.Invoke(rig.Car.Assists); var filter = new SteeringFilter(); var v = rig.Car; Place(0);
         void Place(float speed)
@@ -52,7 +53,7 @@ public sealed class StageDrive
             var p = rig.S.Position; at = Math.Clamp(route.Nearest(p.X, p.Z, at), 0, route.Count - 2); float speed = MathF.Max(v.ForwardSpeed, 0), side = route.Side(at, p.X, p.Z);
             stuck = speed < 3 && rig.Time > 5 ? stuck + Rig.Dt : 0;
             if (MathF.Abs(side) > 9 || rig.Up.Y < 0.3f || stuck > 2) { stuck = 0; Lost++; v.Reset(); Place(6); gear = v.Gear; continue; }
-            var to = route.Pos[Math.Min(at + (int)((5 + speed * 0.45f) / 2), route.Count - 1)]; var f = rig.Fwd; float want = MathF.Atan2(to.X - p.X, -(to.Z - p.Z)) - MathF.Atan2(f.X, -f.Z), angle = MathF.IEEERemainder(want, MathF.Tau);
+            var to = route.Pos[Math.Min(at + (int)((5 + speed * 0.45f) / 2), route.Count - 1)]; var f = rig.Fwd; float want = MathF.Atan2(to.X - p.X, -(to.Z - p.Z)) - MathF.Atan2(f.X, -f.Z), angle = MathF.IEEERemainder(want, MathF.Tau) - v.SlipAngle * path;
             float target = 45;
             for (int k = 1; k < 80; k++)
             {

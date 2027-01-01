@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.31.0 (2027-01-01)
+- **Slides are much easier, in all five cars**, and it is the physics that changed: the rear tyres let go gently now. Before, a wheel that spun or locked lost nearly all its grip sideways at once, so the tail whipped round and then snapped back.
+- **Full power in a bend** makes the car slide and stay there, where the Stratos and the Alfa used to spin on gravel. **The handbrake** swings the tail out by about 30 to 50 degrees and no longer throws the car round.
+- **The tail comes out a little sooner**, also when you lift off or brake lightly into a bend on gravel. Braking distances and brake balance are as before.
+- **Fast bends stay calm:** the slides are for slow and medium bends. The faster a car goes, the harder its rear is pressed onto the road. On gravel it is the same, only less, so fast slides are still there but can be caught.
+- **Less countersteering by itself:** "Steering help" is 0.3 now instead of 0.6, unless you had changed it. The front wheels do more of what your stick says. 0 turns it off.
+- The cars stay different: rear-wheel drive slides longest, four-wheel drive wants power, and the Peugeot slides on its momentum, so its slides end soonest.
+- This gives up some realism on purpose. It holds for gamepad, keys and steering wheel alike. Saved times and ghosts stay.
+
 ## 0.30.1 (2027-01-01)
 - **Automatic gears, rebuilt.** Climbing back to the road, the car kept changing between first and second, because the wheels were spinning. And in hairpins it could stay in third or fourth, without power, because the gearbox refused to go down while the car was sliding.
 - **Now** it goes up only if the next gear still pushes the car on, uphill too. It goes down in a slide as well, over two gears at once if needed. And it takes a change back only once the speed has really changed.

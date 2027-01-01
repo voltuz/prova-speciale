@@ -751,7 +751,11 @@ public sealed class Vehicle
         float f = mu * w.Load * g;
         w.SlipForce = f * x;
         w.ForceX += f * x;
-        w.ForceY += f * y;
+        // Strictly, a wheel that spins or locks holds next to nothing sideways, and the tail whips round. Here that loss ends at a certain slip under power and on the
+        // handbrake (not on the foot brake, whose balance would mean nothing then), and sliding sideways the rear tyres hold on a little more, as they do where they
+        // dig into gravel. So slides come gently and wait for the driver. See SlideGrip.
+        float along = MathF.Min(MathF.Abs(x), x * w.Vx > 0 ? Spec.SlideGrip[0] : !w.Front && _handbrake > 0.05f ? Spec.SlideGrip[1] : 99), away = MathF.Sqrt(along * along + y * y), rest = p.Slide + (w.Front ? 0 : Spec.SlideGrip[2]), hill = 2 / (1 + away * away);
+        w.ForceY += mu * w.Load * (away <= 1 ? hill : (rest + (1 - rest) * hill * away) / away) * y;
         w.SlipX = x;
         w.SlipY = y;
         w.SlideSpeed = MathF.Sqrt(sx * sx + sy * sy);

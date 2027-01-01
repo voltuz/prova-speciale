@@ -76,6 +76,8 @@
   // the same size [S p4]: 72% at the front by the calipers; two adjustable pumps [S 7/4V] take it back.
   // stiffRear is higher than on the others: a steering box with its long linkage gives more than a rack.
   // sideGrip and "grass" are [G], as explained for the Stratos.
+  // slideGrip, also [G], makes slides easy: up to which slip a wheel under power, or a rear one on the handbrake, loses sideways grip (1 = where its grip
+  // peaks, lower is gentler), and the share of its grip that the rear keeps on top in a slide. sideGrip is lower at the rear so that the tail comes out.
   "setups": {
     "tarmac": {
       "tyre": "Tarmac",
@@ -83,7 +85,9 @@
       "wheelRadius": 0.290,                      // [E]
       "wheelInertia": 0.85, "relaxX": 0.10, "relaxY": 0.25,
       "gripFront": 1.00, "gripRear": 1.00, "stiffRear": 1.33,
-      "sideGrip": [1.08, 1.07],                  // [G] front, rear
+      "sideGrip": [1.08, 1.05],                  // [G] front, rear
+      "slideGrip": [1.10, 0.70, 0.25],           // [G] under power, handbrake, kept by the rear
+      "downforceRear": 0.42,                   // [G] far more than it had, so that fast bends stay calm although slow ones slide easily
       "grip": { "tarmac": [1.17, 0.10, 0.135, 0.82], "gravel": [0.58, 0.20, 0.22, 0.86], "grass": [0.62, 0.16, 0.18, 0.90] },
       "camberThrust": 0.10, "camberBest": 2.0, "camberLoss": 0.18,
       "camberFront": -2.2, "camberRear": 0.0, "toeFront": 0.0, "toeRear": 0.0,
@@ -99,7 +103,9 @@
       "wheelRadius": 0.300,                      // [E]
       "wheelInertia": 1.00, "relaxX": 0.18, "relaxY": 0.37,
       "gripFront": 1.00, "gripRear": 1.00, "stiffRear": 1.33,
-      "sideGrip": [1.06, 1.06],                  // [G] front, rear
+      "sideGrip": [1.06, 1.03],                  // [G] front, rear
+      "slideGrip": [0.65, 0.80, 0.25],           // [G] under power, handbrake, kept by the rear
+      "downforceRear": 0.37,                   // [G] more than it had, for the same reason as on tarmac, but less: fast slides stay possible
       "grip": { "tarmac": [0.95, 0.13, 0.17, 0.84], "gravel": [0.79, 0.22, 0.24, 0.94], "grass": [0.66, 0.22, 0.25, 0.90] },
       "camberThrust": 0.08, "camberBest": 1.5, "camberLoss": 0.16,
       "camberFront": -1.0, "camberRear": 0.0, "toeFront": 0.0, "toeRear": 0.0,

@@ -58,6 +58,10 @@ public sealed class CarSpec
     /// realistic but wanted: the car follows the steering more willingly, and pushes on less if the front has a little more of it than the rear. Brakes,
     /// their balance and the pull of driven wheels stay as they are.</summary>
     public float[] SideGrip { get; set; } = [1, 1];
+    /// <summary>What makes slides easy, not realistic but wanted. The first two: wheels under power, and the rear ones on the handbrake, lose sideways grip only up to this much slip lengthwise,
+    /// 1 being where their grip peaks; lower is gentler, and the tail comes out less under power or on the handbrake. The third: share of their grip that the rear
+    /// tyres keep in a slide on top of what "grip" says. Without the entry a tyre behaves as the books say.</summary>
+    public float[] SlideGrip { get; set; } = [99, 99, 0];
     /// <summary>How much stiffer sideways the rear axle is than the front one apart from the width and load of its tyres, which are worked
     /// out and must not be counted here again: mostly the give in rack, column and joints, which only the front has.</summary>
     public float StiffRear { get; set; }
@@ -199,6 +203,7 @@ public sealed class CarSpec
             throw new InvalidDataException($"Car file '{spec.Name}': with front-wheel drive nothing may hold the rear wheels together or to the front ones");
         if (spec.AntiLag > 0 && (!spec.Turbo || spec.AntiLagRpm <= 0)) throw new InvalidDataException($"Car file '{spec.Name}': anti-lag needs a turbo and antiLagRpm");
         if (spec.SideGrip.Length != 2) throw new InvalidDataException($"Car file '{spec.Name}': sideGrip needs two values, front and rear");
+        if (spec.SlideGrip.Length != 3 || spec.SlideGrip[0] <= 0 || spec.SlideGrip[1] <= 0) throw new InvalidDataException($"Car file '{spec.Name}': slideGrip needs three values, under power, on the handbrake, and what the rear keeps");
         if (spec.GearTeeth.Length != spec.Gears.Length) throw new InvalidDataException($"Car file '{spec.Name}' needs one gearTeeth value per gear");
         if (spec.Front == null || spec.Rear == null) throw new InvalidDataException($"Car file '{spec.Name}' needs the pivots of both axles, front and rear");
         spec.PeakTorque = spec.Torque.Max(t => t[1]);

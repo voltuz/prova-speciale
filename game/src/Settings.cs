@@ -37,7 +37,9 @@ public sealed class Settings
 
     public bool AutoGears { get; set; } = true;
     public bool AutoClutch { get; set; } = true;
-    public float SteeringHelp { get; set; } = 0.6f;
+    public float SteeringHelp { get; set; } = 0.3f;
+    /// <summary>False in files from before 0.31.0, when the help was 0.6 unless the player had changed it. With the gentler tyres that is too much.</summary>
+    public bool LessHelp { get; set; }
     public float Abs { get; set; } = 2 / 3f;
     public float Traction { get; set; }
     public float Stability { get; set; }
@@ -135,6 +137,8 @@ public sealed class Settings
         s.CrowdOnRoad = null;
         if (!s.MasterForAll && s.Volume > 0.01f) s.CoDriver = Mathf.Min(1, s.CoDriver * new Settings().Volume / s.Volume); // as loud as he was
         s.MasterForAll = true;
+        if (!s.LessHelp && Mathf.Abs(s.SteeringHelp - 0.6f) < 0.001f) s.SteeringHelp = new Settings().SteeringHelp;
+        s.LessHelp = true;
         foreach (var (name, list) in Controls.Defaults()) s.Bindings.TryAdd(name, list);
         foreach (string gone in s.Bindings.Keys.Except(Controls.Actions).ToArray()) s.Bindings.Remove(gone); // actions of older versions
         return s;

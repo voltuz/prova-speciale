@@ -55,7 +55,7 @@ public partial class Menu : MenuBase
         var driving = Page("Driving");
         Toggle(driving, "Automatic gears", s => s.AutoGears, v => Settings.AutoGears = v, "auto", "The car changes gear by itself. Off, you change with the buttons, the paddles or an H-shifter.");
         Toggle(driving, "Automatic clutch", s => s.AutoClutch, v => Settings.AutoClutch = v, "clutch", "The clutch works by itself at the start and when changing gear. Off, you need a clutch pedal or button.");
-        Slider(driving, "Steering help", 0, 1, s => s.SteeringHelp, v => Settings.SteeringHelp = v, 0.05f, "drive", "For keyboard and gamepad: turns the wheels only as far as the tyres can use, and steers a little against a slide. A real steering wheel is never touched.");
+        Slider(driving, "Steering help", 0, 1, s => s.SteeringHelp, v => Settings.SteeringHelp = v, 0.05f, "drive", "For keyboard and gamepad: turns the wheels only as far as the tyres can use, and steers against a slide, 0 not at all and 1 strongly. A real steering wheel is never touched.");
         Levels(driving, "ABS", s => s.Abs, v => Settings.Abs = v, "abs", "Keeps the wheels turning under braking, so you can still steer. The real cars had none.");
         Levels(driving, "Traction control", s => s.Traction, v => Settings.Traction = v, "traction", "Takes power away when the driven wheels spin. The real cars had none.");
         Levels(driving, "Stability", s => s.Stability, v => Settings.Stability = v, "stability", "Brakes single wheels to catch slides and spins. It also stops you from swinging the tail on purpose.");
