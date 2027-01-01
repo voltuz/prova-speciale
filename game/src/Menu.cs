@@ -87,7 +87,7 @@ public partial class Menu : MenuBase
         Choice(picture, "Button icons", icons, s => Array.IndexOf(icons, s.Icons), i => { Settings.Icons = icons[i]; Prompts.Refresh(); }, "pad", "Which buttons the hints show. Auto follows the gamepad you use.");
         Toggle(picture, "Speed on screen", s => s.CockpitReadout, v => Settings.CockpitReadout = v, "revs", "Shows speed, gear, revs and pedals in the driver's view too. Off, only the real dials tell you.");
         Toggle(picture, "Show FPS", s => s.ShowFps, v => Settings.ShowFps = v, "clock", "Shows in the top left corner how many pictures a second the game draws.");
-        Choice(picture, "Spectators", StageWorld.CrowdLevels, s => s.Crowd, i => Settings.Crowd = i, "crowd", "How many people stand beside the road.");
+        Choice(picture, "Spectators", StageWorld.CrowdLevels, s => s.Crowd, i => Settings.Crowd = i, "crowd", "How many people stand beside the road. Group B is as in the rallies of 1986: they line the whole stage, fill the road and open just in front of the car.");
         Choice(picture, "In the road", RoadCrowd.Levels, s => s.InTheRoad, i => Settings.InTheRoad = i, "crowd", "How many spectators stand on the road itself and run aside at the last moment. Nobody can be hit.");
         Slider(picture, "Sense of speed", 0, 1, s => s.Rush, v => Settings.Rush = v, 0.05f, "length", "From outside the view opens as you go faster. 0 keeps it as it is at walking pace.");
         Slider(picture, "Vertex wobble", 0, 1, s => s.Wobble, v => Settings.Wobble = v, 0.05f, "grid", "Corners jump from point to point, as on the first PlayStation. 0 keeps them still.");

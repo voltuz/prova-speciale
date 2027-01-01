@@ -91,6 +91,15 @@ public static class Look
         Title(c, x + size + 8, y + 1, value, 14, White); Text(c, x + size + 8, y + 12, name, 10, Soft);
     }
 
+    /// <summary>How hard something is, out of ten: slanted cells from green to red. With a label as a line above, or small and followed by the number.</summary>
+    public static void Grade(CanvasItem c, float x, float y, float wide, int grade, string label = "", float alpha = 1)
+    {
+        bool large = label != ""; float high = large ? 9 : 7, room = large ? wide : wide - 30, step = room / 10; Color Of(int k) => k <= 3 ? Good : k <= 6 ? Gold : k <= 8 ? new Color("ff9a2e") : Red.Lightened(0.12f);
+        if (large) { Text(c, x, y, label, 11, Soft with { A = Soft.A * alpha }); Title(c, x, y + 1, $"{grade}/10", 15, Of(grade) with { A = alpha }, HorizontalAlignment.Right, wide); y += 7; } else c.DrawRect(new Rect2(x - 5, y - 4, wide + 8, high + 8), new Color(0.03f, 0.035f, 0.05f, 0.72f * alpha));
+        for (int k = 1; k <= 10; k++) Slant(c, new Rect2(x + (k - 1) * step, y, step - 1.5f, high), k <= grade ? Of(grade) with { A = alpha } : new Color(1, 1, 1, 0.16f * alpha), 0.35f);
+        if (!large) Title(c, x + room + 5, y + 7.5f, $"{grade}/10", 10, White with { A = alpha });
+    }
+
     /// <summary>Quick at first, then settling.</summary>
     public static float Ease(float t) { t = 1 - Mathf.Clamp(t, 0, 1); return 1 - t * t * t; }
 }

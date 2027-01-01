@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.32.0 (2027-01-01)
+- **Much larger crowds:** what used to be "Huge" is the new "Medium", and the one the game starts with. Above it come two new levels, "High" and "Group B".
+- **Group B**, as in Portugal and on Corsica in the eighties: people line nearly the whole stage with their arms up. At the best places they fill the road from both sides until you can't see it any more, open just in front of your car like a zip, and close in again behind it.
+- **Smarter spectators:** they look where they run now. Nobody climbs a mountain or runs down a cliff any more. They keep to level ground near the road, go round walls, houses and water, and get back on the road if the car has left it toward them. Once it's over they walk back to their places.
+- **Those beside the road wake up as well** when a car really slides at them. Before, it went straight through them. Still nobody can ever be hit.
+- **Difficulty, out of ten,** for every car and every stage, on the screens where you choose them.
+- **Cars are in order of their year** in every menu, from the GTA of 1969 to the Impreza of 1998.
+- **Spectators in some thirty poses:** arms folded, hands in pockets or on the hips, pointing, thumbs up, hand on the knee, squatting at the edge of the road, sitting in the grass or on folding chairs, a child on their shoulders, scarves and flags held up. Marshals in yellow vests stand at the bends.
+- **Cameras in the crowd:** compacts, reflexes, press photographers with long lenses, and here and there a television crew. In the dark their flashes go off as the car comes by, in the replay too.
+- **Group B runs as smoothly as an empty stage.** The graphics card now draws the whole crowd from a small set of people; before, the game built them again and again while you drove. Most of the short hitches that every stage had are gone as well.
+- **Replay cameras always find the car.** Between houses and behind dense crowds no cameraman had a clear view, so some shots showed an empty road. Raised cameras cover those places now, from both sides of the road.
+- If a PC struggles with the new default crowd, "Few" is about what "Normal" was.
+
 ## 0.31.1 (2027-01-01)
 - **Handbrake with the brake pedal:** pulling the handbrake while braking hard into a bend now slides the car about as far as the handbrake alone, in every car on both surfaces. Before, the braked front wheels had no grip left to turn the nose in. It needs ABS; with ABS off, full braking locks the front wheels, and the car goes straight on.
 - **No more riding on guard rails:** a car that came to the end of a rail, wall or bridge half beside the road could hang over it and slide along on top. Now the whole car stays on one side, also when it hops or leans against a wall.

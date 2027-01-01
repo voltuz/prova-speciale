@@ -72,8 +72,10 @@ public sealed class Settings
     public bool CockpitReadout { get; set; } = true;
     public bool ShowFps { get; set; }
 
-    /// <summary>Spectators along the stages: 0 none, 1 few, 2 normal, 3 many, 4 huge.</summary>
+    /// <summary>Spectators along the stages: 0 none, 1 few, 2 medium, 3 high, 4 Group B.</summary>
     public int Crowd { get; set; } = 2;
+    /// <summary>False in files from before 0.32.0, whose largest crowd is the medium one now.</summary>
+    public bool BigCrowds { get; set; }
     /// <summary>Spectators who stand in the road and run at the last second: 0 none, 1 few, 2 normal, 3 many.</summary>
     public int InTheRoad { get; set; } = 2;
     /// <summary>The on/off switch of 0.1.1, read once.</summary>
@@ -139,6 +141,8 @@ public sealed class Settings
         s.MasterForAll = true;
         if (!s.LessHelp && Mathf.Abs(s.SteeringHelp - 0.6f) < 0.001f) s.SteeringHelp = new Settings().SteeringHelp;
         s.LessHelp = true;
+        if (!s.BigCrowds) s.Crowd = Math.Clamp(s.Crowd, 0, 2);
+        s.BigCrowds = true;
         foreach (var (name, list) in Controls.Defaults()) s.Bindings.TryAdd(name, list);
         foreach (string gone in s.Bindings.Keys.Except(Controls.Actions).ToArray()) s.Bindings.Remove(gone); // actions of older versions
         return s;

@@ -148,6 +148,8 @@ public partial class StageWorld
     public readonly List<Vector3> Planted = [];
 
     /// <summary>Nothing grows on rock faces and sheer banks.</summary>
+    /// <summary>In the sea or at its very edge.</summary>
+    public bool Wet(float y) => Land.HasSea && y < Land.Sea + 1.8f;
     bool Steep(Vector3 at, float limit = 0.62f)
     {
         float y = GroundHeight(at.X, at.Z);
@@ -223,7 +225,6 @@ public partial class StageWorld
 
         var chestnuts = new[] { new List<Transform3D>(), [], [] };
         var olives = new[] { new List<Transform3D>(), [] }; var umbrellas = new[] { new List<Transform3D>(), [] }; var cypresses = new List<Transform3D>(); var agaves = new List<Transform3D>(); var oleanders = new List<Transform3D>();
-        bool Wet(float y) => Land.HasSea && y < Land.Sea + 1.8f;
 
         var pines = new[] { new List<Transform3D>(), [], [] }; var leafy = new[] { new List<Transform3D>(), [] }; var bushes = new List<Transform3D>(); var rocks = new List<Transform3D>();
         var tufts = new List<Transform3D>(); var flowers = new List<Transform3D>(); var ferns = new List<Transform3D>(); var distant = new List<Transform3D>();

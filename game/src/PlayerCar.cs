@@ -9,7 +9,7 @@ public partial class PlayerCar : RigidBody3D, IGround
 {
     public Vehicle Sim { get; private set; } = null!;
     /// <summary>Which car this is. Set before it enters the scene.</summary>
-    public CarInfo Info = Cars.All[0];
+    public CarInfo Info = Cars.First;
     public CarInput LastInput { get; private set; }
     /// <summary>How far throttle, brake and clutch pedal are down, for the bars on screen. The automatic clutch presses its pedal as a driver would.</summary>
     public N.Vector3 Pedals { get; private set; }

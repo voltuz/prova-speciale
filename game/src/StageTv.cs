@@ -8,7 +8,7 @@ namespace RallyGame;
 public partial class StageWorld
 {
     /// <summary>Something without a collision shape that hides the view: a tree crown, a bush, a sign, a person. An upright cylinder.</summary>
-    readonly record struct Screen(Vector3 Foot, float Radius, float Low, float High);
+    readonly record struct Screen(Vector3 Foot, float Radius, float Low, float High, bool Moves = false);
     readonly List<Screen> _screens = [];
     readonly List<Vector3> _grass = [];
     void Hides(IEnumerable<Transform3D> all, float radius, float low, float high) { foreach (var t in all) { float s = t.Basis.X.Length(); _screens.Add(new(t.Origin, radius * s, low * s, high * s)); } }
@@ -38,7 +38,8 @@ public partial class StageWorld
     {
         _crew = []; _views.Clear(); _screenAt = [];
         _view = new PhysicsRayQueryParameters3D { Exclude = [car] };
-        var people = Standing.Concat(Daring?.Runners.Select(r => r.Rest) ?? []).Select(p => new Screen(p, 0.30f, 0, 1.75f));
+        // Those who stand in the road count twice: where they wait, and where they run to.
+        var people = Standing.Select(p => new Screen(p, 0.30f, 0, 1.75f)).Concat((Daring?.Runners.Where(r => !r.Bystander).SelectMany(r => r.Waits.DistanceTo(r.Rest) > 0.6f ? new[] { r.Rest, r.Waits } : [r.Rest]) ?? []).Select(p => new Screen(p, 0.30f, 0, 1.75f, true)));
         foreach (var s in _screens.Concat(people))
             for (int x = Mathf.FloorToInt((s.Foot.X - s.Radius) / ScreenCell); x <= Mathf.FloorToInt((s.Foot.X + s.Radius) / ScreenCell); x++)
                 for (int z = Mathf.FloorToInt((s.Foot.Z - s.Radius) / ScreenCell); z <= Mathf.FloorToInt((s.Foot.Z + s.Radius) / ScreenCell); z++)
@@ -67,7 +68,40 @@ public partial class StageWorld
                 if (chosen.Count < 5 && !chosen.Any(c => c.kind == t.kind && c.spot.Side == t.spot.Side)) chosen.Add(t);
             foreach (var c in chosen) { _crew.Add(c.spot); _views[c.spot] = c.view; }
         }
+        foreach (bool step in Raised()) yield return step;
     }
+
+    /// <summary>
+    /// Between houses or behind rows of people there is sometimes no place on the ground from which the car could be seen. Television then rents a balcony
+    /// or brings a crane, and so does this: every piece of road that no turning camera sees from one of its sides gets a high one there. Without both sides the editor could not change between them.
+    /// </summary>
+    IEnumerable<bool> Raised()
+    {
+        int marks = Route.Count / Look + 1; int[][] both = [new int[marks], new int[marks]]; const float Useful = 75;
+        void Count(CameraSpot spot) { var eye = V(spot.Eye); var view = _views[spot]; var seen = both[spot.Side > 0 ? 1 : 0]; for (int k = 0; k < marks; k++) if (view[k] && eye.DistanceSquaredTo(Mark(k)) < Useful * Useful) seen[k]++; }
+        foreach (var spot in _crew!) if (spot.Mount != Mount.Ground) Count(spot);
+        for (int k = 1; k < marks - 1; k++)
+            foreach (int s in new[] { -1, 1 })
+            {
+                var seen = both[s > 0 ? 1 : 0]; if (seen[k] > 0) continue;
+                CameraSpot? best = null; System.Collections.BitArray? bestView = null; float most = 0;
+                for (int i = Math.Max(3, k * Look - 24); i <= Math.Min(Route.Count - 4, k * Look + 24); i += 6)
+                    foreach (float off in new[] { 0.9f, 3, 7 })
+                        foreach (float up in new[] { 4.5f, 7.5f, 11 })
+                        {
+                            var road = Route.Pos[i]; var at = P(i, s * (Half(i) + off), 0); var eye = new Vector3(at.X, Mathf.Max(GroundHeight(at.X, at.Z), road.Y - 2) + up, at.Z);
+                            var (n, d) = Land.Nearest(eye.X, eye.Z); if (d < Half(n) + 0.7f || eye.Y > road.Y + 16 || !Clear(eye, Mark(k)) || Covered(eye)) continue;
+                            var view = new System.Collections.BitArray(marks); float score = -0.12f * up;
+                            for (int q = Math.Max(0, k - 9); q <= Math.Min(marks - 1, k + 9); q++) if (Clear(eye, Mark(q))) { view[q] = true; if (eye.DistanceTo(Mark(q)) < Useful) score += seen[q] == 0 ? 1.4f : 0.3f; }
+                            if (score > most) { most = score; bestView = view; best = new(V(eye), Mount.Tripod, n, s, 0.26f, 46, 6, k * 31 + s) { Rest = V(Mark(k)) }; }
+                        }
+                if (best == null) continue;
+                _crew!.Add(best); _views[best] = bestView!; Count(best); yield return true;
+            }
+    }
+
+    /// <summary>Whether something is above a place: then it is inside a house or under a bridge, where a ray would not notice the walls around it.</summary>
+    bool Covered(Vector3 eye) { _view.From = eye + Vector3.Up * 30; _view.To = eye; return GetWorld3D().DirectSpaceState.IntersectRay(_view).Count > 0; }
 
     /// <summary>A cameraman beside the road, or null where nobody could or would stand.</summary>
     CameraSpot? Stand(int i, int s, float off, int kind, Func<float> R, int seed)
@@ -82,6 +116,7 @@ public partial class StageWorld
 
         var mount = kind switch { 0 => Mount.Ground, 1 => R() < 0.8f ? Mount.Shoulder : Mount.Tripod, 2 or 3 => R() < 0.45f ? Mount.Shoulder : Mount.Tripod, _ => Mount.Tripod };
         float height = mount switch { Mount.Ground => 0.55f + 0.2f * R(), Mount.Shoulder => 1.58f + 0.2f * R(), _ => R() < 0.25f ? 2.3f + 0.5f * R() : 1.5f + 0.3f * R() }; // some stand on a box
+        if (Crowd >= 3 && mount != Mount.Ground && height < 2.3f) height += 1.1f; // and everyone does where the people stand in rows
         var eye = foot + Vector3.Up * height;
         // Not with a bush or a person right in front of the lens.
         if (Around(eye).Any(q => new Vector2(q.Foot.X - eye.X, q.Foot.Z - eye.Z).Length() < q.Radius + 0.7f && eye.Y > q.Foot.Y + q.Low - 0.3f && eye.Y < q.Foot.Y + q.High + 0.4f)) return null;
@@ -123,7 +158,8 @@ public partial class StageWorld
     IEnumerable<Screen> Around(Vector3 p) => _screenAt.TryGetValue((Mathf.FloorToInt(p.X / ScreenCell), Mathf.FloorToInt(p.Z / ScreenCell)), out var list) ? list : [];
 
     /// <summary>Whether nothing solid and no leaves or people stand between two points.</summary>
-    public bool Clear(Vector3 from, Vector3 to)
+    /// <param name="movers">Also the places of those who run from the road. Whoever knows where they are right now leaves them out.</param>
+    public bool Clear(Vector3 from, Vector3 to, bool movers = true)
     {
         Vector2 a = new(from.X, from.Z), way = new Vector2(to.X, to.Z) - a; float length = way.Length(); (int, int) last = (int.MinValue, 0);
         for (float at = 0; at <= length; at += 2)
@@ -132,7 +168,7 @@ public partial class StageWorld
             if (cell == last || !_screenAt.TryGetValue(last = cell, out var list)) continue;
             foreach (var s in list)
             {
-                var to0 = new Vector2(s.Foot.X, s.Foot.Z) - a; float t = Mathf.Clamp(to0.Dot(way) / Mathf.Max(way.LengthSquared(), 0.01f), 0, 1);
+                if (s.Moves && !movers) continue; var to0 = new Vector2(s.Foot.X, s.Foot.Z) - a; float t = Mathf.Clamp(to0.Dot(way) / Mathf.Max(way.LengthSquared(), 0.01f), 0, 1);
                 if ((to0 - way * t).LengthSquared() > s.Radius * s.Radius) continue;
                 float y = Mathf.Lerp(from.Y, to.Y, t) - s.Foot.Y; if (y > s.Low && y < s.High) return false;
             }

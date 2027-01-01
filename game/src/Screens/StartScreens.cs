@@ -147,6 +147,7 @@ public partial class StageScreen : MenuScreen
         Look.Blend(c, new Rect2(r.Position.X, r.Position.Y + 24, r.Size.X, r.Size.Y - 24), new Color(0, 0, 0, 0), new Color(0, 0, 0, 0.92f)); Look.Sign(c, new Rect2(r.Position.X + 8, r.Position.Y + 8, 46, 28), s.Number);
         Look.Title(c, r.Position.X + 10, r.End.Y - 25, s.Name, Look.Fit(Look.Head, s.Name, 17, r.Size.X - 20), Look.White);
         Look.Text(c, r.Position.X + 10, r.End.Y - 11, $"{StageArt.Of(s).Length:F1} km", 11, Look.Soft); if (s.Route != null) Look.Text(c, r.Position.X, r.End.Y - 11, _best[i] is { } b ? StageRun.Format(b.Time) : "no time yet", 11, _best[i] != null ? Look.Gold : Look.Faint, HorizontalAlignment.Right, r.Size.X - 10);
+        Look.Grade(c, r.End.X - 102, r.Position.Y + 12, 96, s.Grade);
     }
 
     public override void _Draw()
@@ -162,6 +163,7 @@ public partial class StageScreen : MenuScreen
             var p = Cars.Of(best).Picture; DrawTextureRect(p, new Rect2(X0 + 168, 224, 54f * p.GetWidth() / p.GetHeight(), 54), false, new Color(1, 1, 1, a));
         }
         else if (s.Route != null) { Icons.Draw(this, "trial", new(X0 + 17, 252), 30, Look.Soft); Look.Title(this, X0 + 42, 258, "No time yet", 20, Look.Soft); }
+        Look.Grade(this, X0 + 2, 302, 250, s.Grade, "Difficulty", a);
 
         var box = new Rect2(X1 - Side, 70, Side, art.Loop ? 176 : 258); Look.Board(this, box, 0.78f); float x = box.Position.X; art.Map(this, new Rect2(x + 14, 86, 138, 144));
         float y = 92; void Fact(string icon, string value, string name) { Look.Fact(this, x + 168, y, icon, value, name, 20); y += 30; }

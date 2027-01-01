@@ -27,7 +27,7 @@ public sealed class Take
         {
             int i = from + k; var d = car[i] - spot.Eye; float dist = d.Length(); var way = d / dist;
             bool ok = dist < Reach && seen(i) && (spot.Mount != Mount.Ground || dist < 55 && Vector3.Dot(way, rest) > angle);
-            float closing = Vector3.Dot(velocity[i], way), across = (velocity[i] - way * closing).Length() / dist, w = -1.2f;
+            float closing = Vector3.Dot(velocity[i], way), across = (velocity[i] - way * closing).Length() / dist, w = spot.Mount == Mount.Ground ? -3 : -2.2f; // a picture without the car is the worst there is, above all from a camera nobody turns
             if (ok)
             {
                 float share = Cameraman.CarLength / (2 * dist * MathF.Tan(spot.Longest * MathF.PI / 360) * Cameraman.Aspect);
@@ -109,7 +109,8 @@ public static class Editor
 
         static float Length(int len, bool forced, bool ground)
         {
-            float s = len * Beat; if (ground) return s < 1.75f && !forced ? -6 : s > 3 ? 2 * (3 - s) + 0.1f : 0.1f; // a quick one in between: there it comes, there it goes
+            float s = len * Beat; if (s < 1.25f) return -70; // nobody can take that in, not even before a jump
+            if (ground) return s < 1.75f && !forced ? -6 : s > 3 ? 2 * (3 - s) + 0.1f : 0.1f; // a quick one in between: there it comes, there it goes
             float d = s < 6 ? (6 - s) / 3 : s > 7 ? (s - 7) / 3 : 0;
             return forced && s < 6 ? -0.3f * d : -d * d - (s < 2.25f ? 6 : 0);
         }

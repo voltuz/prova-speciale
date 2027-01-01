@@ -27,7 +27,7 @@ public partial class CarScreen : MenuScreen
     {
         var car = Cars.All[i]; c.DrawRect(r, new Color(0.055f, 0.065f, 0.09f, 0.94f)); Look.Slant(c, new Rect2(r.Position.X + r.Size.X * 0.5f, r.Position.Y, 34, r.Size.Y), Look.Green with { A = 0.75f }, 0.35f); Look.Slant(c, new Rect2(r.Position.X + r.Size.X * 0.5f + 12, r.Position.Y, 38, r.Size.Y), Look.Red with { A = 0.75f }, 0.35f);
         var p = car.Picture; float h = r.Size.Y * (0.86f + 0.1f * on), w = h * p.GetWidth() / p.GetHeight(); c.DrawTextureRect(p, new Rect2(r.End.X - w - 4, r.Position.Y + (r.Size.Y - h) / 2, w, h), false);
-        Look.Title(c, r.Position.X + 14, r.Position.Y + 38, car.Name, 22, Look.White); Look.Text(c, r.Position.X + 14, r.Position.Y + 56, $"{car.Group}, {car.Year}", 12, Look.Soft);
+        Look.Title(c, r.Position.X + 14, r.Position.Y + 31, car.Name, 22, Look.White); Look.Text(c, r.Position.X + 14, r.Position.Y + 49, $"{car.Group}, {car.Year}", 12, Look.Soft); Look.Grade(c, r.Position.X + 16, r.Position.Y + 67, 92, car.Grade);
     }
 
     public override void _Process(double delta)
@@ -43,10 +43,10 @@ public partial class CarScreen : MenuScreen
         // Left: number plate, name and how it is built.
         float left = Mathf.Clamp(W * 0.26f, 226, 280); var box = new Rect2(X0, 70, left, 268); Look.Board(this, box, 0.8f); float name = X0 + 14; if (car.Number != "") { Look.Plate(this, new Rect2(X0 + 14 - slide, 86, 84, 66), car.Number); name += 96; }
         Look.Text(this, name, 104, car.Maker.ToUpperInvariant(), 12, Look.Gold); Look.Title(this, name, 130, car.Name, 26, Look.White with { A = a }); Look.Text(this, name, 149, $"{car.Group}, {car.Year}", 12, Look.Soft);
-        string full = spec.Name.Replace(car.Maker + " ", ""); Look.Text(this, X0 + 14, 174, full, Look.Fit(Look.Body, full, 13, left - 28), Look.White);
-        Chassis(new Rect2(X0 + 22, 190, 62, 132), spec); float x = X0 + 104; Look.Title(this, x, 205, spec.AllWheelDrive ? "ALL-WHEEL DRIVE" : spec.FrontWheelDrive ? "FRONT-WHEEL DRIVE" : "REAR-WHEEL DRIVE", Look.Fit(Look.Head, "FRONT-WHEEL DRIVE", 14, left - 112), Look.White);
-        Look.Text(this, x, 220, spec.DrivesFront || spec.Rear!.Solid ? "engine in front" : "engine in the middle", 11, Look.Soft); Gate(new Rect2(x + 4, 240, 74, 62), car); Look.Text(this, x, 324, $"{spec.Gears.Length} gears", 11, Look.Soft);
-        if (spec.Turbo) { Icons.Draw(this, "turbo", new(X0 + left - 26, 262), 26, Look.Gold); Look.Text(this, X0 + left - 52, 288, "turbo", 11, Look.Soft, HorizontalAlignment.Center, 52); }
+        string full = spec.Name.Replace(car.Maker + " ", ""); Look.Text(this, X0 + 14, 174, full, Look.Fit(Look.Body, full, 13, left - 28), Look.White); Look.Grade(this, X0 + 14, 193, left - 28, car.Grade, "Difficulty", a);
+        Chassis(new Rect2(X0 + 22, 220, 62, 108), spec); float x = X0 + 104; Look.Title(this, x, 230, spec.AllWheelDrive ? "ALL-WHEEL DRIVE" : spec.FrontWheelDrive ? "FRONT-WHEEL DRIVE" : "REAR-WHEEL DRIVE", Look.Fit(Look.Head, "FRONT-WHEEL DRIVE", 14, left - 112), Look.White);
+        Look.Text(this, x, 244, spec.DrivesFront || spec.Rear!.Solid ? "engine in front" : "engine in the middle", 11, Look.Soft); Gate(new Rect2(x + 4, 262, 74, 48), car); Look.Text(this, x, 331, $"{spec.Gears.Length} gears", 11, Look.Soft);
+        if (spec.Turbo) { Icons.Draw(this, "turbo", new(X0 + left - 26, 276), 26, Look.Gold); Look.Text(this, X0 + left - 52, 302, "turbo", 11, Look.Soft, HorizontalAlignment.Center, 52); }
 
         // Right: figures against the other cars.
         float side = Mathf.Clamp(W * 0.29f, 246, 320); box = new Rect2(X1 - side, 70, side, 268); Look.Board(this, box, 0.8f); float y = 90, bx = box.Position.X + 14, wide = side - 28;

@@ -19,34 +19,34 @@ mkdir "$OUT/player"; PLAYER=$(cygpath -w "$OUT/player")
 game() { NAME=$1; LIMIT=$2; shift 2; job "$NAME" "$LIMIT" env APPDATA="$PLAYER" "$GODOT" --headless --fixed-fps 60 --path game -- "$@"; }
 physics() { "$DOTNET" build -v q -c Release tests | grep -E 'error|warning' | sort -u; tests/bin/Release/net10.0/RallyTests.exe; }
 
-game firs 110 --check --replay --car impreza --track aetorachi
+game firs 110 --check --replay --car impreza --track aetorachi --crowd 4
 game gulf 110 --check --replay --track xeropetra
-game hills 110 --check --replay --track colle_della_ronda
+game hills 110 --check --replay --track colle_della_ronda --crowd 4
 mkdir "$OUT/saved"; game menu 170 --check-menu "$(cygpath -m "$OUT/saved")"
 game delta4 110 --check --car delta --track colle_della_ronda
 game impreza4 110 --check --car impreza --track colle_della_ronda
-game peugeot4 110 --check --car 106 --track colle_della_ronda
+game peugeot4 110 --check --spectators --car 106 --track colle_della_ronda
 game gta4 110 --check --car gta --track colle_della_ronda
 game gta5 110 --check --car gta --track aetorachi
 game gta6 110 --check --car gta --track xeropetra
-game firs2 110 --check --track aetorachi
+game firs2 110 --check --spectators --track aetorachi
 game firs3 110 --check --car delta --track aetorachi
 game firs4 110 --check --car 106 --track aetorachi
 game gulf2 110 --check --car delta --track xeropetra --hour 22
-game gulf3 110 --check --car impreza --track xeropetra
+game gulf3 110 --check --spectators --car impreza --track xeropetra
 game gulf4 110 --check --car 106 --track xeropetra
-game coast 60 --check --replay --track costa_dei_corvi --hour 22
+game coast 60 --check --replay --track costa_dei_corvi --hour 22 --crowd 4
 game stage 60 --check --replay --track passo_del_falco
 game impreza2 60 --check --replay --car impreza --track passo_del_falco
-game peugeot2 60 --check --replay --car 106 --track passo_del_falco
+game peugeot2 60 --check --replay --car 106 --track passo_del_falco --crowd 4
 game gta2 60 --check --replay --car gta --track passo_del_falco
 game ghost2 90 --check-ghost --track colle_della_ronda
 game ghost3 110 --check-ghost --track aetorachi
-game delta3 60 --check --car delta --track costa_dei_corvi
+game delta3 110 --check --spectators --car delta --track costa_dei_corvi
 game impreza3 60 --check --car impreza --track costa_dei_corvi
 game peugeot3 60 --check --car 106 --track costa_dei_corvi
 game gta3 60 --check --car gta --track costa_dei_corvi
-game delta2 60 --check --car delta --track passo_del_falco
+game delta2 110 --check --spectators --car delta --track passo_del_falco
 { physics > "$OUT/physics.txt" 2>&1 || echo physics >> "$OUT/failed"; } & RUNNING=$((RUNNING + 1))
 game walls 90 --check-walls --track colle_della_ronda
 game walls2 90 --check-walls --track costa_dei_corvi --car delta

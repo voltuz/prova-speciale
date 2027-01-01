@@ -88,7 +88,7 @@ public sealed class MeshBuffer
         arrays[(int)Godot.Mesh.ArrayType.Normal] = _n.ToArray();
         arrays[(int)Godot.Mesh.ArrayType.TexUV] = _uv.ToArray();
         // On plain meshes the colour is the paint itself and needs converting; on textured ones it only shades.
-        arrays[(int)Godot.Mesh.ArrayType.Color] = mat == Textures.Plain || mat == Textures.StreetLamp ? _c.Select(c => c.SrgbToLinear()).ToArray() : _c.ToArray();
+        arrays[(int)Godot.Mesh.ArrayType.Color] = mat == Textures.Plain || mat == Textures.StreetLamp || mat == People.Cloth ? _c.Select(c => c.SrgbToLinear()).ToArray() : _c.ToArray();
         into.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
         GC.KeepAlive(arrays); // or .NET may clear it away while the engine is still reading, and the mesh stays empty
         if (mat != null) into.SurfaceSetMaterial(into.GetSurfaceCount() - 1, mat);

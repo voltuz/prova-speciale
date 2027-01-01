@@ -92,7 +92,6 @@ public partial class StageWorld
         var oaks = new[] { new List<Transform3D>(), [] }; var cypresses = new List<Transform3D>(); var cushions = new[] { new List<Transform3D>(), [], [] }; var rocks = new List<Transform3D>(); var tufts = new List<Transform3D>();
         var brooms = new List<Transform3D>(); var thistles = new List<Transform3D>(); var asphodels = new List<Transform3D>(); var ferns = new List<Transform3D>(); var oleanders = new List<Transform3D>(); var distant = new List<Transform3D>(); var saplings = new List<Transform3D>();
         var rng = new Random(29); float R() => (float)rng.NextDouble();
-        bool Wet(float y) => Land.HasSea && y < Land.Sea + 1.8f;
         bool Water(float x, float z) => Land.Rivers.Any(r => { var (dr, _) = r.To(x, z); return dr < r.HalfWidth + 2; }) || Route.Fords.Any(f => { var p = Route.Pos[f.Index]; var d = Route.Dir[f.Index]; return Mathf.Abs((x - p.X) * d.X + (z - p.Z) * d.Y) < 4.5f && new Vector2(x - p.X, z - p.Z).Length() < 30; });
 
         // Trees, scrub and rocks: one try on every cell of a loose grid around the road. Olives stand in rows, as they were planted.
@@ -274,7 +273,7 @@ public partial class StageWorld
         {
             bool sheep = R() < 0.4f;
             for (int k = 0; k < count; k++) { Vector3 at = t * new Vector3((R() - 0.5f) * wide * 1.7f, 0, (R() - 0.5f) * wide * 1.2f); at.Y = GroundHeight(at.X, at.Z); if (Steep(at)) continue; var g = new Transform3D(new Basis(Vector3.Up, R() * 6.3f), at); Goat(g, R() < 0.12f ? !sheep : sheep); Hide(g, 0.4f, 0.95f); }
-            GreekFlags = false; Vector3 man = t * new Vector3(wide * 0.75f, 0, -wide * 0.35f); man.Y = GroundHeight(man.X, man.Z); var stands = new Transform3D(Basis.LookingAt(-t.Basis.Z, Vector3.Up), man); Person(m, stands, new Random(12), false, Act.Look); m.Box(stands.TranslatedLocal(new(0.38f, 0.75f, -0.25f)), new(0.035f, 1.5f, 0.035f), OldWood); // his crook
+            Vector3 man = t * new Vector3(wide * 0.75f, 0, -wide * 0.35f); man.Y = GroundHeight(man.X, man.Z); var stands = new Transform3D(Basis.LookingAt(-t.Basis.Z, Vector3.Up), man); RallyGame.People.Build(m, stands, new Random(12), false, Pose.Hang); m.Box(stands.TranslatedLocal(new(0.38f, 0.75f, -0.25f)), new(0.035f, 1.5f, 0.035f), OldWood); // his crook
         }
 
         // A fold of dry stone with a shed of tin sheets, where shepherds spend the summer.

@@ -103,7 +103,7 @@ public partial class MenuCheck : Node
         Prompts.Pretend = PadStyle.PlayStation;
         string folder = Settings.Folder, player = Saved(), falco = Stages.All[0].Id; var day = new DateTime(2026, 3, 5, 12, 0, 0);
         // A best time as version 0.1.2 left it.
-        File.WriteAllText(Boards.BestFile(falco, Cars.All[0]), JsonSerializer.Serialize(new StageRun.Record { Time = 171.25f, Splits = [61, 118] })); File.SetLastWriteTime(Boards.BestFile(falco, Cars.All[0]), day);
+        File.WriteAllText(Boards.BestFile(falco, Cars.First), JsonSerializer.Serialize(new StageRun.Record { Time = 171.25f, Splits = [61, 118] })); File.SetLastWriteTime(Boards.BestFile(falco, Cars.First), day);
         await Frames(10);
         var args = OS.GetCmdlineUserArgs(); int at = Array.IndexOf(args, "--shots");
         if (at >= 0) { await Photograph(args[at + 1]); GetTree().Quit(); return; }

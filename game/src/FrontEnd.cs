@@ -23,7 +23,7 @@ public partial class FrontEnd : MenuBase
     readonly Frame _frame = new();
     readonly PromptLabel _help = new("", 13);
     MenuScreen? _screen; MenuRow? _last;
-    CarInfo _car = Cars.All[0]; string _tyres = "";
+    CarInfo _car = Cars.First; string _tyres = "";
     (string track, CarInfo car, string tyres) _before; // what Back returns to
     (CarInfo car, string tyres) _own; // the choice before a look round the showroom
     bool _viaShow; // the mode was opened by "Drive it" there, so Back leads there again

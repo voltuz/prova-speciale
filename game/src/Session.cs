@@ -10,8 +10,10 @@ public enum Mode { Trial, Rally, Free }
 public sealed record Session(Mode Mode, string Track, string? Tyres = null, string Car = "stratos", float Hour = Daylight.DefaultHour);
 
 /// <summary>A place to drive as the menus show it. The test area has no route.</summary>
-public sealed class StageInfo(string id, string about)
+public sealed class StageInfo(string id, int grade, string about)
 {
+    /// <summary>How hard the stage is, 1 to 10: surface, width, bends, length and what waits beside the road.</summary>
+    public readonly int Grade = grade;
     public readonly string Id = id, About = about;
     StageRoute? _route;
     public StageRoute? Route => Id == Stages.Test ? null : _route ??= StageRoute.Parse(Godot.FileAccess.GetFileAsString($"res://data/stages/{Id}.json"));
@@ -35,13 +37,13 @@ public static class Stages
     public const string Test = "test";
     public static readonly StageInfo[] All =
     [
-        new("passo_del_falco", "Alpine pass: river valley, village, forest climb, four hairpins and a cliff road."),
-        new("costa_dei_corvi", "Old coast road, very twisty: cliffs above the sea, a fishing village and olive terraces."),
-        new("colle_della_ronda", "Hills behind the Ligurian coast in October: olive terraces, a stone village, chestnut woods and a high pass."),
-        new("aetorachi", "Gravel in the mountains of central Greece: a slow climb through firs, a bare plateau, a stream, a rocky drop and a red mine road."),
-        new("xeropetra", "Gravel above the Gulf of Corinth in June: olive groves, bare rock, a fast ridge over the sea, a ledge and a dry riverbed."),
+        new("passo_del_falco", 3, "Alpine pass: river valley, village, forest climb, four hairpins and a cliff road."),
+        new("costa_dei_corvi", 5, "Old coast road, very twisty: cliffs above the sea, a fishing village and olive terraces."),
+        new("colle_della_ronda", 7, "Hills behind the Ligurian coast in October: olive terraces, a stone village, chestnut woods and a high pass."),
+        new("aetorachi", 9, "Gravel in the mountains of central Greece: a slow climb through firs, a bare plateau, a stream, a rocky drop and a red mine road."),
+        new("xeropetra", 8, "Gravel above the Gulf of Corinth in June: olive groves, bare rock, a fast ridge over the sea, a ledge and a dry riverbed."),
     ];
-    public static readonly StageInfo TestArea = new(Test, "A loop of tarmac and gravel with two jumps, and a skidpad in the middle.");
+    public static readonly StageInfo TestArea = new(Test, 1, "A loop of tarmac and gravel with two jumps, and a skidpad in the middle.");
     public static StageInfo Find(string id) => All.FirstOrDefault(s => s.Id == id) ?? TestArea;
 }
 
@@ -71,14 +73,14 @@ public sealed class Rally(float start)
 /// <summary>Where best times are kept.</summary>
 public static class Boards
 {
-    /// <summary>The best run of one car on a stage, with its ghost. The first car keeps the name used before there were two.</summary>
-    public static string BestFile(string stage, CarInfo car) => Path.Combine(Settings.Folder, car == Cars.All[0] ? $"best_{stage}.json" : $"best_{stage}_{car.Id}.json");
+    /// <summary>The best run of one car on a stage, with its ghost. The Stratos keeps the name used before there were two cars.</summary>
+    public static string BestFile(string stage, CarInfo car) => Path.Combine(Settings.Folder, car == Cars.First ? $"best_{stage}.json" : $"best_{stage}_{car.Id}.json");
 
     public static Leaderboard Stage(string id)
     {
         var board = Open($"times_{id}.json");
         // Up to 0.1.2 only the best run was saved. Its file's date is the day it was driven.
-        if (board.List.Count == 0 && StageRun.LoadBest(id, Cars.All[0]) is { } best) board.Adopt(new Result { Time = best.Time, Splits = best.Splits, Date = File.GetLastWriteTime(BestFile(id, Cars.All[0])), Car = Cars.All[0].FullName });
+        if (board.List.Count == 0 && StageRun.LoadBest(id, Cars.First) is { } best) board.Adopt(new Result { Time = best.Time, Splits = best.Splits, Date = File.GetLastWriteTime(BestFile(id, Cars.First)), Car = Cars.First.FullName });
         return board;
     }
 

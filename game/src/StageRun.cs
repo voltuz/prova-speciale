@@ -31,7 +31,7 @@ public partial class StageRun : Node
     public readonly List<float> Splits = [];
     /// <summary>The run to beat, driven by the ghost and used for split gaps, and the car it was driven with.</summary>
     public Record? Best { get; private set; }
-    public CarInfo BestCar { get; private set; } = Cars.All[0];
+    public CarInfo BestCar { get; private set; } = Cars.First;
     /// <summary>The finished run is the fastest with this car. It may still be slower than another car's.</summary>
     public bool NewBest { get; private set; }
     readonly Dictionary<CarInfo, Record> _records = [];
@@ -96,7 +96,7 @@ public partial class StageRun : Node
     public void Restart()
     {
         PickGhost();
-        State = Phase.Waiting; _ready = 0;
+        State = Phase.Waiting; _ready = 0; Main.TidyUp();
         CountdownLeft = 5;
         Clock = 0;
         NewBest = false;

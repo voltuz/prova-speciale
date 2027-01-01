@@ -71,6 +71,15 @@ public partial class StageTour(StageWorld world, CarCamera camera, PlayerCar car
         {
             // A drive kept by "--check --replay --tape": each place as the car comes by, with its dust, from behind, from the seat and from beside the road.
             var tape = ReplayTape.Load(args[film + 1]); float Metres(float t) { var q = tape.At(t).Position; return r.At(r.Nearest(q.X, q.Z)); }
+            if (args.Contains("--pace"))
+            {
+                // Plays the drive in real time and looks at every single frame: start with --disable-vsync in front of the "--".
+                camera.SetProcess(true); camera.View = 0; car.Dust.Clear(); var times = new List<(float ms, float at)>(); var clock = System.Diagnostics.Stopwatch.StartNew(); double was = 0; Main.TidyUp(); int g0 = GC.CollectionCount(0), g1 = GC.CollectionCount(1), g2 = GC.CollectionCount(2); long made = GC.GetTotalAllocatedBytes(); var paused = GC.GetTotalPauseDuration(); float from = 6, until = Mathf.Min(tape.Length - 1, from + 75);
+                for (float t = from; t < until; t = from + (float)clock.Elapsed.TotalSeconds) { car.Show(tape.At(t)); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); double now = clock.Elapsed.TotalMilliseconds; times.Add(((float)(now - was), Metres(t))); was = now; }
+                var sorted = times.Skip(20).Select(f => f.ms).Order().ToArray(); var slow = times.Skip(20).OrderByDescending(f => f.ms).Take(8);
+                GD.Print($"PACE {world.People} people, {sorted.Length} frames: half of them in {sorted[sorted.Length / 2]:F1} ms, 99% in {sorted[(int)(sorted.Length * 0.99)]:F1}, 99.9% in {sorted[(int)(sorted.Length * 0.999)]:F1}, slowest {sorted[^1]:F1}; {sorted.Count(f => f > 7)} over 7 ms, {sorted.Count(f => f > 16)} over 16; slowest at {string.Join(", ", slow.Select(f => $"{f.at:F0} m {f.ms:F0}"))}; memory cleaned up {GC.CollectionCount(0) - g0}/{GC.CollectionCount(1) - g1}/{GC.CollectionCount(2) - g2} times, {(GC.GetTotalPauseDuration() - paused).TotalMilliseconds:F0} ms in all, {(GC.GetTotalAllocatedBytes() - made) / 1e6:F0} MB made");
+                GetTree().Quit(); return;
+            }
             foreach (float m in places)
             {
                 float t = 0; while (t < tape.Length - 1 && Metres(t) < m) t += 0.25f;
@@ -115,7 +124,7 @@ public partial class StageTour(StageWorld world, CarCamera camera, PlayerCar car
         foreach (bool summer in new[] { false, true })
         {
             var spot = new Vector3(0, summer ? 700 : 600, 0); world.LineUp(spot, summer);
-            camera.Fov = 30; camera.LookAtFromPosition(spot + new Vector3(0, 1.7f, 9.6f), spot + new Vector3(0, 1.25f, 0), Vector3.Up);
+            camera.Fov = 44; camera.LookAtFromPosition(spot + new Vector3(0, 3.6f, 14.5f), spot + new Vector3(0, 1.9f, -3), Vector3.Up);
             await Shot(summer ? "people_summer" : "people_alps");
         }
         // Real frame times at the heaviest places, chase camera height.

@@ -65,7 +65,7 @@ public partial class Main : Node3D
         {
             // The game starts in the main menu; the checks and "--track" go straight to a place.
             string? track = Array.IndexOf(args, "--track") is var t and >= 0 ? args[t + 1] : _checking && !args.Contains("--photo-cars") && !args.Contains("--check-update") ? Stages.Test : Settings.FileOverride != null ? _settings.Track : null;
-            if (track != null) _next = new(track == Stages.Test || args.Contains("--check-walls") || args.Contains("--check-gears") ? Mode.Free : Mode.Trial, track, null, Array.IndexOf(args, "--car") is var c and >= 0 ? args[c + 1] : _checking ? Cars.All[0].Id : _settings.Car, Array.IndexOf(args, "--hour") is var o and >= 0 ? float.Parse(args[o + 1]) : _settings.StartHour);
+            if (track != null) _next = new(track == Stages.Test || args.Contains("--check-walls") || args.Contains("--check-gears") ? Mode.Free : Mode.Trial, track, null, Array.IndexOf(args, "--car") is var c and >= 0 ? args[c + 1] : _checking ? Cars.First.Id : _settings.Car, Array.IndexOf(args, "--hour") is var o and >= 0 ? float.Parse(args[o + 1]) : _settings.StartHour);
             _started = true;
         }
         if (Updater.Shared == null)
@@ -178,7 +178,7 @@ public partial class Main : Node3D
         Fact("car", _car.Info.Name, "car"); Fact(_car.Setup, _car.Setup.Capitalize(), "tyres"); Fact(SkyRow.Light(s.Sky, (float)_sky.Hour % 24).icon, Daylight.Clock((float)_sky.Hour), "local time");
     }
 
-    static Settings DefaultSettings() => new() { Bindings = Controls.Defaults(), Temporary = true };
+    static Settings DefaultSettings() { var a = OS.GetCmdlineUserArgs(); return new() { Bindings = Controls.Defaults(), Temporary = true, Crowd = Array.IndexOf(a, "--crowd") is var c and >= 0 ? int.Parse(a[c + 1]) : new Settings().Crowd }; }
 
     void Apply()
     {
@@ -266,7 +266,7 @@ public partial class Main : Node3D
     // --- From one place to the next ---
 
     /// <summary>Loads a place directly, without the menus: a time trial, or a free drive in the test area.</summary>
-    public void Go(string track) => Load(new(track == Stages.Test ? Mode.Free : Mode.Trial, track, null, _session?.Car ?? Cars.All[0].Id, _session?.Hour ?? _settings.StartHour));
+    public void Go(string track) => Load(new(track == Stages.Test ? Mode.Free : Mode.Trial, track, null, _session?.Car ?? Cars.First.Id, _session?.Hour ?? _settings.StartHour));
 
     /// <summary>Starts what the player chose in the main menu and remembers it for next time.</summary>
     void Drive(Session choice)
@@ -282,6 +282,16 @@ public partial class Main : Node3D
     void Home() { _rally = null; Load(null); }
 
     /// <summary>Builds the scene anew. The picture stands still while a stage loads, so it says what is coming first.</summary>
+    /// <summary>
+    /// Clears memory now, at the start line, where nobody notices, and then lets 200 MB pile up before doing it again: enough for a whole stage. Left alone, it
+    /// does so every few seconds and the picture stands still for 20 to 30 ms each time.
+    /// </summary>
+    public static void TidyUp()
+    {
+        try { if (System.Runtime.GCSettings.LatencyMode == System.Runtime.GCLatencyMode.NoGCRegion) GC.EndNoGCRegion(); } catch (InvalidOperationException) { } // it ended by itself
+        try { GC.TryStartNoGCRegion(200L << 20); } catch (Exception e) when (e is InvalidOperationException or ArgumentOutOfRangeException) { }                     // then it goes on as usual
+    }
+
     async void Load(Session? next)
     {
         if (_leaving) return;
@@ -321,7 +331,7 @@ public partial class Main : Node3D
     {
         if (_replay != null || _leaving || _run is not { Tape.Count: > 30 } run || _finish == null) return;
         _finish.Visible = false; _ffb.Force = 0; int view = _camera.View; _camera.View = _settings.ReplayView == Replay.TvView ? Replay.TvView : CarCamera.Usable(_settings.ReplayView);
-        run.ProcessMode = ProcessModeEnum.Disabled; _hud.Replaying = _hud.Visible = true;
+        run.ProcessMode = ProcessModeEnum.Disabled; _hud.Replaying = _hud.Visible = true; TidyUp();
         _replay = new Replay { Run = run, Car = _car, World = run.World, Camera = _camera, Audio = _audio, Sky = _sky, Close = End };
         _hud.GetParent().AddChild(_replay); _hud.GetParent().MoveChild(_replay, _hud.GetIndex() + 1);
         if (_replay.Tv == null && _camera.View == Replay.TvView) _camera.View = 1;
