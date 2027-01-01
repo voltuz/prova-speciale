@@ -195,7 +195,7 @@ public partial class RoadCrowd(StageWorld world, int level, bool summer, bool gr
     {
         if (r.Body == null) return; if (frame == 0 && r.Settled && r.At.DistanceSquaredTo(r.Home) > 0.15f) frame = 5; // no chair to sit on here
         if (r.Body.Mesh != r.Frames[frame]) r.Body.Mesh = r.Frames[frame];
-        r.Body.Transform = new Transform3D((new Basis(Vector3.Up, r.Yaw) * new Basis(Vector3.Right, r.Mood is Mood.Running or Mood.Leaping && frame is >= 1 and <= 3 ? -0.16f : 0)).Scaled(new(r.Large, r.Large, r.Large)), r.At + Vector3.Up * r.Lift);
+        r.Body.Transform = new Transform3D((new Basis(Vector3.Up, r.Yaw) * new Basis(Vector3.Right, r.Mood is Mood.Running or Mood.Leaping && frame is >= 1 and <= 3 ? -0.16f : 0)).Scaled(new(r.Large, r.Large, r.Large)), r.At + Vector3.Up * r.Lift); r.Person.Now = r.Body.Transform;
     }
 
     // --- Those beside the road ---

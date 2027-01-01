@@ -6,7 +6,7 @@ namespace RallyGame;
 public enum Pose
 {
     Hang, Folded, Hips, OneHip, Pockets, BehindBack, OnHead, Drink, Binoculars, LeanOver, Point, Thumb, // just watching
-    Up, Wave, Clap, Fist, Scarf, Flag, Shout, Child,                                                    // enjoying it
+    Up, Wave, Clap, Fist, Scarf, Flag, Shout, Child, Flare, Smoke,                                      // enjoying it; the last two burn something at night
     Reach, Squat, Kneel, SitGround, SitChair,                                                           // down low
     Compact, CompactLow, Reflex, ReflexLow, Press, PressLow, Shoulder, Tripod, Marshal, MarshalFlag,
 }
@@ -54,7 +54,8 @@ public static class People
     /// <summary>One person of the library. Own and Far are how they stand, Moving the three steps of running and cheering.</summary>
     public sealed class Model { public Pose Pose; public ArrayMesh Own = null!, Far = null!; public ArrayMesh[] Frames = []; /// <summary>Where the camera is that may flash, in their own space.</summary>
         public Vector3? Camera; /// <summary>The model of what stays behind when they get up, or -1.</summary>
-        public int Leaves = -1; public bool Thing; /// <summary>They can't do elsewhere what they do here: sit, squat, or work at a tripod.</summary>
+        public int Leaves = -1; /// <summary>Where a flare or a smoke can burns, in their own space: as they stand, and while they move.</summary>
+        public Vector3? Tip; public Vector3 MovingTip; public bool Thing; /// <summary>They can't do elsewhere what they do here: sit, squat, or work at a tripod.</summary>
         public bool Settled => Pose is >= Pose.Reach and <= Pose.SitChair or Pose.Tripod; }
 
     public sealed class Library { public Model[] All = []; public int[] Any = [], Standing = [], Cheering = [], Crew = [], Press = [], Marshals = []; }
@@ -64,7 +65,7 @@ public static class People
     static readonly (Pose pose, int many)[] Mix =
     [
         (Pose.Hang, 9), (Pose.Folded, 15), (Pose.Hips, 9), (Pose.OneHip, 8), (Pose.Pockets, 15), (Pose.BehindBack, 5), (Pose.OnHead, 3), (Pose.Drink, 7), (Pose.Binoculars, 2), (Pose.LeanOver, 6), (Pose.Point, 7), (Pose.Thumb, 4),
-        (Pose.Up, 9), (Pose.Wave, 9), (Pose.Clap, 9), (Pose.Fist, 5), (Pose.Scarf, 3), (Pose.Flag, 5), (Pose.Shout, 5), (Pose.Child, 4), (Pose.Reach, 4), (Pose.Squat, 6), (Pose.Kneel, 4), (Pose.SitGround, 8), (Pose.SitChair, 8),
+        (Pose.Up, 9), (Pose.Wave, 9), (Pose.Clap, 9), (Pose.Fist, 5), (Pose.Scarf, 3), (Pose.Flag, 5), (Pose.Shout, 5), (Pose.Child, 4), (Pose.Flare, 3), (Pose.Smoke, 2), (Pose.Reach, 4), (Pose.Squat, 6), (Pose.Kneel, 4), (Pose.SitGround, 8), (Pose.SitChair, 8),
         (Pose.Compact, 6), (Pose.CompactLow, 2), (Pose.Reflex, 4), (Pose.ReflexLow, 2), (Pose.Press, 3), (Pose.PressLow, 3), (Pose.Shoulder, 3), (Pose.Tripod, 2), (Pose.Marshal, 3), (Pose.MarshalFlag, 2),
     ];
 
@@ -73,17 +74,17 @@ public static class People
         if (_made.TryGetValue((summer, greek), out var have)) return have;
         var poses = Mix.SelectMany(x => Enumerable.Repeat(x.pose, x.many)).ToArray(); int persons = poses.Length;
         // After the people come the things some of them leave behind.
-        int[] leaving = [.. Enumerable.Range(0, persons).Where(k => poses[k] is Pose.SitChair or Pose.Tripod)]; int count = persons + leaving.Length; var all = new Model[count]; var made = new MeshBuffer[count, 7];
+        int[] leaving = [.. Enumerable.Range(0, persons).Where(k => poses[k] is Pose.SitChair or Pose.Tripod)]; int count = persons + leaving.Length; var all = new Model[count]; var made = new MeshBuffer[count, 7]; var tips = new Vector3?[count, 7];
         Parallel.For(0, count, k =>
         {
-            int who = k < persons ? k : leaving[k - persons]; void Make(int slot, Act act, bool far) => Build(made[k, slot] = new MeshBuffer(), Transform3D.Identity, new Random(who * 7919 + 17), summer, poses[who], act, far, true, greek);
+            int who = k < persons ? k : leaving[k - persons]; void Make(int slot, Act act, bool far) => tips[k, slot] = Build(made[k, slot] = new MeshBuffer(), Transform3D.Identity, new Random(who * 7919 + 17), summer, poses[who], act, far, true, greek);
             if (k >= persons) { Make(0, Act.Left, false); Make(1, Act.Left, true); return; }
             Make(0, Act.Own, false); Make(1, Act.Own, true); for (int a = 1; a < 6; a++) Make(a + 1, (Act)a, false);
         });
         for (int k = 0; k < all.Length; k++)
         {
             ArrayMesh Mesh(int slot) => made[k, slot].Mesh(Cloth); var own = Mesh(0); if (k >= persons) { all[k] = new Model { Pose = poses[leaving[k - persons]], Thing = true, Own = own, Far = Mesh(1) }; continue; }
-            all[k] = new Model { Pose = poses[k], Leaves = Array.IndexOf(leaving, k) is var q and >= 0 ? persons + q : -1, Own = own, Far = Mesh(1), Frames = [own, Mesh(2), Mesh(3), Mesh(4), Mesh(5), Mesh(6)], Camera = poses[k] switch { Pose.Compact or Pose.Reflex or Pose.Press => new(0, 1.62f, -0.36f), Pose.CompactLow or Pose.ReflexLow or Pose.PressLow => new(0, 1.24f, -0.42f), _ => null } };
+            all[k] = new Model { Pose = poses[k], Leaves = Array.IndexOf(leaving, k) is var q and >= 0 ? persons + q : -1, Own = own, Far = Mesh(1), Tip = tips[k, 0], MovingTip = tips[k, 6] ?? default, Frames = [own, Mesh(2), Mesh(3), Mesh(4), Mesh(5), Mesh(6)], Camera = poses[k] switch { Pose.Compact or Pose.Reflex or Pose.Press => new(0, 1.62f, -0.36f), Pose.CompactLow or Pose.ReflexLow or Pose.PressLow => new(0, 1.24f, -0.42f), _ => null } };
         }
         int[] Which(Func<Pose, bool> f) => [.. Enumerable.Range(0, all.Length).Where(k => !all[k].Thing && f(all[k].Pose))];
         return _made[(summer, greek)] = new Library
@@ -98,7 +99,8 @@ public static class People
     /// <summary>One person at a place, facing -Z.</summary>
     /// <param name="far">Without what nobody sees from a distance.</param>
     /// <param name="marked">Clothes only marked, for Cloth. Otherwise in their own colours, for Textures.Plain.</param>
-    public static void Build(MeshBuffer m, Transform3D at, Random rng, bool summer, Pose pose, Act act = Act.Own, bool far = false, bool marked = false, bool greek = false)
+    /// <returns>Where what they hold burns, if it does.</returns>
+    public static Vector3? Build(MeshBuffer m, Transform3D at, Random rng, bool summer, Pose pose, Act act = Act.Own, bool far = false, bool marked = false, bool greek = false)
     {
         var extra = new Random(rng.Next()); // for choices only some poses need, so that every frame shows the same person
         // What they wear and carry is the same in every frame, so it must be chosen before anything that only some frames ask for.
@@ -127,7 +129,7 @@ public static class People
         {
             foreach (var end in new Vector3[] { new(-0.42f, 0.02f, -0.35f), new(0.42f, 0.02f, -0.35f), new(0, 0.02f, -1.02f) }) Rod(t, new(0, 1.24f, -0.58f), end, 0.045f, Black); Put(t, 0, 1.30f, -0.58f, 0.13f, 0.10f, 0.13f, Black); Put(t, 0, 1.47f, -0.56f, 0.18f, 0.22f, 0.48f, Grey); Put(t, 0, 1.47f, -0.90f, 0.15f, 0.15f, 0.24f, Black); Put(t, 0, 1.47f, -1.04f, 0.19f, 0.17f, 0.06f, Black); Put(t, -0.02f, 1.60f, -0.36f, 0.14f, 0.10f, 0.12f, Black); Rod(t, new(0.04f, 1.30f, -0.52f), new(0.20f, 1.24f, -0.28f), 0.03f, Black);
         }
-        if (act == Act.Left) return;
+        if (act == Act.Left) return null; Vector3? tip = null;
 
         // Where hips, feet and knees are, and how far the upper body leans forward and turns.
         Vector3 hip = new(0, 0.86f, 0); float lean = 0, twist = own ? (E() - 0.5f) * 0.5f : 0; var foot = new Vector3[2]; var knee = new Vector3[2]; float stance = 0.09f + 0.05f * R();
@@ -211,6 +213,7 @@ public static class People
                 case Pose.Child: HoldChild(); break;
                 case Pose.Flag: Arm(1, new(0.30f, 1.45f, -0.30f), new(0.5f, -1, 0)); Banner(); break;
                 case Pose.MarshalFlag: Signal(); break;
+                case Pose.Flare or Pose.Smoke: Burn(); break;
                 case Pose.Scarf: if (up) Stretch(); else Put(u, hand[1].X, hand[1].Y - 0.18f, hand[1].Z, 0.05f, 0.42f, 0.14f, hatted); break;
                 case Pose.Drink: if (!up) Mug(); break;
                 case Pose.Binoculars: foreach (int s in new[] { -1, 1 }) Put(u, s * 0.04f, 1.20f, -0.17f, 0.06f, 0.14f, 0.07f, Black); break;
@@ -243,6 +246,7 @@ public static class People
             case Pose.Child: HoldChild(); break;
             case Pose.Flag: Arm(1, new(0.30f, 1.45f, -0.30f), new(0.5f, -1, 0)); Rest(-1); Banner(); break;
             case Pose.MarshalFlag: Signal(); Hang(-1); break;
+            case Pose.Flare or Pose.Smoke: Burn(); Rest(-lead); break;
             case Pose.SitGround: if (lean > 0) Both(s => toUpper * new Vector3(s * 0.07f, 0.38f, -0.33f), s => new(s, 0, 0)); else Both(s => toUpper * new Vector3(s * 0.28f, 0.04f, 0.42f), s => new(s * 0.4f, 0, 1)); break;
             case Pose.SitChair: if (E() < 0.35f) { Arm(1, new(0.16f, 1.20f, -0.30f), new(0.7f, -1, 0)); Put(u, 0.16f, 1.25f, -0.33f, 0.065f, 0.13f, 0.065f, Dye()); } else OnKnee(1); Arm(-1, toUpper * new Vector3(-0.27f, 0.68f, -0.10f), new(-0.5f, 0, 1)); break;
             case Pose.Compact or Pose.CompactLow:
@@ -297,6 +301,7 @@ public static class People
         else if (hat > 0.94f) Box(0, 0.12f, 0, 0.24f, 0.05f, 0.25f, hatted);                                                                            // headband
         if (!summer && R() < 0.3f) Put(u, 0, 1.46f, -0.01f, 0.24f, 0.09f, 0.24f, Of(Tops));                                                             // scarf
         if (R() < 0.13f && pose is not (Pose.SitChair or Pose.Child or Pose.BehindBack)) Put(u, 0, 1.14f, 0.20f, 0.28f, 0.38f, 0.14f, Of(Tops).Darkened(0.2f)); // rucksack
+        return tip;
 
         void Mug() { var h = hand[(lead + 1) / 2]; Put(u, h.X, h.Y + 0.05f, h.Z - 0.03f, 0.065f, 0.13f, 0.065f, mug); }
         void Stretch() { for (int k = 0; k < 5; k++) Put(u, (k - 2) * 0.15f, 1.90f, -0.07f, 0.15f, 0.17f, 0.03f, k % 2 == 0 ? hatted : new("f2efe6")); }
@@ -317,6 +322,12 @@ public static class People
             // Betacam on the right shoulder, one hand on the lens, the other steadying it.
             Arm(1, new(0.19f, 1.50f, -0.36f), new(1, -0.8f, 0)); Arm(-1, new(0.07f, 1.52f, -0.46f), new(-0.7f, -1, 0));
             Put(u, 0.20f, 1.60f, 0.02f, 0.15f, 0.22f, 0.44f, Grey); Put(u, 0.20f, 1.60f, 0.28f, 0.13f, 0.18f, 0.10f, Black); Put(u, 0.20f, 1.60f, -0.34f, 0.12f, 0.12f, 0.28f, Black); Put(u, 0.20f, 1.60f, -0.50f, 0.15f, 0.13f, 0.05f, Black); Put(u, 0.06f, 1.65f, -0.20f, 0.10f, 0.08f, 0.15f, Black); Put(u, 0.20f, 1.76f, -0.12f, 0.05f, 0.05f, 0.30f, Black);
+        }
+
+        void Burn()
+        {
+            bool can = pose == Pose.Smoke; Vector3 h = can ? new(lead * 0.36f, 1.78f, -0.20f) : new(lead * 0.30f, 1.86f, -0.14f), end = h + (can ? new Vector3(0, 0.14f, 0) : new Vector3(lead * 0.05f, 0.30f, -0.07f)); Arm(lead, h, new(lead, -0.2f, 0)); tip = at.AffineInverse() * (u * end);
+            if (can) Put(u, h.X, h.Y + 0.06f, h.Z, 0.07f, 0.17f, 0.07f, new("8d9196")); else Rod(u, h, end, 0.035f, new("b3261e"));
         }
 
         // A child on somebody's shoulders

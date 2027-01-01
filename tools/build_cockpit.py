@@ -12,6 +12,7 @@ DZ = .690                      # dash face
 CENTRE = (0, .66, 1.10)        # a point inside the cabin; lining faces it
 EYE = (DX, .935, 1.30)
 CELL = {"rev": (0, 0, 256), "water": (256, 0, 128), "oil": (384, 0, 128), "oiltemp": (256, 128, 128), "fuel": (384, 128, 128), "speed": (0, 256, 128), "horn": (128, 256, 128), "watch1": (256, 256, 128), "watch2": (384, 256, 128)}
+MOMO = (0, 440, 160, 30)        # the name on the steering wheel: corner, width and height in the picture of the dials
 GAUGES = [  # name, x, y, radius, scale angles, range
     ("rev", DX - .006, .700, .066, 200, -30, 0, 10000), ("water", DX - .106, .712, .029, 215, -35, 50, 150), ("oil", DX + .094, .712, .029, 215, -35, 0, 100),
     ("speed", DX - .104, .642, .034, 215, -35, 0, 200), ("oiltemp", DX + .203, .742, .031, 215, -35, 50, 150), ("fuel", DX + .273, .742, .034, 215, -35, 0, 1)]
@@ -130,25 +131,50 @@ def cabin():
     return m
 
 def steering_wheel():
-    """Faces +z, toward the driver. Four spokes: two level, two low, as on the works cars."""
-    m = Mesh(); R, r, N, K = .165, .0145, 24, 7
+    """Faces +z, toward the driver. The Momo Prototipo of the works cars, measured on two photos of a Group 4 car: 350 mm, thick suede rim, three flat black
+    spokes, the upper two rising by 18 degrees, each with a large and a small hole, suede sleeves where they meet the rim, six bolts round a plain middle."""
+    m = Mesh(); R, r, N, K = .160, .0155, 32, 8; HUB = -.022; THICK = .004
     P = lambda i, k: ((R + r * math.cos(math.tau * k / K)) * math.cos(math.tau * i / N), (R + r * math.cos(math.tau * k / K)) * math.sin(math.tau * i / N), r * math.sin(math.tau * k / K))
     for i in range(N):
         c = (R * math.cos(math.tau * (i + .5) / N), R * math.sin(math.tau * (i + .5) / N), 0)
-        for k in range(K): m.face("pad", [P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1)], c)
-    m.box("amber", (-.008, R - .016, -.016), (.008, R + .016, .016))   # centre mark
-    for deg in (8, 172, 232, 308):
-        a = math.radians(deg); u = V((math.cos(a), math.sin(a), 0)); w = V((-u.y, u.x, 0))
-        for s in (-1, 1):  # two bars with a slot between them
-            q = lambda t, o, z: tuple(u * t + w * (s * o) + V((0, 0, z)))
-            m.face("tube", [q(.045, .010, -.012), q(.045, .030, -.012), q(R - .010, .022, .002), q(R - .010, .008, .002)], (0, 0, -1), both=True)
-        q = lambda t, o, z: tuple(u * t + w * o + V((0, 0, z)))
-        m.face("tube", [q(.125, -.022, -.002), q(.125, .022, -.002), q(R - .010, .022, .003), q(R - .010, -.022, .003)], (0, 0, -1), both=True)
-    m.disc("tube", (0, 0, -.008), .058, (0, 0, 1), 14); m.disc("tube", (0, 0, -.012), .058, (0, 0, -1), 14)
-    for i in range(6): a = math.tau * i / 6; m.disc("metal", (.046 * math.cos(a), .046 * math.sin(a), -.006), .005, (0, 0, 1), 5)
-    ring = [(math.cos(math.tau * i / 14), math.sin(math.tau * i / 14)) for i in range(14)]
-    m.tube("switch", (0, 0, -.008), (0, 0, .006), .036, .033, 14)
-    m.face("dial", [(a * .033, b * .033, .006) for a, b in ring], (0, 0, -1), uv=[cell_uv("horn", .5 + a * .5, .5 + b * .5) for a, b in ring])
+        for k in range(K): m.face("suede", [P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1)], c)
+    wide = lambda l: .0155 + .0075 * max(0, (.062 - l) / .022) ** 1.5      # half the width of a spoke, this far from the middle
+    for deg in (18, 162, 270):
+        u = V((math.cos(math.radians(deg)), math.sin(math.radians(deg)), 0)); w = V((-u.y, u.x, 0)); q = lambda l, o, z: tuple(u * l + w * o + V((0, 0, z)))
+        def plate(l0, l1):
+            for z, away in ((HUB, -9), (HUB - THICK, 9)): m.face("anodised", [q(l0, -wide(l0), z), q(l0, wide(l0), z), q(l1, wide(l1), z), q(l1, -wide(l1), z)], (0, 0, away))
+        def drilled(l0, l1, at, hole, n=16):
+            """A piece of the spoke with a hole one can look through."""
+            def edge(a):                                                     # from the middle of the hole outward to the edge of the piece
+                c, s = math.cos(a), math.sin(a); t = min(((l1 - at) / c if c > 1e-6 else (l0 - at) / c if c < -1e-6 else 9), (wide(at) / abs(s) if abs(s) > 1e-6 else 9)); return at + c * t, s * t
+            corner = [math.atan2(y * wide(at), x - at) for x in (l0, l1) for y in (-1, 1)]; turns = sorted([(math.tau * (i + .5) / n - math.pi) for i in range(n)] + corner)
+            for a, b in zip(turns, turns[1:] + [turns[0] + math.tau]):
+                if b - a < 1e-4: continue
+                h = [(at + hole * math.cos(t), hole * math.sin(t)) for t in (a, b)]; e = [edge(a), edge(b)]
+                for z, away in ((HUB, -9), (HUB - THICK, 9)): m.face("anodised", [q(*h[0], z), q(*e[0], z), q(*e[1], z), q(*h[1], z)], (0, 0, away))
+                m.face("metal", [q(*h[0], HUB), q(*h[1], HUB), q(*h[1], HUB - THICK), q(*h[0], HUB - THICK)], q(at + 2 * hole * math.cos((a + b) / 2), 2 * hole * math.sin((a + b) / 2), HUB - THICK / 2))
+        plate(.040, .050); plate(.050, .0585); drilled(.0585, .0815, .070, .0096); plate(.0815, .0875); drilled(.0875, .1090, .0965, .0074)
+        cuts = (.040, .050, .0585, .0815, .0875, .1090)
+        for l0, l1 in zip(cuts, cuts[1:]):
+            for s in (-1, 1): m.face("anodised", [q(l0, s * wide(l0), HUB), q(l1, s * wide(l1), HUB), q(l1, s * wide(l1), HUB - THICK), q(l0, s * wide(l0), HUB - THICK)], q((l0 + l1) / 2, 0, HUB - THICK / 2))
+        # The suede sleeve: round the spoke, then up and wider into the rim.
+        rows = [(.1062, .0175, HUB + .0025, HUB - THICK - .0025), (.122, .0180, HUB + .006, HUB - THICK), (.137, .0215, -.0085, -.0185), (R - .006, .0310, .0045, -.0095)]
+        m.face("suede", [q(rows[0][0], -rows[0][1], rows[0][2]), q(rows[0][0], rows[0][1], rows[0][2]), q(rows[0][0], rows[0][1], rows[0][3]), q(rows[0][0], -rows[0][1], rows[0][3])], q(.12, 0, HUB))
+        for (a, wa, fa, ba), (b, wb, fb, bb) in zip(rows, rows[1:]):
+            mid = q((a + b) / 2, 0, (fa + ba + fb + bb) / 4); m.face("suede", [q(a, -wa, fa), q(a, wa, fa), q(b, wb, fb), q(b, -wb, fb)], mid); m.face("suede", [q(a, -wa, ba), q(a, wa, ba), q(b, wb, bb), q(b, -wb, bb)], mid)
+            for s in (-1, 1): m.face("suede", [q(a, s * wa, fa), q(b, s * wb, fb), q(b, s * wb, bb), q(a, s * wa, ba)], mid)
+    # The name, between the holes of the lower spoke
+    y0, y1, x = -.0866, -.0814, .0138; uv = lambda u, v: ((MOMO[0] + MOMO[2] * u) / 512, 1 - (MOMO[1] + MOMO[3] * (1 - v)) / 512)
+    m.face("weave", [(-x, y0, HUB + .0014), (x, y0, HUB + .0014), (x, y1, HUB + .0014), (-x, y1, HUB + .0014)], (0, y0, -9), uv=[uv(0, 0), uv(1, 0), uv(1, 1), uv(0, 1)])
+    # The middle: a ring with six bolts, the horn button sunk into it, and the boss behind
+    T = [(math.cos(math.tau * i / 24), math.sin(math.tau * i / 24)) for i in range(25)]; FRONT = HUB + .0012; h, H = .0270, .0455
+    for (a, b), (c, d) in zip(T, T[1:]):
+        o = ((a + c) / 2, (b + d) / 2); m.face("anodised", [(a * h, b * h, FRONT), (a * H, b * H, FRONT), (c * H, d * H, FRONT), (c * h, d * h, FRONT)], (0, 0, -9))
+        m.face("anodised", [(a * H, b * H, FRONT), (c * H, d * H, FRONT), (c * H, d * H, HUB - THICK - .001), (a * H, b * H, HUB - THICK - .001)], (0, 0, HUB))
+        m.face("well", [(a * h, b * h, FRONT), (c * h, d * h, FRONT), (c * h, d * h, FRONT - .004), (a * h, b * h, FRONT - .004)], (o[0] * .1, o[1] * .1, FRONT))
+    m.disc("switch", (0, 0, FRONT - .0035), h, (0, 0, 1), 24); m.disc("anodised", (0, 0, HUB - THICK - .001), H, (0, 0, -1), 24); m.tube("switch", (0, 0, -.060), (0, 0, HUB - THICK - .0005), .030, .036, 16)
+    for i in range(6):
+        a = math.tau * (i + .5) / 6; c = (.0364 * math.cos(a), .0364 * math.sin(a)); m.tube("alu", (*c, FRONT - .001), (*c, FRONT + .0016), .0052, .0046, 10, cap="alu"); m.disc("well", (*c, FRONT + .0029), .0019, (0, 0, 1), 6)
     return m
 
 def lever():
@@ -159,6 +185,7 @@ if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for name, mesh, deg in (("Cockpit", cabin(), 30), ("SteeringWheel", steering_wheel(), 60), ("GearLever", lever(), 60)):
         ob = mesh.build(name, deg)
+        if name == "SteeringWheel": from carkit import find_flicker, report_flicker; report_flicker(name, find_flicker(ob))
         if name == "Cockpit": import build_stratos; from carkit import find_gaps, report_gaps; report_gaps(find_gaps(ob, build_stratos.body().build("Hull"), EYE))
         export(ob, os.path.join(ROOT, "game", "models", {"Cockpit": "cockpit", "SteeringWheel": "steering_wheel", "GearLever": "gear_lever"}[name] + ".glb"))
     json.dump({"eye": EYE, "wheel": [DX, .674, .895], "wheelTilt": -18, "lever": [-.030, .325, .985],

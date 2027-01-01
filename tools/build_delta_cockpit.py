@@ -108,6 +108,7 @@ def cabin():
     # Front doors: black rail, striped cloth, black lower half with a long pull handle and the window winder
     for s in (-1, 1):
         k = lambda x, y, z: (s * x, y, z); away = (s * 3, .7, 1.1)
+        kx = .694; m.tube("switch", k(kx + .020, .952, .672), k(kx, .948, .678), .016, .013, 10, cap="switch"); m.tube("well", k(kx + .002, .948, .678), k(kx - .004, .947, .680), .007, .006, 8, cap="well")   # the adjuster of the mirror, on the plate in the corner of the window
         m.face("pad", [k(.742, .940, .625), k(.742, .940, 1.490), k(.752, .885, 1.490), k(.752, .885, .625)], away)
         m.face("dial", [k(.752, .885, .625), k(.752, .885, 1.490), k(.772, .640, 1.490), k(.772, .640, .625)], away, uv=[uv("cloth", 0, 1), uv("cloth", 1, 1), uv("cloth", 1, 0), uv("cloth", 0, 0)])
         m.face("switch", [k(.772, .640, .625), k(.772, .640, 1.490), k(.735, .24, 1.490), k(.735, .24, .625)], away)

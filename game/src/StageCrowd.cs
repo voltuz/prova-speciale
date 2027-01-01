@@ -89,6 +89,6 @@ public partial class StageWorld
         }
 
         _crowd.AddChild(Daring = new RoadCrowd(this, OnRoad, Coast || Greece, groupB)); // without anyone in the road, too: it is also what wakes those beside it
-        AddFlashes(_crowd); ShowCrowd();
+        AddFlashes(_crowd); AddFires(_crowd); ShowCrowd();
     }
 }

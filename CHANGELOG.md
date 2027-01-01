@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.0 (2027-01-01)
+- **Flares and smoke at night:** some spectators hold up bengal flares, mostly red, now and then green or white, which drop sparks and bathe everything up to 30 metres around them in their colour: people, road, walls, trees and your car. Others have smoke cans in green, white, red, blue, yellow or orange. They are fewer than the people with cameras, and there are more of them the larger the crowd is. Whoever runs takes the flare along, and replays show them too.
+- **The Stratos has the steering wheel of the Group 4 cars:** a Momo Prototipo with a black suede rim, three flat drilled spokes and six bolts, built after photos. The wheel of the road car is gone.
+- **The Delta's side mirrors are attached to the car:** they stand on a black plate in the front corner of the door window, as on the real one. From the driver's seat they seemed to float in the air.
+- **The Alfa GTA breathes:** you can hear its four open throats now. Each cylinder kicks back through its trumpet as the valve opens, gulps, and shuts on air that is still rushing in. Flat out the intake is as loud as the exhaust from the driver's seat, and above 6,000 rpm louder. Before, the exhaust drowned it. Every quick stab at the throttle growls: single rough gulps, no two alike, that swell and are cut off as the throttle shuts, matched to a recording from the engine bay of a real twin cam with GTA trumpets.
+
 ## 0.33.0 (2027-01-01)
 - **Spectators give a stranded car room.** If you hit a tree, a rock or a wall, or end up beside the road or across it, the people around step back a few metres, leave the space in front of and behind the car free, and open the way back to the road. They return to their places once you have driven on.
 - **Nobody runs away from behind a wall or guard rail any more.** They know that the car can't get through. Only at the end of a wall, where a car can come round it, they still look out for themselves.

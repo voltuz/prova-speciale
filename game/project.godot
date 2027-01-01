@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Prova Speciale"
-config/version="0.33.0"
+config/version="0.34.0"
 config/icon="res://branding/icon.png"
 config/windows_native_icon="res://branding/icon.ico"
 config/use_custom_user_dir=true
@@ -45,6 +45,14 @@ lights_and_shadows/positional_shadow/atlas_quadrant_0_subdiv=1
 lights_and_shadows/positional_shadow/atlas_quadrant_1_subdiv=1
 
 [shader_globals]
+flare_spots={
+"type": "sampler2D",
+"value": ""
+}
+flare_count={
+"type": "int",
+"value": 0
+}
 ps1_wobble={
 "type": "float",
 "value": 0.35

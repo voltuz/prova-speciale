@@ -9,6 +9,7 @@ global uniform float windows_lit; // share of windows with a light behind them
 global uniform float lamps_lit;   // street lamps, 0 to 1
 global uniform vec3 scene_light;
 global uniform vec3 haze_light;
+#include "res://shaders/flarelight.gdshaderinc"
 
 uniform sampler2D tex : source_color, filter_nearest, repeat_enable, hint_default_white;
 uniform vec4 tint : source_color = vec4(1.0);
@@ -45,6 +46,7 @@ void fragment() {
 	// Each house brings its own number in the alpha of its vertices, so every window decides for itself.
 	float room = fract(sin(dot(vec3(floor(UV * 2.0), floor(COLOR.a * 255.0 + 0.5)), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 	EMISSION = c * (glows + street * lamps_lit) + (room < windows_lit ? texture(lit, uv).rgb * (0.55 + 0.6 * fract(room * 17.0)) : vec3(0.0));
+	if (flare_count > 0) EMISSION += c * flare_light((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
 	ROUGHNESS = 1.0;
 	if (gloss > 0.0) {
 		// A made-up world stands in for the real one: bright just above the horizon, bluer and darker overhead, a dark road below.

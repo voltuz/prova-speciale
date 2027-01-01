@@ -97,6 +97,7 @@ public partial class CheckRun(Main main, PlayerCar car, World area, Controls con
                 var (i, d) = stage.Land.Nearest(p.X, p.Z); if (d < stage.Route.Width[i] / 2 + 2.4f) road++;
             }
             crowd += $" {StageWorld.CrowdLevels[level]} {stage.People} ({watch.ElapsedMilliseconds} ms)"; _plantsBad |= air > Math.Max(3, stage.People / 100) || road > 0 || (level > 0 && stage.People < 30);
+            crowd += $" with {stage.Photographers} cameras and {stage.Fires} flares and smokes"; _plantsBad |= stage.Fires * 1.5f > stage.Photographers || level > 0 && stage.Fires == 0;
             if (air + road > 0) crowd += $" [{air} not on the ground, {road} on the road]";
         }
         stage.BuildCrowd(before);

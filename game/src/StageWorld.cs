@@ -79,7 +79,7 @@ public partial class StageWorld(string id) : World
     /// <summary>Faces along the road, X to the right.</summary>
     Basis Along(int i) => Basis.LookingAt(new Vector3(Route.Dir[i].X, 0, Route.Dir[i].Y), Vector3.Up);
 
-    public override void _Process(double delta) { LightLamps(delta); ShowCrowd(); }
+    public override void _Process(double delta) { LightLamps(delta); ShowCrowd(); ShowFires((float)delta); }
 
     public override void _Ready()
     {

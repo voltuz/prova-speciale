@@ -8,8 +8,8 @@ namespace RallyGame;
 /// </summary>
 public partial class StageWorld
 {
-    /// <summary>Somebody in the landscape. Gone while they are awake and belong to RoadCrowd.</summary>
-    public sealed class Person { public Transform3D At; public int Model; public Vector4 Wear; public bool Gone, Runs, Left; internal float Shot = 999; }
+    /// <summary>Somebody in the landscape. Now is where they are while they move. Gone while they are awake and belong to RoadCrowd.</summary>
+    public sealed class Person { public Transform3D At, Now; public int Model; public Vector4 Wear; public bool Gone, Runs, Left; internal float Shot = 999; }
     People.Library _people = null!; readonly Dictionary<(int, int), List<Person>> _tiles = [], _near = []; const float TileSize = 32, CloseBy = 46, CrowdSeen = 330, NearCell = 4;
     public People.Library Faces => _people;
     MultiMesh?[] _full = [], _simple = []; float[][] _fullData = [], _simpleData = []; Vector3 _crowdFrom = Vector3.Inf; bool _crowdChanged;
@@ -17,13 +17,13 @@ public partial class StageWorld
     /// <summary>An empty landscape, for as many different people as there are.</summary>
     void ClearPeople()
     {
-        _tiles.Clear(); _near.Clear(); _photographers.Clear(); _people = RallyGame.People.Of(Coast || Greece, Greece); int kinds = _people.All.Length; _crowdChanged = true;
+        _tiles.Clear(); _near.Clear(); _photographers.Clear(); _fires.Clear(); _people = RallyGame.People.Of(Coast || Greece, Greece); int kinds = _people.All.Length; _crowdChanged = true;
         _full = new MultiMesh?[kinds]; _simple = new MultiMesh?[kinds]; _fullData = [.. Enumerable.Range(0, kinds).Select(_ => Array.Empty<float>())]; _simpleData = [.. Enumerable.Range(0, kinds).Select(_ => Array.Empty<float>())];
     }
 
     public Person AddPerson(Transform3D at, int model, int wear, bool runs = false)
     {
-        var p = new Person { At = at, Model = model, Wear = RallyGame.People.Wear(wear), Runs = runs }; Put(_tiles, TileSize); if (!runs) Put(_near, NearCell); Keep(p); return p;
+        var p = new Person { At = at, Model = model, Wear = RallyGame.People.Wear(wear), Runs = runs }; Put(_tiles, TileSize); if (!runs) Put(_near, NearCell); Keep(p); KeepFire(p); return p;
         void Put(Dictionary<(int, int), List<Person>> into, float size) { var key = (Mathf.FloorToInt(at.Origin.X / size), Mathf.FloorToInt(at.Origin.Z / size)); if (!into.TryGetValue(key, out var list)) into[key] = list = []; list.Add(p); }
     }
     /// <summary>Someone woke up or went back to sleep.</summary>
@@ -78,7 +78,7 @@ public partial class StageWorld
         var m = new MeshBuffer(); int k = 0;
         foreach (var pose in Enum.GetValues<Pose>()) for (int q = 0; q < 2 ; q++, k++) RallyGame.People.Build(m, new Transform3D(Basis.FromEuler(new(0, Mathf.Pi + 0.3f, 0)), new(k % 18 * 1.25f - 10.6f, k / 18 * 0.9f, -(k / 18) * 2.6f)), new Random(k * 31 + (summer ? 1000 : 5)), summer, pose);
         // In front of them those who carry something, running, cheering and standing.
-        k = 0; foreach (var pose in new[] { Pose.Child, Pose.Flag, Pose.Scarf, Pose.Reflex, Pose.Shoulder }) foreach (var act in new[] { RallyGame.People.Act.RunA, RallyGame.People.Act.Cheer, RallyGame.People.Act.Stand }) RallyGame.People.Build(m, new Transform3D(Basis.FromEuler(new(0, Mathf.Pi + 0.9f, 0)), new(k++ * 1.05f - 7.3f, -1.5f, 3.4f)), new Random((int)pose), summer, pose, act);
+        k = 0; foreach (var pose in new[] { Pose.Child, Pose.Flag, Pose.Scarf, Pose.Reflex, Pose.Flare }) foreach (var act in new[] { RallyGame.People.Act.RunA, RallyGame.People.Act.Cheer, RallyGame.People.Act.Stand }) RallyGame.People.Build(m, new Transform3D(Basis.FromEuler(new(0, Mathf.Pi + 0.9f, 0)), new(k++ * 1.05f - 7.3f, -1.5f, 3.4f)), new Random((int)pose), summer, pose, act);
         AddChild(new MeshInstance3D { Mesh = m.Mesh(Textures.Plain), Position = at });
     }
 }

@@ -51,7 +51,7 @@ public sealed class EngineSound
     readonly Bank[] _banks;
     readonly bool _turbo, _boxer, _small, _twin;
     readonly int _n;
-    readonly Intake[] _intakes;
+    readonly Intake[] _intakes; readonly Throat[] _throats = []; // the twin cam has throats instead
     readonly float[] _cycle, _gain, _weak;
     uint _seed = 12345;
     float _rpm = 1100, _throttle, _load, _speed, _slide, _cabin, _lift, _whineA, _whineB, _away, _behind;
@@ -90,7 +90,7 @@ public sealed class EngineSound
         {
             // Long separate pipes into one that ends under the door, and four open trumpets.
             _banks = [new Bank(sampleRate, [0.78f, 0.81f, 0.80f, 0.77f], 1.32f)];
-            for (int i = 0; i < _n; i++) { _intakes[i] = new Intake(sampleRate, 0.285f + 0.004f * i); _cycle[i] = fire[i]; }
+            _throats = [.. new[] { 0.300f, 0.288f, 0.292f, 0.306f }.Select((l, i) => new Throat(sampleRate, l, (uint)(7001 + 977 * i)))]; for (int i = 0; i < _n; i++) _cycle[i] = fire[i];
             return;
         }
         _banks = [new Bank(sampleRate, [0.70f, 0.74f, 0.79f], 1.05f), new Bank(sampleRate, [0.72f, 0.76f, 0.80f], 1.12f)];
@@ -153,13 +153,13 @@ public sealed class EngineSound
                 flow[c] = _boxer && c % 2 == 1 ? q * late : q;
                 // The intake stroke starts about a third of the way through the exhaust window.
                 float s = a - 210;
-                _intakes[c].Tick(s is > 0 and < 270 ? -MathF.Sin(MathF.PI * s / 270) * MathF.Sin(MathF.PI * s / 270) : 0, s is > 0 and < 270, 0.12f + 0.88f * _throttle);
+                if (_twin) _throats[c].Tick(a, rpm, power * _gain[c], _throttle, _growl); else _intakes[c].Tick(s is > 0 and < 270 ? -MathF.Sin(MathF.PI * s / 270) * MathF.Sin(MathF.PI * s / 270) : 0, s is > 0 and < 270, 0.12f + 0.88f * _throttle);
             }
 
             float exL, exR, airL, airR, blower = 0;
             if (_turbo) TurboEngine(flow, pop, slow, out exL, out exR, out airL, out airR, out blower);
             else if (_small) SmallFour(flow, pop, out exL, out exR, out airL, out airR);
-            else if (_twin) TwinCam(flow, pop, out exL, out exR, out airL, out airR);
+            else if (_twin) TwinCam(flow, pop, rpm, out exL, out exR, out airL, out airR);
             else
             {
                 exL = _banks[0].Tick(flow[..3], _cycle, 0, _popSide == 0 ? pop : 0); exR = _banks[1].Tick(flow[3..], _cycle, 3, _popSide == 1 ? pop : 0);
@@ -222,6 +222,7 @@ public sealed class EngineSound
 
             // Outside you hear the pipes; inside, the carburettors and gears behind your head, with the pipes muffled.
             float cut = 0.62f - 0.40f * _cabin, ex = 5.2f - 2.3f * _cabin, air = 2.8f + 3.4f * _cabin, near = 0.45f + 1.3f * _cabin;
+            if (_twin) { air = (3.95f + 0.55f * _cabin) * (1 - 0.42f * Math.Clamp((rpm - 5000) / 4000, 0, 1)); ex *= 1 - 0.10f * _cabin; } // its open trumpets are as loud as the exhaust, for bystanders too; toward the limiter the ear needs no more of them
             ex *= 1 + 0.35f * _behind; air *= 1 - 0.45f * _behind; // you hear a car's carburettors come and its exhausts go
             float common = (mech + whine) * near + blower * (0.60f + 0.50f * _cabin) + wind * (1 - 0.3f * _cabin) * (1 - 0.85f * _away) + (road + tyre) * (1 + 1.1f * _away) + bang;
             _lpL += (exL - _lpL) * cut; _lpR += (exR - _lpR) * cut;
@@ -247,16 +248,32 @@ public sealed class EngineSound
         airL = airR = (_plenum * 0.45f + _box2 * 0.55f) * (0.12f + 0.88f * _throttle);
     }
     float _box1, _box2;
+    /// <summary>How often the throttle was stabbed so far. For the tests.</summary>
+    public int Stabs { get; private set; }
+    float _calm, _growl, _stabAge = 9, _stabSize, _bay1, _bay2, _horn1, _horn2; bool _stabReady = true;
 
     /// <summary>
     /// A racing four with twin camshafts: the exhaust comes out on the left under the door, hard and hollow; on the right each cylinder gulps
     /// through a throat of its own, and nothing is between them and the ear. Wide open that howl is louder than the exhaust.
     /// </summary>
-    void TwinCam(Span<float> flow, float pop, out float exL, out float exR, out float airL, out float airR)
+    void TwinCam(Span<float> flow, float pop, float rpm, out float exL, out float exR, out float airL, out float airR)
     {
         float raw = _banks[0].Tick(flow, _cycle, 0, pop); exL = raw * 0.74f; _side += (exL - _side) * 0.40f; exR = _side * 0.70f + exL * 0.20f;
-        float draw = 0; foreach (var i in _intakes) draw += i.Out;
-        _plenum += (draw - _plenum) * 0.62f; airR = _plenum * (0.16f + 0.84f * _throttle) * 0.72f; airL = airR * 0.72f;
+        // The two in the middle sit on different carburettors, so the four never sound quite alike: that is the growl under the howl.
+        float draw = _throats[0].Out * 1.10f + _throats[1].Out * 0.90f + _throats[2].Out * 1.04f + _throats[3].Out * 0.96f;
+        _plenum += (draw - _plenum) * 0.80f;
+
+        // A stab at the throttle. On a recording from the engine bay of a twin cam with these trumpets it is a growl: every gulp a rough crack of its own, no two alike,
+        // some 15 ms apart, swelling over the first tenth of a second and cut off as the throttle shuts. The cracks are made in the throats; here is only how hard the
+        // foot came down. Whoever squeezes the throttle open hears the same throats, only calmer.
+        _calm += (_throttle - _calm) / (0.16f * _fs); float push = _throttle - _calm; _stabAge += 1 / _fs;
+        if (push < 0.10f) _stabReady = true; else if (_stabReady && push > 0.28f) { _stabReady = false; _stabAge = 0; _stabSize = 0; Stabs++; }
+        if (_stabAge < 0.09f) _stabSize = MathF.Max(_stabSize, push);
+        float t = _stabAge, swell = MathF.Min(1, t / 0.11f); _growl = t > 2.5f ? 0 : MathF.Min(1, _stabSize * 1.3f) * swell * (0.4f + 0.6f * swell) * (t < 0.25f ? 1 : MathF.Exp(-(t - 0.25f) / 0.35f));
+        // The trumpets ring along at one pitch whatever the revs, and so, lower, does the space around the engine.
+        float w1 = 2 * MathF.Sin(MathF.PI * 125 / _fs), w2 = 2 * MathF.Sin(MathF.PI * 428 / _fs), body = 0.12f + 1.1f * _growl;
+        _bay1 += w1 * _bay2; _bay2 += w1 * (draw - _bay1 - 0.45f * _bay2); _horn1 += w2 * _horn2; _horn2 += w2 * (draw - _horn1 - 0.35f * _horn2);
+        airR = (_plenum + (_bay2 * 2.6f + _horn2 * 0.9f) * body) * (1 + 0.35f * _growl * (1 - _cabin)); airL = airR * 0.78f;
     }
 
     /// <summary>
@@ -380,6 +397,51 @@ public sealed class EngineSound
             float heard = outside * 0.10f + (outside - _last) * 2.6f;
             _last = outside;
             return heard;
+        }
+    }
+
+    /// <summary>
+    /// One throat of a racing engine with a carburettor barrel to each cylinder and nothing in front of it, as on the Alfa twin cam. The valve opens while the
+    /// exhaust is still leaving, so each gulp starts with a hard, rough crack out of the trumpet, every time a little different in strength and colour: at low revs
+    /// one hears them one by one, and that is the growl; higher up they grow together into the howl. Then the piston pulls, the valve shuts on air that is still
+    /// rushing in, and the air itself roars in the narrowest place. All of it only as far as the throttle is open.
+    /// </summary>
+    sealed class Throat(float fs, float length, uint seed)
+    {
+        readonly Pipe _pipe = new((int)(length / 345 * fs)); uint _seed = seed; float _reflect, _last, _band1, _band2, _low, _gulp;
+        float _was, _age = 1, _hit, _w0 = 0.05f, _w1 = 0.1f, _w2 = 0.2f, _a1, _a2, _b1, _b2, _c1, _c2, _share; public float Out;
+        float Luck() { _seed ^= _seed << 13; _seed ^= _seed >> 17; _seed ^= _seed << 5; return _seed / 4294967296f; }
+        /// <param name="growl">How much of a stab at the throttle is in the air, 0 to 1.</param>
+        public void Tick(float a, float rpm, float power, float throttle, float growl)
+        {
+            const float Opens = 196, Lasts = 292; float s = a - Opens; bool open = s is > 0 and < Lasts; float suck = 0, kick = 0;
+            if (open)
+            {
+                float u = s / Lasts, shut = Math.Clamp((Lasts - s) / 16, 0, 1); suck = MathF.Sin(MathF.PI * MathF.Pow(u, 1.25f) * 0.93f) * shut * shut * (3 - 2 * shut);
+                float k = (s - 14) / 10; kick = MathF.Exp(-k * k) * (0.45f + 0.35f * power);
+            }
+            if (a >= Opens && _was < Opens)
+            {
+                // The next crack: how hard, and which of the throat's own tones it wakes.
+                float luck = Luck(); _hit = 0.30f + 1.25f * luck * luck; _age = 0; _share = 0.35f + 0.65f * Luck();
+                _w0 = 2 * MathF.Sin(MathF.PI * (350 + 120 * Luck()) / fs); _w1 = 2 * MathF.Sin(MathF.PI * (680 + 480 * Luck()) / fs); _w2 = 2 * MathF.Sin(MathF.PI * (1550 + 1250 * Luck()) / fs);
+            }
+            _was = a; _age += 1 / fs;
+            // A butterfly lets most through long before it is fully open, but it is what stands between the engine and the ear.
+            float way = MathF.Pow(throttle, 1.15f), come = 0.35f + 0.65f * MathF.Max(Math.Clamp((rpm - 2500) / 4000, 0, 1), growl); // on race cams it only wakes up in the middle, or when stabbed
+            _gulp += (suck - _gulp) * 0.05f; float white = Luck() * 2 - 1;
+            float w = 2 * MathF.Sin(MathF.PI * (1050 + 90 * rpm / 1000) / fs); _band1 += w * _band2; _band2 += w * (white - _band1 - 0.9f * _band2); // the throat's own hiss, higher the faster it flows
+            float flow = (kick * 0.55f - suck) * (0.07f + 0.93f * way) * come, arriving = _pipe.FarEndSteepened(5); _reflect += (arriving - _reflect) * 0.24f;
+            float back = -0.84f * _reflect * (0.35f + 0.65f * throttle), outside = arriving - back;
+            _pipe.Push(flow * 0.40f + _pipe.AtNearEnd * (open ? 0.52f : 0.93f), back);
+            float roar = _band2 * _gulp * _gulp * way * (0.25f + 0.75f * rpm / 8000);
+
+            float apart = 1 - 0.80f * Math.Clamp((rpm - 3000) / 4000, 0, 1), rough = way * apart * (0.22f + 0.78f * growl) * _hit; // high up there is no time for one to end before the next
+            float burst = _age > 0.03f ? 0 : rough * (MathF.Exp(-_age / 0.0011f) * 0.75f + white * MathF.Exp(-_age / 0.0042f) * 1.0f);
+            _a1 += _w1 * _a2; _a2 += _w1 * (burst - _a1 - 0.17f * _a2); _b1 += _w2 * _b2; _b2 += _w2 * (burst - _b1 - 0.24f * _b2); _c1 += _w0 * _c2; _c2 += _w0 * (burst - _c1 - 0.15f * _c2);
+            float crack = _c2 * 0.62f + _a2 * (1.15f - _share * 0.5f) + _b2 * _share * 1.35f; // deep in the throat, then its mouth, then the edge
+
+            float heard = outside * 0.10f + (outside - _last) * 2.3f; _last = outside; _low += (heard - _low) * 0.72f; Out = _low + roar * 0.055f + crack * 0.13f;
         }
     }
 

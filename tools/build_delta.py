@@ -72,7 +72,8 @@ def body():
     # --- Cabin sides: black window frames up to the gutter, three windows, the vents behind them ---
     frame = [(.470, .860)] + [(z, K.drip(z)[1] + .02) for z, _ in K.PILLAR] + [(z, y + .02) for z, (_, y) in K.RAIL[:-2]] + [(2.185, 1.36), (2.172, 1.297), (2.250, 1.199), (2.336, 1.092), (2.423, .980), (2.466, .930), (2.462, .860)]
     gutter = [(z, y - .012) for z, (_, y) in K.PILLAR[4:] + K.RAIL] ; gutter = gutter + [(2.39, 1.33)] + [(z, y + .03) for z, y in gutter[::-1]]
-    glass_f = rounded([(.560, .906), (.619, .975), (.693, 1.047), (.785, 1.132), (.877, 1.208), (.950, 1.258), (.985, 1.274), (1.148, 1.286), (1.327, 1.291), (1.468, 1.292), (1.457, .926)], [.005, 0, 0, 0, 0, 0, 0, 0, 0, .012, .008])
+    # The corner in front of the glass is a black plate, and the mirror stands on it (reference/delta/cabin/03.webp).
+    glass_f = rounded([(.738, .910), (.738, 1.0885), (.785, 1.132), (.877, 1.208), (.950, 1.258), (.985, 1.274), (1.148, 1.286), (1.327, 1.291), (1.468, 1.292), (1.457, .926)], [.005, .004, 0, 0, 0, 0, 0, 0, .012, .008])
     glass_r = rounded([(1.573, 1.291), (2.084, 1.276), (2.112, 1.139), (2.122, .938), (1.561, .934)], [.012, .01, 0, .008, .008])
     quarter = rounded([(2.138, 1.277), (2.166, 1.272), (2.248, 1.166), (2.335, 1.056), (2.404, .952), (2.396, .942), (2.156, .941), (2.147, 1.137)], [.004, .004, 0, 0, .004, .004, .008, 0])
     post = [(1.503, .915), (1.516, 1.10), (1.521, 1.33)]
@@ -217,10 +218,13 @@ def body():
     both(m, "well", [r(0, 1.0), r(.215, 1.0), (.215, 1.393, 1.0), (0, 1.397, 1.0)], lambda p: (p[0], p[1], 2)); both(m, "black", [r(.215, 1.0), r(.222, 1.10), r(.226, 1.235), (.226, 1.393, 1.235), (.222, 1.392, 1.10), (.215, 1.393, 1.0)], lambda p: (0, p[1], p[2])); both(m, "white", [r(0, 1.235), r(.236, 1.235), (.236, 1.394, 1.235), (0, 1.398, 1.235)], lambda p: (p[0], p[1], 0))
     y = K.roof_y(0, 1.72); m.tube("metal", (0, y - .002, 1.72), (0, y + .016, 1.72), .018, .012, 8, cap="metal"); m.tube("metal", (0, y + .014, 1.72), (0, y + .030, 1.726), .008, .006, 6); m.tube("metal", (0, y + .03, 1.726), (0, y + .29, 1.90), .0035, .002, 5)
 
-    # --- Mirrors: white pods in the corner of the front window ---
+    # --- Mirrors: white pods in the corner of the front window, each on a black foot that grows out of the plate there ---
     root = [(.735, .910), (.722, .965), (.712, .985)]; off = lambda x, y, z: max(x, K.cabin_x(z, y) + .007); tail_ = [(off(0, .930, .728) - .010, .930), (off(0, 1.046, .728) - .010, 1.046), (.752, 1.044), (.790, .985), (.796, .930)]; nose_ = (off(0, .914, .540) + .004, .914, .540)
     c = [(x + .010, y, .728) for x, y in tail_]; pod = lambda p: (.73, .97, .68)
     for a, b in zip(c, c[1:] + c[:1]): both(m, "white", [a, b, nose_], pod, None)
+    foot = lambda d, corners: [(K.cabin_x(z, y) + d if d < .01 else max(d, K.cabin_x(z, y) + .012), y, z) for z, y in corners]; near_, far_ = foot(.0004, ((.590, .914), (.727, .914), (.727, 1.030), (.668, 1.004))), foot(.752, ((.628, .936), (.7265, .936), (.7265, 1.008), (.674, .996)))
+    for i in range(4): both(m, "black", [near_[i], near_[(i + 1) % 4], far_[(i + 1) % 4], far_[i]], lambda p: (.73, .97, .67))
+    both(m, "black", far_, lambda p: (0, p[1], p[2]))
     both(m, "black", c, lambda p: (p[0], p[1], 0)); mx, my = sum(p[0] for p in c) / 5, sum(p[1] for p in c) / 5; both(m, "mirror", [(mx + (p[0] - mx) * .84, my + (p[1] - my) * .84, .7295) for p in c], lambda p: (p[0], p[1], 0))
 
     # --- Sill skirts ---

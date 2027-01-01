@@ -42,4 +42,7 @@ for x in (256, 384): dial(x, 256, 128, 0, 60, 5, 3, 90, -270 + .01, [], 19, ring
 # Labels, stitched seat cloth badge
 for i, s in enumerate(("LUCI", "POMPA 1", "POMPA 2", "TERGI", "VENT", "FARI", "CLACSON", "AVVIAM.")):
     x, y = (i % 4) * 64, 384 + (i // 4) * 24; d.rectangle([x * SS, y * SS, (x + 62) * SS, (y + 20) * SS], outline=INK, width=SS); text(x + 31, y + 10, s, 12)
+# The name on the steering wheel, yellow on the black of the spoke: wide, heavy letters
+d.rectangle([0, 436 * SS, 164 * SS, 474 * SS], fill=(0x4B, 0x4A, 0x49)); word = Image.new("L", (400, 140), 0); w = ImageDraw.Draw(word); w.text((10, 100), "momo", font=ImageFont.truetype(os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts", "ariblk.ttf"), 90), fill=255, anchor="ls")
+word = word.crop(word.getbbox()).resize((148 * SS, 24 * SS)); img.paste((250, 196, 30), (6 * SS, 443 * SS), word)
 img.resize((N, N), Image.LANCZOS).save(os.path.join(ROOT, "game", "models", "dials.png")); print("PAINTED dials")
