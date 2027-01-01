@@ -70,6 +70,14 @@ public static class SlideBench
         return new((float)good / n, sum / n, spun, snaps);
     }
 
+    /// <summary>Stick full to one side, then the handbrake for 0.7 s, with the foot brake as far down as given. The greatest slide, degrees, tail out.</summary>
+    public static float Hand(CarSpec spec, Surface s, float kmh, float brake, float abs, int side = 1, float help = 0.3f)
+    {
+        var r = new Rig(spec, FuncGround.Flat(s), kmh / 3.6f); r.Car.Assists.Abs = abs; r.Car.RequestGear(kmh < 60 ? 2 : 3); r.Run(0.4f, _ => new CarInput { Throttle = 0.25f }); var f = new SteeringFilter { Help = help }; float from = r.Time, most = 0;
+        r.Run(1.5f, q => { float t = q.Time - from; bool on = t is > 0.25f and < 0.95f; if (q.Speed > 3) most = MathF.Max(most, -Deg(q.Car.SlipAngle) * side); return new CarInput { Throttle = on ? 0 : 0.3f, Brake = on ? brake : 0, Handbrake = on ? 1 : 0, Steer = f.Update(Rig.Dt, side, false, q.Car) }; });
+        return most;
+    }
+
     public enum Turn { Steady, Lift, Brake, Power, Flick }
     /// <summary>Turning in at speed: how far the tail comes out with the stick held for 1.2 s, and whether a driver who then steers against it, a sixth of a second late, still catches it.</summary>
     public static (float most, bool lost) Fast(CarSpec spec, Surface s, float speed, float stick, Turn how, float help = 0.3f)

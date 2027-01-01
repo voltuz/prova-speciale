@@ -84,6 +84,18 @@ public partial class StageTour(StageWorld world, CarCamera camera, PlayerCar car
             }
             GetTree().Quit(); return;
         }
+        if (args.Contains("--walls"))
+        {
+            // Walls, rails and bridges at these places close up: from the driver's height before and behind, from outside over the top, and from above.
+            hud.Visible = false; car.Teleport(world.PoseAt(r.Count / 2)); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); car.Visible = false;
+            foreach (float m in places) foreach (int s in new[] { -1, 1 })
+            {
+                int i = r.IndexAt(m); var d = new Vector3(r.Dir[i].X, 0, r.Dir[i].Y); var o = new Vector3(-d.Z, 0, d.X) * s; var p = new Vector3(r.Pos[i].X, r.Pos[i].Y, r.Pos[i].Z) + o * (r.Width[i] / 2 + 0.5f) + Vector3.Up * 0.5f; string name = $"wall{m:0000}{(s < 0 ? "L" : "R")}";
+                camera.Fov = 58;
+                foreach (var (tag, from) in new[] { ("before", p - d * 7 - o * 2 + Vector3.Up * 0.8f), ("behind", p + d * 7 - o * 2 + Vector3.Up * 0.8f), ("outside", p - d * 4 + o * 4 + Vector3.Up * 2.2f), ("above", p - d * 2 - o * 3 + Vector3.Up * 9) }) { camera.LookAtFromPosition(from, p, Vector3.Up); await Shot($"{name}_{tag}"); }
+            }
+            GetTree().Quit(); return;
+        }
         foreach (float m in places)
         {
             int i = r.IndexAt(m); var d = new Vector3(r.Dir[i].X, 0, r.Dir[i].Y);

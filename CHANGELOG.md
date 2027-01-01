@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.31.1 (2027-01-01)
+- **Handbrake with the brake pedal:** pulling the handbrake while braking hard into a bend now slides the car about as far as the handbrake alone, in every car on both surfaces. Before, the braked front wheels had no grip left to turn the nose in. It needs ABS; with ABS off, full braking locks the front wheels, and the car goes straight on.
+- **No more riding on guard rails:** a car that came to the end of a rail, wall or bridge half beside the road could hang over it and slide along on top. Now the whole car stays on one side, also when it hops or leans against a wall.
+- **Bridges are solid from end to end.** The last two metres of each parapet could be seen but not hit.
+- **Walls look solid too:** the ends of parapets were open, so they looked as thin as paper. They are closed now, and grey splinters beside the bridges are gone.
+- **Every wall and rail ends properly:** it curves away from the road and sinks into the ground, as real ones do, and short gaps between two walls are closed. So no blunt end stands beside the road any more.
+- What you see and what you hit now come from the same description, and a new check compares the two along every metre of all five stages.
+
 ## 0.31.0 (2027-01-01)
 - **Slides are much easier, in all five cars**, and it is the physics that changed: the rear tyres let go gently now. Before, a wheel that spun or locked lost nearly all its grip sideways at once, so the tail whipped round and then snapped back.
 - **Full power in a bend** makes the car slide and stay there, where the Stratos and the Alfa used to spin on gravel. **The handbrake** swings the tail out by about 30 to 50 degrees and no longer throws the car round.

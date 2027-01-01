@@ -301,7 +301,7 @@ public partial class StageWorld
                     if (Land.Edge(i, s) == "wall" && off < 1.8f) continue;
                     var at = Foot(i, side); var c = Route.Pos[i]; at.X += (R() - 0.5f) * 1.6f; at.Z += (R() - 0.5f) * 1.6f;
                     if (Steep(at) || Wet(GroundHeight(at.X, at.Z))) continue;
-                    var t = Stand(at with { Y = GroundHeight(at.X, at.Z) - 0.03f }, R() * 6, 0.6f + 0.7f * R()); float kind = R();
+                    var t = Stand(at with { Y = GroundHeight(at.X, at.Z) - 0.03f }, R() * 6, 0.6f + 0.7f * R()); float kind = R(); if (EndOfWall(at)) continue;
                     if (Coast) { if (kind < 0.05f && off > 2.2f) agaves.Add(t); else if (kind < (look is "inland" or "harbour" ? 0.10f : 0.07f) && off > 2) oleanders.Add(t); else tufts.Add(t); continue; }
                     if (look is "forest" or "chestnut" ? kind < 0.55f : kind < 0.08f) ferns.Add(t); else if (look is "meadow" or "pasture" && kind > 0.84f) flowers.Add(t); else tufts.Add(t);
                 }

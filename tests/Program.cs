@@ -227,6 +227,15 @@ if (args.Contains("--slides"))
     return 0;
 }
 
+if (args.Contains("--hand"))
+{
+    // The slide that the handbrake makes with the stick full to one side: alone, and with half and full foot brake at every level of the ABS.
+    Console.WriteLine("greatest slide in degrees: handbrake alone > with half, full brake");
+    foreach (var s in new[] { Surface.Tarmac, Surface.Gravel }) foreach (var (name, car) in new[] { ("Stratos", g4), ("GTA", gta), ("Delta", delta), ("Impreza", impreza), ("Peugeot", peugeot) }) foreach (float kmh in new[] { 50f, 70, 90, 110 })
+        Console.WriteLine(FormattableString.Invariant($"{name,-8}{s,-7}{kmh,4} km/h | {string.Join(" | ", new[] { ("ABS off", 0f), ("low", 1 / 3f), ("medium", 2 / 3f), ("full", 1) }.Select(a => $"{a.Item1} {string.Join(" > ", new[] { 0, 0.5f, 1 }.Select(b => $"{SlideBench.Hand(G4(s, car), s, kmh, b, a.Item2),2:F0}"))}"))}"));
+    return 0;
+}
+
 if (args.Contains("--geometry"))
 {
     // What the pivots in the car file make of the wheels: over the travel, then over the steering.
@@ -531,6 +540,23 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
             ok &= a.begin > 0.45f && a.thumb > least && b.thumb > least && a.spins + b.spins == 0;
             text.Add($"{name} {100 * a.begin:F0}% of the tricks work, held {100 * a.thumb:F0}% of the time, {100 * b.thumb:F0}% without help, {a.spins + b.spins} spins");
         }
+        return (ok, string.Join("; ", text));
+    }),
+    ("handbrake and full brake together slide the car about as far as the handbrake alone: every car, both surfaces, 50 to 110 km/h, to either side, with the ABS at medium and full", () =>
+    {
+        bool ok = true; var text = new List<string>();
+        foreach (var (name, car) in new[] { ("Stratos", g4), ("GTA", gta), ("Delta", delta), ("Impreza", impreza), ("Peugeot", peugeot) })
+            foreach (var s in new[] { Surface.Tarmac, Surface.Gravel })
+            {
+                float least = 9, most = 0, widest = 0, uneven = 0;
+                foreach (float kmh in new[] { 50f, 70, 90, 110 }) foreach (float abs in new[] { 2 / 3f, 1 }) foreach (float brake in new[] { 0.5f, 1 })
+                {
+                    float alone = SlideBench.Hand(G4(s, car), s, kmh, 0, abs), both = SlideBench.Hand(G4(s, car), s, kmh, brake, abs), other = SlideBench.Hand(G4(s, car), s, kmh, brake, abs, -1);
+                    least = MathF.Min(least, both / alone); most = MathF.Max(most, both / alone); widest = MathF.Max(widest, MathF.Max(both, other)); uneven = MathF.Max(uneven, MathF.Abs(both - other));
+                }
+                ok &= least > 0.7f && most < 1.6f && widest < 82 && uneven < (car == gta ? 12 : 3); // a live axle is not the same to both sides
+                text.Add($"{name} {s} {100 * least:F0} to {100 * most:F0}%, {widest:F0} deg at most, left and right {uneven:F0} deg apart");
+            }
         return (ok, string.Join("; ", text));
     }),
     ("fast bends on tarmac stay calm: at 110 to 170 km/h neither power, lifting off nor the brake throws the tail out, whatever the stick does", () =>
@@ -1150,6 +1176,32 @@ var tests = new (string name, Func<(bool ok, string info)> run)[]
                 }
             }
         return (bad == 0 && hits > 10, $"{hits} hits from 6 to 29 degrees, at least {least:P0} of the speed kept, thrown back at {off:F1} m/s at most, turned {turned * 57.3f:F0} deg at most, {bad} bad{where}");
+    })),
+    ("no wall simply stops: every end leads away from the road into the ground, and no car hangs over one, wherever its middle is", () => EachStage(name =>
+    {
+        var r = Stage(name); var land = new StageLand(r); var walls = new Barriers(r, land.Edge, land.RoadHeight); var outline = Barriers.Outline(1.72f, 3.85f, 0.09f, -0.26f); int ends = 0, blunt = 0, steps = 0, tries = 0, astride = 0; string where = "";
+        foreach (int s in new[] { -1, 1 })
+            for (int i = 8; i < r.Count - 9; i++)
+            {
+                var here = walls.At(i, s); if (here is { } h && walls.At(i + 1, s) is { } n && MathF.Abs(h.Off1 - n.Off) > 0.001f) steps++; // no step in the face
+                foreach (int way in new[] { 1, -1 })
+                {
+                    if (here == null || walls.At(i - way, s) != null) continue; ends++; var tip = way > 0 ? (here.Value.Off, here.Value.Up) : (here.Value.Off1, here.Value.Up1); if (tip.Item1 < 2.3f || tip.Item2 > 0) { blunt++; if (where == "") where = $", first at {r.At(i):F0} m on side {s}"; }
+                    // A body coasting along the road toward the tip, its middle at various places beside it: after 0.5 s all of it is on one side.
+                    foreach (float off in new[] { -0.8f, -0.4f, 0, 0.4f, 0.8f })
+                    {
+                        const float Dt = 1 / 240f; int from = way > 0 ? i - 2 : i + 3; var d = r.Dir[from] * way; float side = s * (r.Width[from] / 2 + tip.Item1 + off); var b = new BodyState { Position = new(r.Pos[from].X - r.Dir[from].Y * side, r.Pos[from].Y + 0.5f, r.Pos[from].Z + r.Dir[from].X * side), Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-d.X, -d.Y)), Velocity = new(d.X * 18, 0, d.Y * 18) }; walls.Forget(); int k = from; bool over = false;
+                        for (float t = 0; t < 0.9f; t += Dt)
+                        {
+                            b.Position += walls.Resolve(ref b, outline, 1200, 1800, Dt); b.Position += b.Velocity * Dt; b.Rotation = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.UnitY, b.AngularVelocity.Y * Dt) * b.Rotation); k = r.Nearest(b.Position.X, b.Position.Z, k); b.Position.Y = r.Pos[k].Y + 0.5f;
+                            if (t < 0.7f) continue; int left = 0, right = 0; foreach (var q in outline) { var p = b.Position + Vector3.Transform(q, b.Rotation); int j = r.Nearest(p.X, p.Z, k); float ahead = (p.X - r.Pos[j].X) * r.Dir[j].X + (p.Z - r.Pos[j].Z) * r.Dir[j].Y; if (ahead < 0) j--; if (walls.At(j, s) is not { } w || w.Up < 0.3f || w.Up1 < 0.3f) continue; float beyond = s * r.Side(j, p.X, p.Z) - r.Width[j] / 2 - (w.Off + w.Off1) / 2; if (beyond < -0.2f) left++; else if (beyond > Barriers.Size(w.Kind).Thick + 0.2f) right++; }
+                            over |= left > 0 && right > 0;
+                        }
+                        tries++; if (over) { astride++; if (where == "") where = $", first astride at {r.At(i):F0} m on side {s}, {off:F1} m beside the tip"; }
+                    }
+                }
+            }
+        return (ends > 4 && blunt == 0 && steps == 0 && astride == 0, $"{ends} ends, {blunt} blunt, {steps} steps; {tries} cars sent at them, {astride} hang over{where}");
     })),
     ("the noise of speed grows with it, leaves the engine alone in town, and can be turned off", () =>
     {

@@ -51,6 +51,8 @@ game delta2 60 --check --car delta --track passo_del_falco
 game walls 90 --check-walls --track colle_della_ronda
 game walls2 90 --check-walls --track costa_dei_corvi --car delta
 game walls3 90 --check-walls --track aetorachi --car 106
+game walls4 90 --check-walls --track passo_del_falco --car impreza
+game walls5 90 --check-walls --track xeropetra --car gta
 game switch 60 --check-switch
 game ghost 60 --check-ghost --track passo_del_falco
 game lap 60 --check --trace

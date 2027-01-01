@@ -88,6 +88,8 @@ public sealed class Vehicle
     const float Gravity = 9.81f;
     const float TyreSideStiffness = 160000; // N/m, typical of a low, wide tyre
     const float SteerDamping = 25;          // Nm for each rad/s of the front wheels
+    const float HandRoom = 0.68f;           // share of the front brakes that the ABS gives up for steering while the driver turns on the handbrake [G]
+    const float HandFoot = 0.55f;           // how much further the rear tyres let go on the handbrake with the foot brake pressed as well [G]
     const float TwistLimit = 0.07f;         // rad of steering until a standing tyre slides round
 
     public readonly CarSpec Spec;
@@ -129,7 +131,7 @@ public sealed class Vehicle
     float _axleTorque; // what the propeller shaft made of the engine at the rear wheels, Nm, mean of the last step
     readonly Suspension _front, _rear;
     float _steer, _steerThen = float.NaN, _steerSpeed, _kick;
-    float _shiftTimer, _shiftCooldown, _reverseTimer, _overRevTimer, _roadSpeed, _limiterTimer, _tractionGain = 1, _stabilityGain = 1, _handbrake;
+    float _shiftTimer, _shiftCooldown, _reverseTimer, _overRevTimer, _roadSpeed, _limiterTimer, _tractionGain = 1, _stabilityGain = 1, _handbrake, _foot;
     int _nextGear = 1;
     // For the automatic gearbox: grip of the driven wheels in N, how steep it goes up, and the speeds below and above which it may take the last change back.
     float _grip, _climb, _floor = 99, _ceiling;
@@ -647,6 +649,9 @@ public sealed class Vehicle
         if (Spec.HandbrakeCurve != 1) pull = MathF.Pow(pull, Spec.HandbrakeCurve);
         _handbrake = Spec.HandbrakeLag > 0 ? _handbrake + (pull - _handbrake) * (1 - MathF.Exp(-dt / Spec.HandbrakeLag)) : pull;
 
+        // Full brake and handbrake together, into a bend: braked front wheels have no grip left to turn the nose in, and the slide that the handbrake asks for would
+        // not come. So the ABS, if there is any, leaves them room to steer.
+        _foot = input.Brake; float room = 1 - HandRoom * Smooth(_handbrake * 2) * Smooth(MathF.Abs(input.Steer) / 0.12f) * MathF.Min(1, Assists.Abs * 2.4f);
         float brakes = Spec.BrakeFront + Spec.BrakeRear;
         float share = Math.Clamp(Spec.BrakeFront / brakes + Assists.BrakeShift, 0.2f, 0.9f);
 
@@ -700,7 +705,7 @@ public sealed class Vehicle
 
             foreach (var w in Wheels)
             {
-                float tb = input.Brake * brakes * (w.Front ? share : 1 - share) * w.AbsGain;
+                float tb = input.Brake * brakes * (w.Front ? share * room : 1 - share) * w.AbsGain;
                 if (!w.Front) tb += _handbrake * Spec.Handbrake;
                 float dw = tb / iw * h, before = w.Omega;
                 w.Omega = MathF.Abs(w.Omega) <= dw ? 0 : w.Omega - MathF.Sign(w.Omega) * dw;
@@ -753,8 +758,8 @@ public sealed class Vehicle
         w.ForceX += f * x;
         // Strictly, a wheel that spins or locks holds next to nothing sideways, and the tail whips round. Here that loss ends at a certain slip under power and on the
         // handbrake (not on the foot brake, whose balance would mean nothing then), and sliding sideways the rear tyres hold on a little more, as they do where they
-        // dig into gravel. So slides come gently and wait for the driver. See SlideGrip.
-        float along = MathF.Min(MathF.Abs(x), x * w.Vx > 0 ? Spec.SlideGrip[0] : !w.Front && _handbrake > 0.05f ? Spec.SlideGrip[1] : 99), away = MathF.Sqrt(along * along + y * y), rest = p.Slide + (w.Front ? 0 : Spec.SlideGrip[2]), hill = 2 / (1 + away * away);
+        // dig into gravel. With the foot brake on top of the handbrake they let go a little further. So slides come gently and wait for the driver. See SlideGrip.
+        float along = MathF.Min(MathF.Abs(x), x * w.Vx > 0 ? Spec.SlideGrip[0] : !w.Front && _handbrake > 0.05f ? MathF.Max(Spec.SlideGrip[1], MathF.Min(Spec.SlideGrip[1] + HandFoot * _foot, 1 + 0.38f * (1 - firm))) : 99), away = MathF.Sqrt(along * along + y * y), rest = p.Slide + (w.Front ? 0 : Spec.SlideGrip[2]), hill = 2 / (1 + away * away);
         w.ForceY += mu * w.Load * (away <= 1 ? hill : (rest + (1 - rest) * hill * away) / away) * y;
         w.SlipX = x;
         w.SlipY = y;

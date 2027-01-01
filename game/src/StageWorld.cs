@@ -152,23 +152,24 @@ public partial class StageWorld(string id) : World
     (Dictionary<string, MeshBuffer>, float[]) LandChunk(Vector2 at, float cell)
     {
         int n = (int)(Chunk / cell) + 1;
-        var h = new float[n * n]; var look = new string[n * n];
+        var h = new float[n * n]; var look = new string[n * n]; var ducks = new bool[n * n];
         for (int r = 0; r < n; r++)
             for (int c = 0; c < n; c++)
             {
                 float x = at.X + c * cell, z = at.Y + r * cell;
                 h[r * n + c] = Corner(x, z);
-                var (near, away) = Land.Nearest(x, z); string here = Route.Piece[near].Look;
+                var (near, away) = Land.Nearest(x, z); ducks[r * n + c] = Ducks(near, away); string here = Route.Piece[near].Look;
                 // Red earth lies in patches and bands between pale rock, never over a whole mountain.
                 if (Greece && here is "mine" or "olive") { float patch = StageLand.Noise(x / 85 + 5, z / 60 + 5); if (here == "mine" ? away > 26 + 60 * patch && patch < 0.70f : away > 60 + 110 * patch) here = Land.HasSea ? "scrub" : "bare"; }
                 look[r * n + c] = GroundTexture(here);
             }
         var parts = new Dictionary<string, MeshBuffer>();
         Vector3 V(int c, int r) => new(at.X + c * cell, h[r * n + c], at.Y + r * cell);
-        void Face(Vector3 a, Vector3 b, Vector3 c, string ground)
+        void Face((int c, int r) ca, (int c, int r) cb, (int c, int r) cc, string ground)
         {
+            Vector3 a = V(ca.c, ca.r), b = V(cb.c, cb.r), c = V(cc.c, cc.r);
             Vector3 nrm = (c - a).Cross(b - a).Normalized(); if (nrm.Y < 0) nrm = -nrm;
-            bool steep = nrm.Y < 0.72f; string name = steep ? Greece ? RockFor(ground) : RockTexture : Land.HasSea && Mathf.Min(a.Y, Mathf.Min(b.Y, c.Y)) < Land.Sea + 1.6f ? "sand" : ground;
+            bool D((int c, int r) q) => ducks[q.r * n + q.c]; bool steep = nrm.Y < 0.72f && D(ca) == D(cb) && D(cb) == D(cc); string name = steep ? Greece ? RockFor(ground) : RockTexture : Land.HasSea && Mathf.Min(a.Y, Mathf.Min(b.Y, c.Y)) < Land.Sea + 1.6f ? "sand" : ground;
             float shade = 0.86f + 0.24f * StageLand.Noise(a.X / 21, a.Z / 21);
             if (!parts.TryGetValue(name, out var m)) parts[name] = m = new MeshBuffer();
             Vector2 U(Vector3 v) => steep ? (Mathf.Abs(nrm.X) > Mathf.Abs(nrm.Z) ? new(v.Z / 7, -v.Y / 7) : new(v.X / 7, -v.Y / 7)) : new(v.X / 6, v.Z / 6);
@@ -178,8 +179,8 @@ public partial class StageWorld(string id) : World
             for (int c = 0; c + 1 < n; c++)
             {
                 string g = look[r * n + c];
-                if ((r + c) % 2 == 0) { Face(V(c, r), V(c + 1, r), V(c, r + 1), g); Face(V(c + 1, r), V(c + 1, r + 1), V(c, r + 1), g); }
-                else { Face(V(c, r), V(c + 1, r), V(c + 1, r + 1), g); Face(V(c, r), V(c + 1, r + 1), V(c, r + 1), g); }
+                if ((r + c) % 2 == 0) { Face((c, r), (c + 1, r), (c, r + 1), g); Face((c + 1, r), (c + 1, r + 1), (c, r + 1), g); }
+                else { Face((c, r), (c + 1, r), (c + 1, r + 1), g); Face((c, r), (c + 1, r + 1), (c, r + 1), g); } // where the land ducks under the strip it isn't rock, only out of sight
             }
         // Skirts hide the seams between fine and coarse chunks.
         var skirt = parts.TryGetValue(look[0], out var sm) ? sm : parts[look[0]] = new MeshBuffer();
@@ -257,11 +258,12 @@ public partial class StageWorld(string id) : World
     readonly System.Collections.Concurrent.ConcurrentDictionary<(int, int), float> _corners = new();
     Vector2 _origin;
 
+    bool Ducks(int i, float d) => Route.Bridge[i] == 0 && d < Half(i) + StageLand.Strip - Near * 1.42f;
     /// <summary>A corner of the land mesh. Under the road strip, which has its own finer surface, the land ducks away.</summary>
     float Corner(float x, float z)
     {
         var (i, d) = Land.Nearest(x, z); float y = Land.Height(x, z, i, d);
-        return Route.Bridge[i] == 0 && d < Half(i) + StageLand.Strip - Near * 1.42f ? y - 3 : y;
+        return Ducks(i, d) ? y - 3 : y;
     }
 
     public Vector3 OnGround(int i, float side) => Foot(i, side);
@@ -343,56 +345,70 @@ public partial class StageWorld(string id) : World
 
     // --- Guard rails, stone walls, kerb stones ---
 
+    /// <summary>What is seen of a barrier is what rays hit, triangle for triangle. The car meets Walls instead, which is made from the same description.</summary>
+    void SolidForRays(params Vector3[][] faces)
+    {
+        var all = faces.SelectMany(f => f).ToArray(); if (all.Length == 0) return;
+        var body = new StaticBody3D { CollisionLayer = WallLayer, CollisionMask = 0 }; body.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = all, BackfaceCollision = true } }); AddChild(body);
+    }
+
     void BuildEdges()
     {
-        var metal = new MeshBuffer(); var stone = new MeshBuffer(); var posts = new List<Transform3D>(); var blocks = new List<Transform3D>();
-        var solid = new StaticBody3D { CollisionLayer = WallLayer, CollisionMask = 0 }; // the car meets Walls instead
-        Color steel = new("c6cbd0"), shadow = new("8f979f");
-        void Barrier(int i, int j, float side, float height, float thick)
-        {
-            Vector3 a = P(i, side), b = P(j, side * Half(j) / Half(i)); Vector3 mid = (a + b) / 2, dir = b - a;
-            solid.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(thick, height, dir.Length() + 0.3f) }, Transform = new Transform3D(Basis.LookingAt(dir, Vector3.Up), mid + Vector3.Up * height / 2) });
-        }
+        var metal = new MeshBuffer(); var stone = new MeshBuffer(); var posts = new List<Transform3D>(); var blocks = new List<Transform3D>(); var kerbs = new MeshBuffer();
+        Color steel = new("c6cbd0"), shadow = new("8f979f"), bright = new(1.12f, 1.12f, 1.1f);
         for (int s = -1; s <= 1; s += 2)
-            for (int i = 0; i + 2 < Route.Count; i++)
+            for (int i = 0; i + 1 < Route.Count; i++)
             {
-                string kind = Land.Edge(i, s), next = Land.Edge(i + 1, s); Vector3 o = Out(i, s);
-                if (kind == "rail" && next == "rail")
+                if (_walls!.At(i, s) is not { } it || it.Kind == "bridge" && !it.End) continue; // the parapet belongs to its bridge
+                Vector3 o = Out(i, s), ahead = new(Route.Dir[i].X, 0, Route.Dir[i].Y); var (_, thick, high) = Barriers.Size(it.Kind); float w = Half(i) + it.Off, w1 = Half(i + 1) + it.Off1;
+                if (it.Kind == "rail")
                 {
-                    float w = Half(i) + 0.65f, w1 = Half(i + 1) + 0.65f;
+                    // At its ends the beam comes down and leads into the ground, as the real ones do, so that it follows the ground there and not the road.
+                    float Sunk(int j, float ww, float up) { if (!it.End) return 0; var foot = P(j, s * ww); return Mathf.Max(0, foot.Y - GroundHeight(foot.X, foot.Z)) * (1 - up) * 1.2f; }
+                    float d0 = Sunk(i, w, it.Up), d1 = Sunk(i + 1, w1, it.Up1);
                     // W-shaped beam: two ridges with a groove.
-                    float[] y = [0.42f, 0.50f, 0.57f, 0.64f, 0.74f], x = [0, -0.06f, 0.02f, -0.06f, 0];
+                    float[] y = [0.42f, 0.50f, 0.57f, 0.64f, 0.74f], x = [0.06f, 0, 0.08f, 0, 0.06f];
+                    float H(int k, float up) => y[k] - 0.74f * (1 - up);
                     for (int k = 0; k + 1 < y.Length; k++)
                         foreach (int face in new[] { -1, 1 })
-                            metal.Quad(P(i, s * (w + x[k]), y[k]), P(i + 1, s * (w1 + x[k]), y[k]), P(i, s * (w + x[k + 1]), y[k + 1]), P(i + 1, s * (w1 + x[k + 1]), y[k + 1]), k % 2 == 0 ? steel : shadow, o * face);
-                    if (i % 2 == 0) { posts.Add(new Transform3D(Along(i), P(i, s * (w + 0.10f), 0.28f))); Barrier(i, i + 2, s * w, 0.85f, 0.14f); }
+                            metal.Quad(P(i, s * (w + x[k]), H(k, it.Up) - d0), P(i + 1, s * (w1 + x[k]), H(k, it.Up1) - d1), P(i, s * (w + x[k + 1]), H(k + 1, it.Up) - d0), P(i + 1, s * (w1 + x[k + 1]), H(k + 1, it.Up1) - d1), k % 2 == 0 ? steel : shadow, o * face);
+                    if (i % 2 == 0) posts.Add(new Transform3D(Along(i), P(i, s * (w + 0.16f), 0.28f - 0.74f * (1 - it.Up) - d0)));
                     // Red and white reflectors show the bend at speed.
-                    if (i % 6 == 0) metal.Box(new Transform3D(Along(i), P(i, s * (w - 0.05f), 0.82f)), new(0.03f, 0.10f, 0.08f), s > 0 ? new Color("ff5040") : Colors.White);
+                    if (i % 6 == 0 && !it.End) metal.Box(new Transform3D(Along(i), P(i, s * (w + 0.01f), 0.82f)), new(0.03f, 0.10f, 0.08f), s > 0 ? new Color("ff5040") : Colors.White);
                 }
-                else if (kind == "wall" && next == "wall")
+                else if (it.Kind is "wall" or "bridge")
                 {
-                    float w = Half(i) + 0.7f, w1 = Half(i + 1) + 0.7f, h = 0.85f + 0.12f * StageLand.Noise(i * 0.2f, s), h1 = 0.85f + 0.12f * StageLand.Noise((i + 1) * 0.2f, s); const float t = 0.42f;
-                    float u0 = i * 0.9f, u1 = (i + 1) * 0.9f;
-                    Vector3 A(int j, float ww, float up) => P(j, s * ww, up);
-                    stone.Quad(A(i, w, -0.6f), A(i + 1, w1, -0.6f), A(i, w, h), A(i + 1, w1, h1), new(u0, 0.8f), new(u1, 0.8f), new(u0, 0), new(u1, 0), Colors.White, -o);
-                    stone.Quad(A(i, w + t, -0.9f), A(i + 1, w1 + t, -0.9f), A(i, w + t, h), A(i + 1, w1 + t, h1), new(u0, 0.9f), new(u1, 0.9f), new(u0, 0), new(u1, 0), Colors.White, o);
-                    stone.Quad(A(i, w, h), A(i + 1, w1, h1), A(i, w + t, h), A(i + 1, w1 + t, h1), new(u0, 0), new(u1, 0), new(u0, 0.2f), new(u1, 0.2f), new Color(1.12f, 1.12f, 1.1f), Vector3.Up);
-                    foreach (int end in new[] { i, i + 1 }) if (Land.Edge(end == i ? i - (i > 0 ? 1 : 0) : i + 2, s) != "wall") stone.Quad(A(end, end == i ? w : w1, -0.6f), A(end, (end == i ? w : w1) + t, -0.6f), A(end, end == i ? w : w1, h), A(end, (end == i ? w : w1) + t, h), Colors.White, new Vector3(Route.Dir[i].X, 0, Route.Dir[i].Y) * (end == i ? -1 : 1), 0.3f, 0.8f);
-                    if (i % 2 == 0) Barrier(i, i + 2, s * (w + t / 2), 1.0f, t);
+                    float Top(int j, float up) => (it.Kind == "bridge" ? 0.92f : 0.85f + 0.12f * StageLand.Noise(j * 0.2f, s)) * up;
+                    float h = Top(i, it.Up), h1 = Top(i + 1, it.Up1), u0 = i * 0.9f, u1 = (i + 1) * 0.9f, t = thick, foot = it.End ? -2.2f : -0.9f;
+                    Vector3 A(int j, float ww, float up) => P(j, s * ww, up); float V(float from, float to) => (to - from) * 0.9f;
+                    stone.Quad(A(i, w, foot), A(i + 1, w1, foot), A(i, w, h), A(i + 1, w1, h1), new(u0, V(foot, h)), new(u1, V(foot, h1)), new(u0, 0), new(u1, 0), Colors.White, -o);
+                    stone.Quad(A(i, w + t, foot), A(i + 1, w1 + t, foot), A(i, w + t, h), A(i + 1, w1 + t, h1), new(u0, V(foot, h)), new(u1, V(foot, h1)), new(u0, 0), new(u1, 0), Colors.White, o);
+                    stone.Quad(A(i, w, h), A(i + 1, w1, h1), A(i, w + t, h), A(i + 1, w1 + t, h1), new(u0, 0), new(u1, 0), new(u0, 0.2f), new(u1, 0.2f), bright, Vector3.Up);
+                    // Single-sided faces need an end, or one looks into a hollow wall. Not where the same wall goes on.
+                    bool On(int k) => _walls.At(k, s) is { } q && q.Kind == it.Kind && (q.Kind != "bridge" || q.End);
+                    if (!On(i - 1)) stone.Quad(A(i, w, foot), A(i, w + t, foot), A(i, w, h), A(i, w + t, h), Colors.White, -ahead, 0.4f, V(foot, h));
+                    if (!On(i + 1)) stone.Quad(A(i + 1, w1, foot), A(i + 1, w1 + t, foot), A(i + 1, w1, h1), A(i + 1, w1 + t, h1), Colors.White, ahead, 0.4f, V(foot, h1));
                 }
-                else if (kind == "blocks" && i % 2 == 0)
+                else if (i % 2 == 0)
                 {
-                    var t = new Transform3D(Along(i).Rotated(Vector3.Up, (StageLand.Noise(i, s) - 0.5f) * 0.2f), P(i, s * (Half(i) + 0.75f), 0.18f));
-                    blocks.Add(t);
-                    solid.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(0.55f, 0.95f, 1.5f) }, Transform = t });
+                    var t = new Transform3D(Along(i).Rotated(Vector3.Up, (StageLand.Noise(i, s) - 0.5f) * 0.2f), P(i, s * (w + 0.28f), 0.18f));
+                    blocks.Add(t); kerbs.Box(t, new(0.5f, 0.92f, 1.45f), Colors.White);
                 }
             }
-        AddChild(solid);
+        SolidForRays(metal.Faces, stone.Faces, kerbs.Faces);
         AddChild(new MeshInstance3D { Mesh = metal.Mesh(Textures.Plain) });
         AddChild(new MeshInstance3D { Mesh = stone.Mesh(Textures.Named(WallTexture)) });
         if (Greece) BuildStones();
         var post = new MeshBuffer(); post.Box(Transform3D.Identity, new(0.10f, 1.1f, 0.12f), shadow); Scatter(post.Mesh(Textures.Plain), posts, 260);
         var block = new MeshBuffer(); block.Box(Transform3D.Identity, new(0.5f, 0.92f, 1.45f), Colors.White, 0.7f); Scatter(block.Mesh(Textures.Named(WallTexture)), blocks, 420);
+    }
+
+    /// <summary>Whether the end of a barrier leads through here, where otherwise nothing stands beside the road.</summary>
+    bool EndOfWall(Vector3 p)
+    {
+        int i = Land.Nearest(p.X, p.Z).index; float side = Route.Side(i, p.X, p.Z), off = Mathf.Abs(side) - Half(i);
+        for (int k = i - 1; k <= i + 1; k++) if (_walls!.At(k, side < 0 ? -1 : 1) is { End: true } e && off > Mathf.Min(e.Off, e.Off1) - 0.5f && off < Mathf.Max(e.Off, e.Off1) + 1) return true;
+        return false;
     }
 
     // --- Bridges ---
@@ -404,7 +420,7 @@ public partial class StageWorld(string id) : World
             int a = river.Index; while (Route.Bridge[a - 1] > 0) a--;
             int b = river.Index; while (Route.Bridge[b + 1] > 0) b++;
             a -= 1; b += 1;
-            var stone = new MeshBuffer(); var solid = new StaticBody3D { CollisionLayer = WallLayer, CollisionMask = 0 };
+            var stone = new MeshBuffer(); var below = new MeshBuffer(); // what a car down in the river runs into
             float length = (b - a) * StageRoute.Step; int arches = river.Gorge ? 3 : 2; float span = length / arches;
             // Underside of the arches: round openings between piers.
             float Under(int i) { float s = (i - a) * StageRoute.Step % span / span; float rise = Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow(2 * s - 1, 2))); return P(i, 0).Y - 0.9f - (1 - rise) * Mathf.Min(span * 0.5f, P(i, 0).Y - river.Level + 0.8f); }
@@ -421,30 +437,35 @@ public partial class StageWorld(string id) : World
                     stone.Quad(p, q, pt, qt, new(u0, (pt.Y - p.Y) * 0.45f), new(u1, (qt.Y - q.Y) * 0.45f), new(u0, 0), new(u1, 0), Colors.White, o);
                     stone.Quad(Low(i, 0), Low(i + 1, 0), p, q, new(u0, 0), new(u1, 0), new(u0, 1.6f), new(u1, 1.6f), new Color(0.6f, 0.6f, 0.62f), Vector3.Down);
                     stone.Quad(P(i, 0), P(i + 1, 0), P(i, s * w, -0.02f), P(i + 1, s * w1, -0.02f), new Color(0.6f, 0.6f, 0.6f), Vector3.Up);
-                    if ((i - a) % 2 == 0)
-                    {
-                        int j = Math.Min(i + 2, b); Vector3 m0 = A(i, w + Thick / 2, 0), m1 = A(j, Half(j) + 0.25f + Thick / 2, 0);
-                        solid.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(Thick, 1.1f, m0.DistanceTo(m1) + 0.2f) }, Transform = new Transform3D(Basis.LookingAt(m1 - m0, Vector3.Up), (m0 + m1) / 2 + Vector3.Up * 0.5f) });
-                    }
+                    // Its two ends, above the abutments: what joins them there is another wall, with other measures.
+                    foreach (var (end, way) in new[] { (a, -1), (b, 1) }) if (i == (way < 0 ? a : b - 1))
+                    { float e = Half(end) + 0.25f; stone.Quad(A(end, e, -0.9f), A(end, e + Thick, -0.9f), A(end, e, Top), A(end, e + Thick, Top), Colors.White, new Vector3(Route.Dir[end].X, 0, Route.Dir[end].Y) * way, 0.4f, 1.6f); }
                 }
             for (int k = 1; k < arches; k++)
             {
                 int i = a + (int)(k * span / StageRoute.Step); float top = P(i, 0).Y - 1, foot = river.Level - 3;
-                stone.Box(new Transform3D(Along(i), new Vector3(Route.Pos[i].X, (top + foot) / 2, Route.Pos[i].Z)), new(Route.Width[i] + 1.4f, top - foot, 2.2f), Colors.White, 0.4f);
+                stone.Box(new Transform3D(Along(i), new Vector3(Route.Pos[i].X, (top + foot) / 2, Route.Pos[i].Z)), new(Route.Width[i] + 1.4f, top - foot, 2.2f), Colors.White, 0.4f); below.Box(new Transform3D(Along(i), new Vector3(Route.Pos[i].X, (top + foot) / 2, Route.Pos[i].Z)), new(Route.Width[i] + 1.4f, top - foot, 2.2f), Colors.White);
             }
             // Abutments close the end of the road bank toward the water.
             foreach (var (i, dir) in new[] { (a, 1), (b, -1) })
             {
-                float reach = Half(i) + StageLand.Strip; Vector3 face = new Vector3(Route.Dir[i].X, 0, Route.Dir[i].Y) * dir;
-                for (float x = -reach; x < reach; x += 1.5f)
+                // Its upper edge is that of the road strip, corner for corner, or pieces of it stand out of the grass. Seen from both sides.
+                Vector3 face = new Vector3(Route.Dir[i].X, 0, Route.Dir[i].Y) * dir; float low = river.Level - 3; var rim = new List<(float X, Vector3 At)> { (0, P(i, 0, -0.05f)) };
+                foreach (int s in new[] { -1, 1 })
                 {
-                    float x1 = Mathf.Min(x + 1.5f, reach); float Rim(float side) => Mathf.Abs(side) < Half(i) + 0.7f ? P(i, side, -0.05f).Y : Beside(Math.Clamp(i - dir, 0, Route.Count - 1), side).Y + 0.08f;
-                    Vector3 p = P(i, x) with { Y = Rim(x) }, q = P(i, x1) with { Y = Rim(x1) }; float low = river.Level - 3;
-                    stone.Quad(p with { Y = low }, q with { Y = low }, p, q, new(x * 0.45f, (p.Y - low) * 0.45f), new(x1 * 0.45f, (q.Y - low) * 0.45f), new(x * 0.45f, 0), new(x1 * 0.45f, 0), new Color(0.92f, 0.92f, 0.92f), face);
+                    rim.Add((s * Half(i), P(i, s * Half(i), -0.05f)));
+                    for (int k = 0; k < Beyond.Length; k++) rim.Add((s * (Half(i) + Beyond[k]), Edge(i, s < 0 ? 0 : 1, k) + Vector3.Down * 0.02f));
+                }
+                rim.Sort((p, q) => p.X.CompareTo(q.X));
+                for (int k = 0; k + 1 < rim.Count; k++)
+                {
+                    var (x, p) = rim[k]; var (x1, q) = rim[k + 1];
+                    foreach (int side in new[] { -1, 1 }) stone.Quad(p with { Y = low }, q with { Y = low }, p, q, new(x * 0.45f, (p.Y - low) * 0.45f), new(x1 * 0.45f, (q.Y - low) * 0.45f), new(x * 0.45f, 0), new(x1 * 0.45f, 0), new Color(0.92f, 0.92f, 0.92f), face * side);
+                    below.Quad(p with { Y = low }, q with { Y = low }, p + Vector3.Down * 0.7f, q + Vector3.Down * 0.7f, Colors.White, face); // not up to the road, where it would catch cars on the bridge
                 }
             }
             AddChild(new MeshInstance3D { Mesh = stone.Mesh(Textures.Named(WallTexture)) });
-            AddChild(solid);
+            SolidForRays(stone.Faces); Solid(below.Faces, Surface.Tarmac);
         }
     }
 

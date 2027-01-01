@@ -14,7 +14,7 @@ public partial class StageWorld
             foreach (int s in new[] { -1, 1 })
             {
                 if (Route.Loose[i] || Route.Bridge[i] > 0 || Land.Edge(i, s) is not ("none" or "ditch") || Route.Piece[i].Look is "village" or "harbour") continue;
-                var foot = Foot(i, s * (Half(i) + 0.62f)); if (Mathf.Abs(foot.Y - Route.Pos[i].Y) > 0.6f || Occupied(foot) || Route.File.Splits.Any(q => Mathf.Abs(Route.At(i) - q) < 3)) continue;
+                var foot = Foot(i, s * (Half(i) + 0.62f)); if (Mathf.Abs(foot.Y - Route.Pos[i].Y) > 0.6f || Occupied(foot) || EndOfWall(foot) || Route.File.Splits.Any(q => Mathf.Abs(Route.At(i) - q) < 3)) continue;
                 var t = new Transform3D(Along(i), foot); m.Box(t.TranslatedLocal(new(0, 0.40f, 0)), new(0.11f, 0.95f, 0.05f), white); m.Box(t.TranslatedLocal(new(0, 0.72f, 0)), new(0.115f, 0.17f, 0.055f), black);
                 m.Box(t.TranslatedLocal(new(0, 0.72f, 0.03f)), new(0.05f, 0.11f, 0.01f), s > 0 ? new Color("ff5a3a") : new Color("f4f4ee")); // red on the right, white on the left
                 _passed.Add((new(foot.X, foot.Z), 0.34f));
