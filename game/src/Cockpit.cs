@@ -8,9 +8,9 @@ namespace RallyGame;
 public partial class Cockpit : Node3D
 {
     sealed record Gauge(string Name, float[] At, float Length, float Start, float End, float Min, float Max);
-    sealed record Layout(float[] Eye, float[] Wheel, float WheelTilt, float[] Lever, Gauge[] Gauges, Display? Display = null, float BarsAt = 0, Bar[]? Bars = null);
+    sealed record Layout(float[] Eye, float[] Wheel, float WheelTilt, float[] Lever, Gauge[] Gauges, Display? Display = null, float BarsAt = 0, float[]? BarsLean = null, Bar[]? Bars = null);
     /// <summary>A row of fields on a screen that light up one after the other between two values. Each has its corners as x and y: top left, top right, bottom left, bottom right.</summary>
-    sealed record Bar(string Name, float From, float To, float[][] Quads);
+    sealed record Bar(string Name, float From, float To, float[][] Quads, string? Colour = null);
     /// <summary>A digital display: an arc that fills with the revs, and the speed, given by its lower right corner.</summary>
     sealed record Display(float[] Centre, float Rx, float Ry, float Inner, float Start, float End, float Max, float[] Speed, float Digit);
 
@@ -21,7 +21,8 @@ public partial class Cockpit : Node3D
     readonly Vector3 _origin;
     readonly ShaderMaterial[] _dash; // glows with the headlights
     readonly OmniLight3D _glow;
-    float _water = 62, _oil = 55, _rpm;
+    float _water = 62, _oil = 55, _rpm, _pulled;
+    int _gear, _pull;
 
     /// <summary>The driver's eye, relative to the car's centre of gravity.</summary>
     public Vector3 Eye => _origin + V(_layout.Eye);
@@ -100,7 +101,8 @@ public partial class Cockpit : Node3D
     readonly Dictionary<string, (Bar bar, MeshInstance3D[] lamps)> _bars = [];
     void BuildBar(Bar bar)
     {
-        var mat = Glow(bar.Name == "shift" ? "ff5a3a" : "35c4bb"); Vector3 At(float x, float y) => _origin + new Vector3(x, y, _layout.BarsAt);
+        // A screen that leans back: the height where it stands at BarsAt, and how far it goes back per metre.
+        var mat = Glow(bar.Colour ?? (bar.Name == "shift" ? "ff5a3a" : "35c4bb")); Vector3 At(float x, float y) => _origin + new Vector3(x, y, _layout.BarsAt - (_layout.BarsLean is { } lean ? (y - lean[0]) * lean[1] : 0));
         _bars[bar.Name] = (bar, [.. bar.Quads.Select(q => Lamp([At(q[0], q[1]), At(q[2], q[3]), At(q[4], q[5]), At(q[6], q[7])], mat))]);
     }
 
@@ -180,6 +182,12 @@ public partial class Cockpit : Node3D
 
         var (x, z) = car.Shifting ? (0, 0) : _car.Gate.GetValueOrDefault(car.Gear);
         var want = new Vector3(z * 0.20f, 0, -x * 0.16f);
+        if (_car.Sequential)
+        {
+            // One lever, one way for each direction: pulled for the next gear, pushed for the one below, and back in the middle at once.
+            if (car.Gear != _gear) { _pull = car.Gear > _gear ? 1 : -1; _pulled = 0.11f; _gear = car.Gear; }
+            want = new Vector3(_pulled > 0 ? _pull * 0.11f : 0, 0, 0); _pulled -= dt;
+        }
         _lever.Rotation = _lever.Rotation.Lerp(want, 1 - Mathf.Exp(-dt / 0.035f));
     }
 }

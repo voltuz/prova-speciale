@@ -47,7 +47,7 @@ public partial class FrontEnd : MenuBase
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); AddThemeStyleboxOverride("panel", new StyleBoxEmpty()); Theme = new Theme { DefaultFontSize = 15 };
         var canvas = new Control { MouseFilter = MouseFilterEnum.Ignore }; AddChild(canvas); canvas.AddChild(Back0);
         _hold.MouseFilter = MouseFilterEnum.Ignore; canvas.AddChild(_hold); _hold.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        _frame.Pressed = () => { MenuSound.Play(MenuSound.Kind.Back); Back(); }; canvas.AddChild(_frame);
+        _frame.Pressed = Back; canvas.AddChild(_frame);
         _help.AnchorTop = _help.AnchorBottom = 1; _help.AnchorRight = 1; _help.OffsetLeft = 28; _help.OffsetTop = -31; _help.OffsetRight = -110; _help.OffsetBottom = -7; canvas.AddChild(_help);
 
         Mode = Settings.Mode; _trial = Stages.All.Any(s => s.Id == Settings.Track) ? Settings.Track : Stages.All[0].Id; _free = Settings.FreeTrack ?? Settings.Track; _car = Cars.Find(Settings.Car); Settle();
@@ -122,31 +122,43 @@ public partial class FrontEnd : MenuBase
         if (Visible) _help.Content = (Focused?.Help ?? "{Accept} select") + (Now == Screen.Showroom ? "   {Rev} rev   " + (Prompts.Using == PadStyle.Keyboard ? "drag with the mouse to look round" : "{Look} look round") + "   {Tabs} cars" : "") + (Now == Screen.Home ? "" : "   {Back} back");
     }
 
-    /// <summary>What is around every screen: stripes, title, what else is chosen, version. The arrow back reacts to the mouse.</summary>
+    /// <summary>What is around every screen: stripes, arrow back, title, what else is chosen, version.</summary>
     sealed partial class Frame : Control
     {
         public Action Pressed = () => { };
-        string _title = "", _note = ""; bool _over; Rect2 Arrow => new(Mathf.Max(28, (Size.X - 1240) / 2), 18, 34, 27);
+        string _title = "", _note = ""; readonly BackArrow _arrow = new();
         readonly Texture2D _logo = GD.Load<Texture2D>("res://branding/logo.png"); readonly string _version = $"v{ProjectSettings.GetSetting("application/config/version")}";
-        public void Show(string title, string note) { _title = title; _note = note; _over = false; QueueRedraw(); }
-        public override void _Ready() { SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); MouseFilter = MouseFilterEnum.Ignore; Resized += QueueRedraw; }
-        public override void _Input(InputEvent e)
-        {
-            if (!IsVisibleInTree() || _title == "" || e is not InputEventMouse m) return;
-            bool over = Arrow.HasPoint(m.Position); if (over != _over) { _over = over; QueueRedraw(); }
-            if (over && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { GetViewport().SetInputAsHandled(); Pressed(); }
-        }
+        public void Show(string title, string note) { _title = title; _note = note; _arrow.Visible = title != ""; QueueRedraw(); }
+        public override void _Ready() { SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); MouseFilter = MouseFilterEnum.Ignore; Resized += QueueRedraw; _arrow.Visible = _title != ""; _arrow.Pressed = () => Pressed(); AddChild(_arrow); }
         public override void _Draw()
         {
-            float x0 = Arrow.Position.X;
+            float x0 = Mathf.Max(28, (Size.X - 1240) / 2);
             if (_title == "") { Look.Stripes(this, 0, 0, Size.X); float h = 40; DrawTextureRect(_logo, new Rect2(x0, 34, h * _logo.GetWidth() / _logo.GetHeight(), h), false); }
             else
             {
-                DrawRect(new Rect2(0, 0, Size.X, 56), new Color(0.047f, 0.055f, 0.075f, 0.88f)); Look.Stripes(this, 0, 0, Size.X, 0.8f);
-                Look.Slant(this, Arrow, _over ? Look.Gold : new Color(1, 1, 1, 0.12f)); Icons.Draw(this, "back", Arrow.GetCenter(), 17, _over ? Look.Ink : Look.White);
-                Look.Title(this, x0 + 46, 42, _title, 28, Look.White); Look.Text(this, x0, 38, _note, 14, Look.Soft, HorizontalAlignment.Right, Size.X - 2 * x0);
+                Look.Header(this, Size.X);
+                Look.Title(this, x0 + BackArrow.Room, 42, _title, 28, Look.White); Look.Text(this, x0, 38, _note, 14, Look.Soft, HorizontalAlignment.Right, Size.X - 2 * x0);
             }
             DrawRect(new Rect2(0, Size.Y - 34, Size.X, 34), new Color(0.03f, 0.035f, 0.05f, 0.72f)); Look.Text(this, 0, Size.Y - 13, _version, 12, Look.Faint, HorizontalAlignment.Right, Size.X - 28);
         }
     }
+}
+
+/// <summary>The arrow back in front of a screen's title, for the mouse. Keyboard and gamepad have buttons of their own for it.</summary>
+public partial class BackArrow : Control
+{
+    /// <summary>Where the title begins, measured from the arrow's left edge.</summary>
+    public const float Room = 46;
+    public Action Pressed = () => { };
+    bool _over; Rect2 Place => new(Mathf.Max(28, (Size.X - 1240) / 2), 18, 34, 27);
+    /// <summary>Its middle on screen. For the automatic check.</summary>
+    public Vector2 Middle => GlobalPosition + Place.GetCenter();
+    public override void _Ready() { SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); MouseFilter = MouseFilterEnum.Ignore; Resized += QueueRedraw; VisibilityChanged += () => { _over = false; QueueRedraw(); }; }
+    public override void _Input(InputEvent e)
+    {
+        if (!IsVisibleInTree() || e is not InputEventMouse m) return;
+        bool over = Place.HasPoint(m.Position); if (over != _over) { _over = over; QueueRedraw(); }
+        if (over && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { GetViewport().SetInputAsHandled(); MenuSound.Play(MenuSound.Kind.Back); Pressed(); }
+    }
+    public override void _Draw() { Look.Slant(this, Place, _over ? Look.Gold : new Color(1, 1, 1, 0.12f)); Icons.Draw(this, "back", Place.GetCenter(), 17, _over ? Look.Ink : Look.White); }
 }

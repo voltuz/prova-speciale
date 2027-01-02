@@ -29,6 +29,9 @@ game peugeot4 110 --check --spectators --car 106 --track colle_della_ronda
 game gta4 110 --check --car gta --track colle_della_ronda
 game gta5 110 --check --car gta --track aetorachi
 game gta6 110 --check --car gta --track xeropetra
+game xsara4 110 --check --car xsara --track colle_della_ronda
+game xsara5 110 --check --car xsara --track aetorachi
+game xsara6 110 --check --car xsara --track xeropetra
 game firs2 110 --check --spectators --track aetorachi
 game firs3 110 --check --car delta --track aetorachi
 game firs4 110 --check --car 106 --track aetorachi
@@ -40,12 +43,14 @@ game stage 60 --check --replay --track passo_del_falco
 game impreza2 60 --check --replay --car impreza --track passo_del_falco
 game peugeot2 60 --check --replay --car 106 --track passo_del_falco --crowd 4
 game gta2 60 --check --replay --car gta --track passo_del_falco
+game xsara2 60 --check --replay --car xsara --track passo_del_falco
 game ghost2 90 --check-ghost --track colle_della_ronda
 game ghost3 110 --check-ghost --track aetorachi
 game delta3 110 --check --spectators --car delta --track costa_dei_corvi
 game impreza3 60 --check --car impreza --track costa_dei_corvi
 game peugeot3 60 --check --car 106 --track costa_dei_corvi
 game gta3 60 --check --car gta --track costa_dei_corvi
+game xsara3 60 --check --car xsara --track costa_dei_corvi
 game delta2 110 --check --spectators --car delta --track passo_del_falco
 { physics > "$OUT/physics.txt" 2>&1 || echo physics >> "$OUT/failed"; } & RUNNING=$((RUNNING + 1))
 game walls 90 --check-walls --track colle_della_ronda
@@ -61,19 +66,21 @@ game delta1 60 --check --car delta
 game impreza1 60 --check --car impreza
 game peugeot1 60 --check --car 106
 game gta1 60 --check --car gta
+game xsara1 60 --check --car xsara
 # A driver who really attacks, with automatic gears: every car on another stage. All of them on all stages: see --check-gears in CLAUDE.md.
 game gears1 60 --check-gears --car gta --track xeropetra
 game gears2 60 --check-gears --car stratos --track aetorachi
 game gears3 60 --check-gears --car delta --track passo_del_falco
 game gears4 60 --check-gears --car impreza --track colle_della_ronda --keys
 game gears5 60 --check-gears --car 106 --track costa_dei_corvi
+game gears6 60 --check-gears --car xsara --track costa_dei_corvi
 game keys 60 --check-input
 game pad 60 --check-pad
 [ "$1" = shots ] && (APPDATA="$PLAYER" timeout 60 "$GODOT" --fixed-fps 60 --disable-vsync --path game -- --check --shots "$2" > "$OUT/shots.txt" 2>&1) &
 [ "$1" = shots ] && (APPDATA="$PLAYER" timeout 40 "$GODOT" --path game -- --check-input --realtime > "$OUT/sound.txt" 2>&1) &
 wait
 grep -E 'FAIL|passed|error|warning' "$OUT/physics.txt"
-grep -E 'CHECK|WALL|SWITCH|GHOST|ERROR|Exception' "$OUT/lap.txt" "$OUT/lap2.txt" "$OUT/stage.txt" "$OUT/switch.txt" "$OUT/ghost.txt" "$OUT/ghost2.txt" "$OUT/coast.txt" "$OUT/hills.txt" "$OUT/ghost3.txt" "$OUT"/walls*.txt "$OUT"/firs*.txt "$OUT"/gulf*.txt "$OUT"/delta?.txt "$OUT"/impreza?.txt "$OUT"/peugeot?.txt "$OUT"/gta?.txt -h | sort -u | head -99
+grep -E 'CHECK|WALL|SWITCH|GHOST|ERROR|Exception' "$OUT/lap.txt" "$OUT/lap2.txt" "$OUT/stage.txt" "$OUT/switch.txt" "$OUT/ghost.txt" "$OUT/ghost2.txt" "$OUT/coast.txt" "$OUT/hills.txt" "$OUT/ghost3.txt" "$OUT"/walls*.txt "$OUT"/firs*.txt "$OUT"/gulf*.txt "$OUT"/delta?.txt "$OUT"/impreza?.txt "$OUT"/peugeot?.txt "$OUT"/gta?.txt "$OUT"/xsara?.txt -h | sort -u | head -99
 grep -hE 'GEARS|ERROR:|Exception' "$OUT"/gears?.txt | grep -v leaked
 grep -hE 'INPUT|PAD|ERROR|Exception' "$OUT/keys.txt" "$OUT/pad.txt" | sort -u | head -99
 grep -hE 'MENU|ERROR|Exception' "$OUT/menu.txt" | sort -u | head -99

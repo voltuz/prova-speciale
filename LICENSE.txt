@@ -10,8 +10,9 @@ I have no rights to any of the brands that appear in this project, and I claim n
 
 The game shows the names, logos, liveries and shapes of real cars, and names of real companies, teams, people and events,
 among them Lancia, Stratos, Delta, Martini, Alitalia, Subaru, Impreza, 555, Peugeot, Rallye, Alfa Romeo, Giulia, GTA,
-Autodelta, Shell, Cibie, Ferodo, Marchal, Veglia, Halda, Momo, Pirelli, Michelin and other manufacturers, sponsors and suppliers,
-as well as FIA, WRC, Tour de Corse and Acropolis Rally. All of these names, trademarks and designs
+Autodelta, Citroen, Xsara, Total, OZ, Facom, Valeo, Magneti Marelli, AIS, MoviStar, RACC, eKtor, Coralba, Shell, Cibie, Ferodo,
+Marchal, Veglia, Halda, Momo, Pirelli, Michelin and other manufacturers, sponsors and suppliers,
+as well as FIA, WRC, Tour de Corse, Rally Catalunya and Acropolis Rally. All of these names, trademarks and designs
 are the property of their respective owners. They appear only to portray historic rally cars.
 
 This project is not affiliated with, authorised by, sponsored by or endorsed by any of these owners, nor by Sony,

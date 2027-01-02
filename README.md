@@ -48,6 +48,7 @@ At every start the game looks for a newer version and can fetch it by itself, un
 | <img src="docs/media/car_delta.png" width="150" alt="White Lancia Delta with stripes"> | **Lancia Delta HF Integrale Evoluzione**<br>Group A, 1992 | 330 hp | 1,280 kg | All four, turbo | 5/10 |
 | <img src="docs/media/car_106.png" width="150" alt="White Peugeot 106 Rallye"> | **Peugeot 106 Rallye 1.3**<br>Group A, 1994 | 118 hp | 960 kg | Front | 3/10 |
 | <img src="docs/media/car_impreza.png" width="150" alt="Blue Subaru Impreza"> | **Subaru Impreza WRC98**<br>World Rally Car, 1998 | 300 hp | 1,410 kg | All four, active differentials, anti-lag | 4/10 |
+| <img src="docs/media/car_xsara.png" width="150" alt="Red and white Citroën Xsara"> | **Citroën Xsara Kit Car**<br>Kit Car (F2), 1999 | 280 hp | 1,135 kg | Front, sequential gearbox | 4/10 |
 
 <sub>* with crew and fuel</sub>
 
@@ -165,6 +166,6 @@ The version number lives in `game/project.godot` and shows in the menu. Every ve
 
 ## Licence and brands
 
-This is a personal hobby project. It is free and not commercial. **I have no rights to the brands, names, logos and liveries in it**, such as Alfa Romeo, Lancia, Martini, Alitalia, Subaru, 555, Peugeot, Shell, Michelin, Pirelli and other manufacturers and sponsors. They belong to their owners, who have nothing to do with this project and have not approved it. The same goes for Sony, whose PlayStation inspired the look.
+This is a personal hobby project. It is free and not commercial. **I have no rights to the brands, names, logos and liveries in it**, such as Alfa Romeo, Lancia, Martini, Alitalia, Subaru, 555, Peugeot, Citroën, Total, Shell, Michelin, Pirelli and other manufacturers and sponsors. They belong to their owners, who have nothing to do with this project and have not approved it. The same goes for Sony, whose PlayStation inspired the look.
 
 You may look at my own work and play the game privately; everything else needs my permission. The full text is in [`LICENSE.txt`](LICENSE.txt). Software and fonts by others keep their own licences, see [`THIRD-PARTY.txt`](THIRD-PARTY.txt). Rights owners who want something changed or removed can [open an issue](https://github.com/voltuz/prova-speciale/issues).

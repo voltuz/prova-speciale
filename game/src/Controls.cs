@@ -18,7 +18,7 @@ public sealed class Binding
 
     public float Read()
     {
-        if (Kind == BindKind.Key) return Input.IsPhysicalKeyPressed((Key)Code) ? 1 : 0;
+        if (Kind == BindKind.Key) return Input.IsPhysicalKeyPressed((Key)Code) && !FullScreen.Took((Key)Code) ? 1 : 0;
         float best = 0;
         foreach (int id in Joysticks)
         {

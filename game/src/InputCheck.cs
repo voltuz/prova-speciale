@@ -171,6 +171,10 @@ public partial class InputCheck(PlayerCar car, CarCamera camera, Menu menu, Sett
         }
         Expect(!stuck, $"ABS, traction and stability each switch through off, low, medium and full: {seen}");
 
+        // The arrow beside the title leads out of the settings, as the button below does.
+        await Click(menu.FindChildren("*", "", true, false).OfType<BackArrow>().First().Middle); bool left = !menu.Visible && GetTree().Paused && GetViewport().GuiGetFocusOwner() is MenuRow { State: "Settings" }; await Tap(Godot.Key.Enter);
+        Expect(left && menu.Visible, "a click on the arrow in front of the title leads from the settings back to the pause menu");
+
         menu.Tab = 2;
         await Wait(0.1);
         menu.Rows.OfType<BindingRow>().First(r => r.Action == "Handbrake").GrabFocus();

@@ -71,7 +71,7 @@ public partial class PauseMenu : MenuBase
         public override void _Ready() { MouseFilter = MouseFilterEnum.Ignore; }
         public override void _Draw()
         {
-            float w = Size.X, x0 = Mathf.Max(28, (w - 1240) / 2); DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.03f, 0.04f, 0.055f, 0.66f)); DrawRect(new Rect2(0, 0, w, 56), new Color(0.047f, 0.055f, 0.075f, 0.9f)); Look.Stripes(this, 0, 0, w, 0.8f);
+            float w = Size.X, x0 = Mathf.Max(28, (w - 1240) / 2); DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.03f, 0.04f, 0.055f, 0.66f)); Look.Header(this, w);
             for (int i = 0; i < 2; i++) DrawRect(new Rect2(x0 + 5 + i * 13, 21, 8, 24), Look.Gold); Look.Title(this, x0 + 40, 42, "PAUSED", 28, Look.White);
             Look.Board(this, Menu.Panel, 0.86f); Menu.Place(this, Menu.Panel); DrawRect(new Rect2(0, Size.Y - 34, w, 34), new Color(0.03f, 0.035f, 0.05f, 0.8f));
         }

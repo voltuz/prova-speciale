@@ -41,7 +41,7 @@ public partial class Main : Node3D
     PlayerCar _car = null!;
     CarCamera _camera = null!;
     Hud _hud = null!;
-    Menu _menu = null!; PauseMenu _pause = null!; CanvasLayer _ui = null!;
+    Menu _menu = null!; FullScreen _full = null!; PauseMenu _pause = null!; CanvasLayer _ui = null!;
     Godot.Environment _env = null!;
     ShaderMaterial _post = null!;
     bool _checking;
@@ -80,6 +80,7 @@ public partial class Main : Node3D
         AddChild(new MenuSound());
         if (menus && MenuCheck.Current == null) GetTree().Root.CallDeferred(Node.MethodName.AddChild, new MenuCheck());
         if (menus) MenuCheck.Current = this;
+        _full = new FullScreen(_settings) { Switched = () => { _menu.Renew(); if (!_checking) _settings.Save(); } }; AddChild(_full, false, InternalMode.Back); _full.Fit();
         if (_settings.Maximized && GetWindow().Mode == Window.ModeEnum.Windowed) GetWindow().Mode = Window.ModeEnum.Maximized;
         var ui = new CanvasLayer { Layer = 1 };
         AddChild(ui); _ui = ui;
@@ -185,6 +186,7 @@ public partial class Main : Node3D
         RenderingServer.GlobalShaderParameterSet("ps1_wobble", _settings.Wobble);
         RenderingServer.GlobalShaderParameterSet("ps1_warp", _settings.Warp);
         _post.SetShaderParameter("strength", _settings.Dither);
+        _full.Fit();
         AudioServer.SetBusMute(0, _settings.Volume < 0.01f); AudioServer.SetBusVolumeDb(0, Mathf.LinearToDb(Mathf.Max(_settings.Volume, 0.001f))); // the master: everything goes through this bus
         _ffb.Use(_settings.ForceFeedback > 0 ? _controls.WheelDevice : null);
         if (_session == null) return; // the rest is about the place being driven
@@ -245,7 +247,7 @@ public partial class Main : Node3D
     {
         // Remember a maximized window. A minimized one says nothing about how it will come back.
         var mode = GetWindow().Mode;
-        if (!_checking && (mode is Window.ModeEnum.Windowed or Window.ModeEnum.Maximized) && _settings.Maximized != (mode == Window.ModeEnum.Maximized))
+        if (!_checking && !_settings.Fullscreen && (mode is Window.ModeEnum.Windowed or Window.ModeEnum.Maximized) && _settings.Maximized != (mode == Window.ModeEnum.Maximized))
         {
             _settings.Maximized = !_settings.Maximized;
             _settings.Save();

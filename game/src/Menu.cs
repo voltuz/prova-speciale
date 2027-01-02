@@ -40,7 +40,7 @@ public partial class Menu : MenuBase
         ProcessMode = ProcessModeEnum.Always; TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddThemeStyleboxOverride("panel", new StyleBoxEmpty()); Theme = new Theme { DefaultFontSize = 14 };
-        var back = new Backdrop { Menu = this }; AddChild(back);
+        var back = new Backdrop { Menu = this }; AddChild(back); back.AddChild(new BackArrow { Pressed = () => Resume() });
         _tabs = new TabContainer { TabFocusMode = FocusModeEnum.None, TabsVisible = false }; _tabs.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
         _side.Menu = this; var bottom = new HBoxContainer(); bottom.AddThemeConstantOverride("separation", 10); _help = new PromptLabel("", 13);
         foreach (var part in new Control[] { _tabs, _side, bottom, _help }) back.AddChild(part);
@@ -82,7 +82,8 @@ public partial class Menu : MenuBase
         Note(wheel, "First set \"Wheel steering\" and your pedals in the Controls tab, wheel column.");
         wheel.AddChild(_ffbStatus = new Label { Modulate = Look.Soft, AutowrapMode = TextServer.AutowrapMode.WordSmart });
 
-        var picture = Page("Picture");
+        var picture = Page("Picture"); picture.AddThemeConstantOverride("separation", 2);
+        Toggle(picture, "Fullscreen", s => s.Fullscreen, v => Settings.Fullscreen = v, "picture", "Fills the whole monitor. Off, the game runs in a window.");
         string[] icons = ["Auto", "PlayStation", "Xbox"];
         Choice(picture, "Button icons", icons, s => Array.IndexOf(icons, s.Icons), i => { Settings.Icons = icons[i]; Prompts.Refresh(); }, "pad", "Which buttons the hints show. Auto follows the gamepad you use.");
         Toggle(picture, "Speed on screen", s => s.CockpitReadout, v => Settings.CockpitReadout = v, "revs", "Shows speed, gear, revs and pedals in the driver's view too. Off, only the real dials tell you.");
@@ -94,6 +95,7 @@ public partial class Menu : MenuBase
         Slider(picture, "Texture warping", 0, 1, s => s.Warp, v => Settings.Warp = v, 0.05f, "picture", "Surfaces bend near the camera, as on the first PlayStation. 0 keeps them straight.");
         Slider(picture, "Dithering", 0, 1, s => s.Dither, v => Settings.Dither = v, 0.05f, "grid", "Fewer colours with a fine pattern between them. 0 shows all colours.");
         Slider(picture, "Fog", 0, 1, s => s.Fog, v => Settings.Fog = v, 0.05f, "fog", "How soon the distance fades into haze.");
+        foreach (var row in _pages[^1]) row.CustomMinimumSize = new(0, 27); // a little lower than elsewhere, so that all of them fit without scrolling
 
         var sound = Page("Sound");
         Slider(sound, "Master audio", 0, 1, s => s.Volume, v => Settings.Volume = v, 0.05f, "sound", "How loud the whole game is: car, surroundings, co-driver and menus together. All the way down is silence.");
@@ -132,9 +134,9 @@ public partial class Menu : MenuBase
         public override void _Ready() { MouseFilter = MouseFilterEnum.Ignore; Resized += QueueRedraw; }
         public override void _Draw()
         {
-            float w = Size.X, x0 = Mathf.Max(28, (w - 1240) / 2); DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.03f, 0.04f, 0.055f, Menu.Drive != null ? 0.72f : 0.62f)); DrawRect(new Rect2(0, 0, w, 56), new Color(0.047f, 0.055f, 0.075f, 0.9f)); Look.Stripes(this, 0, 0, w, 0.8f);
+            float w = Size.X, x0 = Mathf.Max(28, (w - 1240) / 2); DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.03f, 0.04f, 0.055f, Menu.Drive != null ? 0.72f : 0.62f)); Look.Header(this, w);
             var middle = new Rect2(Menu._tabs.Position, new(Menu._tabs.Size.X, 370)); DrawRect(middle.Grow(6), new Color(0.03f, 0.035f, 0.05f, 0.66f));
-            Icons.Draw(this, "settings", new(x0 + 15, 33), 28, Look.Gold); Look.Title(this, x0 + 40, 42, "SETTINGS", 28, Look.White);
+            Look.Title(this, x0 + BackArrow.Room, 42, "SETTINGS", 28, Look.White);
             DrawRect(new Rect2(0, Size.Y - 34, w, 34), new Color(0.03f, 0.035f, 0.05f, 0.8f)); Look.Text(this, 0, Size.Y - 13, $"v{ProjectSettings.GetSetting("application/config/version")}", 12, Look.Faint, HorizontalAlignment.Right, w - 28);
         }
     }
@@ -206,6 +208,8 @@ public partial class Menu : MenuBase
     void Toggle(VBoxContainer page, string text, Func<Settings, bool> get, Action<bool> set, string icon, string about) => Choice(page, text, OnOff, s => get(s) ? 1 : 0, i => set(i == 1), icon, about);
     void Levels(VBoxContainer page, string text, Func<Settings, float> get, Action<float> set, string icon, string about) => Choice(page, text, LevelNames, s => Mathf.RoundToInt(get(s) * 3), i => set(i / 3f), icon, about);
     void Slider(VBoxContainer page, string text, float min, float max, Func<Settings, float> get, Action<float> set, float step, string icon, string about) => Row(page, new SliderRow(text, min, max, get(Settings), v => { set(v); Changed(); }, step, get(Standard), NameWide) { Read = () => get(Settings), Icon = icon, About = about });
+    /// <summary>Something was changed from outside while the menu is open.</summary>
+    public void Renew() { foreach (var row in _pages.SelectMany(p => p).OfType<ChoiceRow>()) row.Renew(); }
     void Changed0() { Changed(); Prompts.Refresh(); }
 
     // --- Moving around ---

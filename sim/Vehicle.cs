@@ -179,7 +179,7 @@ public sealed class Vehicle
         gear = Math.Clamp(gear, -1, Spec.Gears.Length);
         if (gear == _nextGear) return;
         _nextGear = gear;
-        _shiftTimer = 0.16f;
+        _shiftTimer = Spec.ShiftTime;
         _shiftCooldown = 0.45f;
     }
 
@@ -460,7 +460,7 @@ public sealed class Vehicle
         if (_shiftTimer > 0)
         {
             _shiftTimer -= dt;
-            if (_shiftTimer <= 0.08f) Gear = _nextGear;
+            if (_shiftTimer <= Spec.ShiftTime / 2) Gear = _nextGear;
         }
 
         float throttle = input.Throttle;

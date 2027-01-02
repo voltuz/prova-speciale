@@ -1,0 +1,125 @@
+{
+  // Citroen Xsara Kit Car (F2). Looks: 22 BJM 92, start number 16, with which Bugalski and Chiaroni won the 1999 Rally Catalunya.
+  // [S] = sourced from FIA homologation form A-5583, in force from 1 April 1998 (page of the file; the kit variant is extension 03/01 VK, pages 27 to 39)
+  // [W] = published elsewhere: rallye-info.com (Xsara Kit Car) and auto-museum.net, quoted by drivenpassionof.wordpress.com, unless named
+  // [E] = my estimate, free to tune for feel
+  "name": "Citroën Xsara Kit Car",
+
+  "mass": 1135,              // [W] 960 kg, + [E] crew 150 kg and 25 kg fuel, counted as for the other cars
+  "frontWeight": 0.62,       // [E] engine and gearbox across the nose, leaning back by 30 degrees [S p3]
+  "cgHeight": 0.45,          // [E] above ground on the tarmac setup; rideHeight in each setup adds to it
+  "inertiaPitch": 1480,      // [E]
+  "inertiaYaw": 1420,        // [E]
+  "inertiaRoll": 400,        // [E] wide, its wheels far out
+
+  "wheelbase": 2.555,        // [S p2]
+  "trackFront": 1.647,       // [W] body 1.848 m wide at the front axle and 1.855 m at the rear [S p27]
+  "trackRear": 1.621,        // [W]
+
+  // Pivots of the right-hand wheels, explained in stratos_gr4.json. No dimensions in the form, so every position is [E].
+  // Front [S p49 photos 5, 6, p50 photo 7]: strut and a triangular arm with its joints at the end of a subframe. The steering axis runs close to
+  // the middle of the wheel, or 280 hp would turn the steering.
+  // Rear [S p51 photos 14 to 16]: trailing arms on a tube with torsion bars, as in the Peugeot 106, explained there: an arm is a hinge about that tube.
+  "front": {
+    "hub": 0.316,
+    "links": [
+      [[0.395, 0.192, -0.012], [0.812, 0.186, -0.004]],  // lower arm, cross leg
+      [[0.425, 0.188, 0.300], [0.812, 0.186, -0.004]]    // and the leg that runs back
+    ],
+    "tie": [[0.345, 0.259, 0.130], [0.776, 0.262, 0.142]],
+    "strut": [[0.640, 0.815, 0.008], [0.732, 0.390, 0.006]]
+  },
+  "rear": {
+    "hub": 0.316,
+    "links": [
+      [[0.340, 0.248, -0.385], [0.776, 0.206, 0.000]],
+      [[0.690, 0.248, -0.385], [0.776, 0.206, 0.000]],
+      [[0.340, 0.248, -0.385], [0.736, 0.372, 0.020]],
+      [[0.690, 0.248, -0.385], [0.736, 0.372, 0.020]],
+      [[0.340, 0.248, -0.385], [0.776, 0.300, 0.090]]
+    ]
+  },
+
+  "maxSteerDeg": 33,         // [E]
+  "steerTurns": 2.0,         // [E] a racing rack of its own [S p52 photo 20]
+  "steerLag": 0.030,         // [E] as on the Delta
+  "powerSteering": 0.62,     // [S p52 photos 21 to 23] hydraulic, three pumps to choose from; share [E]
+
+  "handbrake": 1900,         // [S p53 photo 26] hydraulic, on the rear discs; [E] torque
+
+  // 280 hp at 8750 rpm and 250 Nm at 6750 [W]; other sources have 245 and 255 Nm, and 299 hp at 8500 for the later engines. 88 x 82 mm, 1992.5 cm3,
+  // four throttles of 51 mm, eight injectors [S p28, p30], compression 12:1 [W]. Shape in between [E]: race cams, so not much below 4500 rpm.
+  "torque": [[0,90],[1000,100],[2000,132],[3000,168],[4000,200],[5000,226],[6000,244],[6750,250],[7500,245.5],[8200,236.5],[8750,228],[9000,221],[9200,210],[9600,165]],
+  "idleRpm": 1500,           // [E]
+  "limiterRpm": 9200,        // [E]
+  "shiftUpRpm": 8750,        // [E] where its power peaks: later, and with spinning wheels the automatic gearbox stays at the limiter in first
+  "engineInertia": 0.100,    // [E] flywheel of 2.0 kg, crankshaft of 10.1 kg [S p29], clutch and gears
+  "engineDrag": 0.65,        // [E]
+  "clutchTorque": 430,       // [E]
+  "engine": "I4 kit",
+
+  "gears": [3.000, 2.384, 2.000, 1.722, 1.500, 1.315], // [S p40] sequential six-speed box with dog rings
+  "gearTeeth": [12, 13, 14, 18, 20, 19], "dropTeeth": 12, // [S] same page, and the pinion of the final drive
+  "shiftTime": 0.10,         // [E] the lever only turns a drum, and the ignition is cut while it moves [S p32]
+  "reverse": 2.692,          // [S p40]
+  "dropGear": 1.0,
+  "finalDrive": 4.166,       // [S p20] 50/12, one of eight listed; the choice is [E]: with it the car runs out of revs at 200 km/h, the top speed of [W]
+  "driveEfficiency": 0.90,   // [E] gearbox across the car, no bevel gears
+
+  // Front-wheel drive through a plate-type differential. Everything about a kit car's traction hangs on it.
+  "frontShare": 1.0,
+  "frontDiffPreload": 40,    // [E]
+  "frontDiffLock": 0.24,     // [E]
+
+  "dragArea": 0.74,          // [E] m2, with the wide wings
+  "downforceFront": 0.10,    // [E] the splitter
+  "downforceRear": 0.20,     // [E] wing of 1095 x 167 mm [S p35]
+
+  // One complete setup per surface, as for the other cars. All grip, spring and damper values are [E].
+  // Rear springs and bar are stiff for the little weight they carry, as on the 106: the inner rear wheel lifts and the tail comes round.
+  // Two or three bars for each axle can be changed from the driver's seat [S p50 photos 9, 11, 12].
+  // Brakes, Nm per wheel: front wheels lock just before the rears. Discs [S p46]: up to 380 mm with twelve pistons in front, 320 mm behind.
+  // [G] = for the game, by the player's wish and not realistic: sideGrip, how much harder the tyres hold sideways than "grip" says, so that the
+  // car turns in more, and "grass" in "grip", 0.62 and 0.66 where 0.52 and 0.55 were the estimates.
+  // slideGrip, also [G], makes slides easy: up to which slip a wheel under power, or a rear one on the handbrake, loses sideways grip (1 = where its grip
+  // peaks, lower is gentler), and the share of its grip that the rear keeps on top in a slide. sideGrip is lower at the rear so that the tail comes out.
+  "setups": {
+    "tarmac": {
+      "tyre": "Tarmac",
+      "widthFront": 0.225, "widthRear": 0.225,   // [E] 20/65-18 on 8 inch wheels, as on the cars of the time
+      "wheelRadius": 0.316,                      // [E] measured on photos of the standing car
+      "wheelInertia": 1.25, "relaxX": 0.10, "relaxY": 0.24,
+      "gripFront": 1.03, "gripRear": 1.03, "stiffRear": 1.20,
+      "sideGrip": [1.10, 1.04],                  // [G] front, rear
+      "slideGrip": [0.95, 0.75, 0.25],           // [G] under power, handbrake, kept by the rear
+      "downforceRear": 0.50,                   // [G] far more than it had, so that fast bends stay calm although slow ones slide easily
+      "grip": { "tarmac": [1.27, 0.10, 0.13, 0.80], "gravel": [0.58, 0.20, 0.22, 0.86], "grass": [0.62, 0.16, 0.18, 0.90] },
+      "camberThrust": 0.10, "camberBest": 3.0, "camberLoss": 0.22,
+      "camberFront": -3.0, "camberRear": -1.5, "toeFront": 0.0, "toeRear": 0.10,
+      "rideHeight": 0.0, "bumpTravel": 0.08, "droopTravel": 0.08,
+      "springFront": 48000, "springRear": 40000,
+      "bumpFront": 2900, "bumpRear": 2000, "reboundFront": 4700, "reboundRear": 3300,
+      "antirollFront": 8000, "antirollRear": 40000,
+      "brakeFront": 2700, "brakeRear": 625
+    },
+    "gravel": {
+      "tyre": "Gravel",
+      "widthFront": 0.195, "widthRear": 0.195,   // [E] 15 inch
+      "wheelRadius": 0.320,                      // [E]
+      "wheelInertia": 1.35, "relaxX": 0.18, "relaxY": 0.37,
+      "gripFront": 1.02, "gripRear": 1.02, "stiffRear": 1.20,
+      "sideGrip": [1.07, 1.00],                  // [G] front, rear
+      "slideGrip": [0.65, 1.03, 0.25],           // [G] under power, handbrake, kept by the rear
+      "downforceRear": 0.46,                   // [G] more than it had, for the same reason as on tarmac, but less: fast slides stay possible
+      "grip": { "tarmac": [0.96, 0.13, 0.17, 0.84], "gravel": [0.79, 0.22, 0.24, 0.94], "grass": [0.66, 0.22, 0.25, 0.90] },
+      "camberThrust": 0.08, "camberBest": 2.0, "camberLoss": 0.18,
+      "camberFront": -1.3, "camberRear": -0.8, "toeFront": 0.0, "toeRear": 0.05,
+      "hubDrop": 0.040,                          // [E] as on the Delta
+      "rideHeight": 0.07, "bumpTravel": 0.15, "droopTravel": 0.13,
+      "springFront": 17500, "springRear": 15000,
+      "bumpFront": 1850, "bumpRear": 1300, "reboundFront": 3000, "reboundRear": 2150,
+      "antirollFront": 2000, "antirollRear": 13500,
+      "brakeFront": 1700, "brakeRear": 560
+    }
+  }
+}

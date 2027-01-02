@@ -68,7 +68,7 @@ public partial class FinishPanel : MenuBase
         public override void _Draw()
         {
             var run = Panel.Run; var rally = Panel.Rally; bool over = rally is { Next: null }, best = over ? Panel.RallyPlace == 1 : run.Place == 1; float w = Size.X, x = Mathf.Max(28, (w - 1240) / 2), wide = Wide(w); var stage = Stages.Find(run.World.Id);
-            DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.03f, 0.04f, 0.055f, 0.45f)); DrawRect(new Rect2(0, 0, w, 56), new Color(0.047f, 0.055f, 0.075f, 0.9f)); Look.Stripes(this, 0, 0, w, 0.8f); DrawRect(new Rect2(0, Size.Y - 34, w, 34), new Color(0.03f, 0.035f, 0.05f, 0.8f));
+            DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.03f, 0.04f, 0.055f, 0.45f)); Look.Header(this, w); DrawRect(new Rect2(0, Size.Y - 34, w, 34), new Color(0.03f, 0.035f, 0.05f, 0.8f));
             string title = over ? "RALLY FINISHED" : run.Place == 1 ? "NEW BEST TIME" : run.NewBest ? $"BEST WITH THE {run.Car.Info.Name.ToUpperInvariant()}" : "FINISH";
             Icons.Draw(this, best ? "boards" : "flag", new(x + 15, 33), 28, Look.Gold); Look.Title(this, x + 40, 42, title, 28, best || over || run.NewBest ? Look.Good : Look.White);
             if (rally != null)

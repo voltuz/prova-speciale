@@ -33,7 +33,9 @@ public sealed class Settings
     public int View { get; set; }
     /// <summary>The same for replays, where 3 is television.</summary>
     public int ReplayView { get; set; } = 3;
+    /// <summary>How the window was left, and how it comes back out of fullscreen.</summary>
     public bool Maximized { get; set; }
+    public bool Fullscreen { get; set; }
 
     public bool AutoGears { get; set; } = true;
     public bool AutoClutch { get; set; } = true;

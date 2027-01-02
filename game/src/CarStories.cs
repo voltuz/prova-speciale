@@ -5,6 +5,7 @@ namespace RallyGame;
 /// Impreza WRC), Stellantis Heritage, Classic and Sports Car, evo ("The anatomy of a WRC car", about this very Impreza) and the FIA forms.
 /// The 106 was added in 0.25.0 from supercars.net (1993 Peugeot 106 Rallye), juwra.com (Corsica 1994), Motor Sport (December 1994) and evo. The GTA was added in 0.29.0 from Bonhams
 /// (sale of this very chassis, 2017), Wikipedia (Alfa Romeo GTA, after Maurizio Tabucchi), ewrc-results.com and FIA form 1557. Sources disagree on how many Stratos were built, so the number is left out. Figures of the game itself come from the car files.
+/// The Xsara was added in 0.36.0 from Wikipedia (Citroen Xsara Kit Car, 1999 Rally Catalunya, 1999 Tour de Corse), juwra.com (results of Corsica 1999) and FIA form A-5583.
 /// </summary>
 public sealed record CarStory(string Line, string[] Story, (string year, string what, string who)[] Wins, string Tally, string Engine, string Drive, string Listen)
 {
@@ -71,5 +72,17 @@ public sealed record CarStory(string Line, string[] Story, (string year, string 
             ],
             "Second overall in Brno, with 1.3 litres", "4 cylinders, 1.3 litres, twin cams, eight plugs", "rear wheels, live axle, limited-slip differential",
             "Four open carburettor throats, one for each cylinder. Below 5,000 rpm it grumbles, above it howls, and it goes on howling to 9,000."),
+        ["xsara"] = new("Two driven wheels against the world",
+            [
+                "Kit Cars were an idea of the nineties: take a small front-wheel drive car from the showroom, and the rules let you widen its body and free its engine. Citroën Sport began work in March 1997. Under Guy Fréquelin the sober Xsara became 16 cm wider.",
+                "Without a turbo and without four-wheel drive, but with 280 hp at 8,750 rpm and only 960 kg, it was made for dry asphalt. In the French championship it won at its first start, in March 1998. A year later it beat every World Rally Car, twice in a row. The rules were changed soon after, and the Kit Cars became heavier.",
+                "This is 22 BJM 92, start number 16, with which Philippe Bugalski and Jean-Paul Chiaroni won the Rally Catalunya in April 1999. Citroën still keeps it.",
+            ],
+            [
+                ("1999", "Catalunya in this livery, the first WRC win", "Bugalski, Chiaroni"), ("1999", "Tour de Corse, by 34.7 seconds", "Bugalski, Chiaroni"), ("1999", "Tour de Corse, second", "Puras, Martí"),
+                ("98-99", "French champion, twice", "Philippe Bugalski"), ("98-00", "Spanish champion, three times", "Jesús Puras"),
+            ],
+            "2 WRC wins in 1999", "4 cylinders, 2 litres, 16 valves, across the nose", "front wheels, plate-type locking differential",
+            "No turbo muffles it. Each cylinder has a throttle of its own, and above 7,000 rpm they scream. Every pull at the lever cracks like a whip."),
     };
 }

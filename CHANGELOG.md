@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.36.0 (2027-01-02)
+- **New car: Citroën Xsara Kit Car (F2).** 22 BJM 92 with start number 16, in which Philippe Bugalski and Jean-Paul Chiaroni won the 1999 Rally Catalunya ahead of every World Rally Car. Its body is measured from six photos, most of them of this very car, and from the FIA form.
+- **Shapes:** wings 16 cm wider than on the road car, with the sharp edge behind the front wheels, pockets with a raised edge round the tips of the headlamps and tail lamps, a splitter close to the ground, two vents in the bonnet, a low scoop on the roof and the wing on its two pins. All lettering is traced from photos, and the red runs through orange and yellow into the white roof.
+- **Driving:** 280 hp at 8,750 rpm without a turbo, 1,135 kg with the crew, and all of it goes through the front wheels. 0 to 100 km/h takes 5.0 seconds on tarmac, top speed is 196 km/h. It brakes late, turns in on the brakes and pulls itself out of bends; too much throttle too soon pushes it wide.
+- **The first sequential gearbox:** pull the lever for the next gear, push it for the one below. Changes take a tenth of a second.
+- **Sound:** a racing four with a throttle for each cylinder. It barks below 5,000 rpm and screams to 9,200, the gears whine, and it crackles hard when you lift off.
+- **Cabin:** a screen instead of dials with a band for the revs, shift lights and bars for temperatures and oil pressure; a board of switches, a silver cage, and the spare wheel in the boot. In the showroom you can read its story.
+- **Fullscreen:** Alt+Enter switches between the whole monitor and a window at any moment, and there is a setting for it under Picture. The game starts again the way you left it.
+- **Menus:** the settings have an arrow in front of the title that leads back, and the stripes along the top are equally high on every screen.
+
 ## 0.35.0 (2027-01-01)
 - **Pace notes on screen, rebuilt.** In the middle is the turn you are doing now, and it stays there until you are out of it. What comes after it stands to the right, in order and in the same size.
 - **The metres between two turns** are shown as well: as a small number between two notes, and large in the middle while you are on your way from one turn to the next.

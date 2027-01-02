@@ -39,6 +39,8 @@ public sealed class CarInfo(string id, string name, string data)
     public FlameLook Flames = null!;
     /// <summary>Where the lever stands in each gear: columns to the right, -1 forward and 1 back.</summary>
     public Dictionary<int, (int x, int z)> Gate = [];
+    /// <summary>The lever is pulled for the next gear and pushed for the one below, instead of going round a gate.</summary>
+    public bool Sequential;
     /// <summary>End of the rev bar on screen.</summary>
     public float RevScale = 9000;
     /// <summary>Colours that differ from CarModel's palette.</summary>
@@ -131,6 +133,18 @@ public static class Cars
             Gate = new() { [-1] = (-1, -1), [1] = (0, -1), [2] = (0, 1), [3] = (1, -1), [4] = (1, 1), [5] = (2, -1), [6] = (2, 1) },
             RevScale = 8000,
             Colours = new() { ["seam"] = new("0b1230"), ["rim"] = new("c39a3f"), ["tube"] = new("1c3796"), ["floor"] = new("1a3288"), ["dash"] = new("57534f"), ["pad"] = new("3b3836"), ["cloth"] = new("27272b"), ["lining"] = new("242427"), ["belt"] = new("d02a24"), ["gold"] = new("eebc2c"), ["switch"] = new("1a1a1d"), ["fan"] = new("2b2c30"), ["alu"] = new("b9b9b6"), ["metal"] = new("8d8d92"), ["tape"] = new("3aa79c") },
+        },
+        new("xsara", "Xsara", "xsara_kit")
+        {
+            Maker = "Citroën", Year = 1999, Grade = 4, Group = "Kit Car", Number = "16",
+            Body = "xsara", Wheel = "xsara_wheel", Livery = "livery_xsara", Cockpit = "xsara_cockpit", SteeringWheel = "xsara_steering_wheel", GearLever = "xsara_gear_lever", Dials = "dials_xsara", Cabin = "cockpit_xsara",
+            Boxes = [(new(1.80f, 0.52f, 4.10f), 0.46f, 0.25f), (new(1.12f, 0.42f, 1.7f), 1.10f, 0.76f)],
+            Lamps = [new(0.420f, 0.505f, -0.745f), new(0.560f, 0.518f, -0.690f)], TailLamp = new(0.66f, 0.770f, 3.16f), Corner = new(0.925f, 0.740f, 2.55f), CloseEye = new(-0.37f, 0.955f, 1.060f), Dipped = 0.50f, TyresTo = new(0.918f, 0.918f), Flaps = new(new("1c1c20"), 0.45f),
+            // No turbo, but eight injectors, much valve overlap and an ignition that is cut for every change of gear: short, sharp licks, blue at the root. [E]
+            Pipes = [new(new(-0.490f, 0.326f, 3.318f), new(0, 0, 1), 0.040f)],
+            Flames = new(0.42f, 0.14f, 0.075f, new("6f8dff"), new("ffe6b0"), new("ff7a2a"), 1.0f),
+            Sequential = true, RevScale = 9500,
+            Colours = new() { ["rim"] = new("ecebe8"), ["white"] = new("e6e5e2"), ["belt"] = new("c4161e"), ["tube"] = new("b4b8be"), ["lining"] = new("a3a7ac"), ["floor"] = new("7f8388"), ["dash"] = new("36373b"), ["pad"] = new("2a2b2f"), ["cloth"] = new("242428"), ["suede"] = new("2a292b"), ["metal"] = new("a8aaae"), ["alu"] = new("d4d6da"), ["switch"] = new("1b1b1e"), ["seam"] = new("3c0a0d"), ["gold"] = new("f0b820"), ["black"] = new("19191c") },
         },
     ];
     /// <summary>The Stratos, with which the game began. It owns the oldest names of saved files, wherever it stands in the list, and is the car to start with.</summary>

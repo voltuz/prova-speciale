@@ -45,7 +45,7 @@ public partial class CarScreen : MenuScreen
         Look.Text(this, name, 104, car.Maker.ToUpperInvariant(), 12, Look.Gold); Look.Title(this, name, 130, car.Name, 26, Look.White with { A = a }); Look.Text(this, name, 149, $"{car.Group}, {car.Year}", 12, Look.Soft);
         string full = spec.Name.Replace(car.Maker + " ", ""); Look.Text(this, X0 + 14, 174, full, Look.Fit(Look.Body, full, 13, left - 28), Look.White); Look.Grade(this, X0 + 14, 193, left - 28, car.Grade, "Difficulty", a);
         Chassis(new Rect2(X0 + 22, 220, 62, 108), spec); float x = X0 + 104; Look.Title(this, x, 230, spec.AllWheelDrive ? "ALL-WHEEL DRIVE" : spec.FrontWheelDrive ? "FRONT-WHEEL DRIVE" : "REAR-WHEEL DRIVE", Look.Fit(Look.Head, "FRONT-WHEEL DRIVE", 14, left - 112), Look.White);
-        Look.Text(this, x, 244, spec.DrivesFront || spec.Rear!.Solid ? "engine in front" : "engine in the middle", 11, Look.Soft); Gate(new Rect2(x + 4, 262, 74, 48), car); Look.Text(this, x, 331, $"{spec.Gears.Length} gears", 11, Look.Soft);
+        Look.Text(this, x, 244, spec.DrivesFront || spec.Rear!.Solid ? "engine in front" : "engine in the middle", 11, Look.Soft); Gate(new Rect2(x + 4, 262, 74, 48), car); Look.Text(this, x, 331, $"{spec.Gears.Length} gears{(car.Sequential ? ", sequential" : "")}", 11, Look.Soft);
         if (spec.Turbo) { Icons.Draw(this, "turbo", new(X0 + left - 26, 276), 26, Look.Gold); Look.Text(this, X0 + left - 52, 302, "turbo", 11, Look.Soft, HorizontalAlignment.Center, 52); }
 
         // Right: figures against the other cars.
@@ -73,6 +73,13 @@ public partial class CarScreen : MenuScreen
     /// <summary>The pattern of the gear lever.</summary>
     void Gate(Rect2 r, CarInfo car)
     {
+        if (car.Sequential)
+        {
+            // One slot: pull for the next gear, push for the one below.
+            float cx = r.Position.X + 10, top = r.Position.Y, low = r.End.Y; DrawLine(new(cx, top), new(cx, low), Look.Soft, 2);
+            foreach (var (y, sign, what) in new[] { (top, "-", "push"), (low, "+", "pull") }) { DrawCircle(new(cx, y), 8, new Color("1a1e27"), true, -1, true); Look.Title(this, cx - 10, y + 4.5f, sign, 14, Look.White, HorizontalAlignment.Center, 20); Look.Text(this, cx + 15, y + 4, what, 11, Look.Soft); }
+            DrawCircle(new(cx, (top + low) / 2), 3.5f, Look.Gold, true, -1, true); return;
+        }
         int lo = car.Gate.Values.Min(g => g.x), hi = car.Gate.Values.Max(g => g.x); Vector2 P(int x, int z) => new(r.Position.X + r.Size.X * (x - lo) / (hi - lo), r.Position.Y + r.Size.Y * (z + 1) / 2f);
         DrawLine(P(lo, 0), P(hi, 0), Look.Soft, 2); foreach (var (x, z) in car.Gate.Values) DrawLine(P(x, 0), P(x, z), Look.Soft, 2);
         foreach (var (gear, (x, z)) in car.Gate) { DrawCircle(P(x, z), 8, new Color("1a1e27"), true, -1, true); Look.Title(this, P(x, z).X - 10, P(x, z).Y + 4.5f, gear < 0 ? "R" : $"{gear}", 12, gear < 0 ? Look.Bad : Look.White, HorizontalAlignment.Center, 20); }

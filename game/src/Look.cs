@@ -47,7 +47,10 @@ public static class Look
         c.DrawPolygon([a, new(b.X, a.Y), b, new(a.X, b.Y)], down ? [from, from, to, to] : [from, to, to, from]);
     }
 
-    /// <summary>The three stripes, one below the other.</summary>
+    /// <summary>The bar across the top of a screen, with the stripes. Every screen takes it from here, or the stripes change their height from one to the next.</summary>
+    public static void Header(CanvasItem c, float wide) { c.DrawRect(new Rect2(0, 0, wide, 56), new Color(0.047f, 0.055f, 0.075f, 0.9f)); Stripes(c, 0, 0, wide); }
+
+    /// <summary>The three stripes, one below the other. Smaller only on a card, never along the top of a screen.</summary>
     public static void Stripes(CanvasItem c, float x, float y, float wide, float k = 1)
     {
         c.DrawRect(new Rect2(x, y, wide, 4 * k), Green); c.DrawRect(new Rect2(x, y + 5 * k, wide, 1 * k), White); c.DrawRect(new Rect2(x, y + 7 * k, wide, 4 * k), Red);

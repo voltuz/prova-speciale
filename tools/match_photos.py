@@ -1,5 +1,5 @@
 """Lays a car over the photos it was measured from, through the same cameras. Run with Blender, after build and paint scripts:
-     blender -b --factory-startup -P tools/match_photos.py -- impreza|delta|stratos|106|gta [folder]
+     blender -b --factory-startup -P tools/match_photos.py -- impreza|delta|stratos|106|gta|xsara [folder]
 Writes for each photo <name>_outline.png (the car's edges in red on the photo) and <name>_pair.png (photo above, car below), by
 default into reference/<car>/match. Photos and pictures stay on this computer. The cameras come from points of the car seen in
 several photos, solved together with the places of the points: reference/tests/solve.py, with the points in <car>_points.py.
@@ -41,6 +41,14 @@ PHOTOS = {
         "b24": ((3.5242, 0.7199, 16.6298), -12.4369, 0.3896, 1.0337, 10458.6, (110, 370, 1620, 1260), 1.1, "racing", 0.325, 0.311, -0.0, 0.0),
         "cc02509": ((-2.2526, 0.4491, 4.7290), 44.1630, 3.9914, -2.8109, 2365.7, (0, 500, 2020, 1450), 0.85, "racing", 0.325, 0.323, 14.1, 7.6),
     },
+    "xsara": {                                           # dl01 is the car at speed, leaning back on its springs; f14149937363 a sister with other wheels
+        "dl01": ((-23.2661, 0.9120, -3.6585), 101.3409, 0.0449, 7.9517, 4506.0, (120, 245, 960, 540), 2, "tarmac", 0.334, 0.398),
+        "f49204182351": ((3.7081, 1.3273, 1.6250), -86.9855, -9.6911, 1.7988, 723.1, (60, 195, 1005, 560), 1.8, "tarmac", 0.317, 0.314),
+        "f49203695258": ((-0.9282, 1.2262, -3.1483), 163.5726, -11.7213, 1.2573, 1052.4, (180, 85, 840, 620), 2.2, "tarmac", 0.317, 0.314),
+        "f14149937363": ((-4.7531, 1.4290, -7.1300), 149.4373, -6.0510, 0.8556, 2700.7, (35, 70, 985, 550), 1.8, "tarmac", 0.309, 0.326),
+        "f49204395452": ((-2.4250, 0.6667, 4.8572), 40.6292, 1.3046, 1.0507, 839.3, (110, 180, 870, 580), 2.1, "tarmac", 0.317, 0.314),
+        "f54738042656": ((-2.5802, 0.8991, 5.1943), 33.8679, -4.9822, 0.1250, 1543.7, (20, 15, 1023, 665), 1.7, "tarmac", 0.317, 0.314),
+    },
     "106": {                                             # DROP is .050: these cameras saw road cars, so all heights are lowered with the car
         "1995_Peugeot_106_Rallye": ((-1.9926, 1.4668, -1.7798), 140.2913, -17.4625, -2.5696, 3724.4, (230, 300, 3520, 2560), 0.55, "tarmac", 0.281, 0.247),
         "1995_Peugeot_106_Rallye_2": ((-3.0121, 1.3902, 5.5803), 37.4479, -9.6607, 0.2071, 5273.4, (320, 320, 3480, 2160), 0.55, "tarmac", 0.291, 0.245),
@@ -57,6 +65,7 @@ CARS = {
     "delta": ("build_delta", "livery_martini.png", ("paint", "lens", "taillens"), dict(tarmac=("wheel", (), .235, .315, 1.54, 1.53)), 2.48, dict(rim=(.9, .9, .88))),
     "106": ("build_106", "livery_106.png", ("paint", "lens", "taillens"), dict(tarmac=("wheel", (), .165, .285, 1.415, 1.345)), 2.385, dict(rim=(.92, .92, .90), belt=(.8, .1, .1))),
     "gta": ("build_gta", "livery_gta.png", ("paint", "lens", "taillens", "spot"), dict(racing=("wheel", (.60,), .235, .274, 1.385, 1.36)), 2.35, dict(rim=(.78, .78, .76))),
+    "xsara": ("build_xsara", "livery_xsara.png", ("paint", "lens", "taillens"), dict(tarmac=("wheel", (), .22, .322, 1.60, 1.59)), 2.555, dict(rim=(.9, .9, .9), black=(.03, .03, .035), gold=(.9, .7, .1))),
     "stratos": ("build_stratos", "livery_alitalia.png", ("paint", "lens", "taillens"), dict(tarmac=("wheel", (), .225, .304, 1.43, 1.46)), 2.18, {}, "cover", ("wheel", (True,), .285)),
 }
 

@@ -116,7 +116,7 @@ public partial class ShowroomScreen : MenuScreen
                 break;
             case 2:
                 var best = _spec.Torque.MaxBy(t => t[0] * t[1])!; float hp = best[0] * best[1] * Mathf.Tau / 60 / 745.7f, half = wide / 2; y = 164;
-                foreach (var ((icon, value, name), k) in new[] { ("power", $"{hp:F0} hp", $"at {best[0]:N0} rpm"), ("torque", $"{_spec.PeakTorque:F0} Nm", "torque"), ("weight", $"{_spec.Mass:N0} kg", "with crew"), ("gearbox", $"{_spec.Gears.Length} gears", car.Gate[1].x < car.Gate[2].x ? "first left and back" : "H pattern") }.Select((f, k) => (f, k)))
+                foreach (var ((icon, value, name), k) in new[] { ("power", $"{hp:F0} hp", $"at {best[0]:N0} rpm"), ("torque", $"{_spec.PeakTorque:F0} Nm", "torque"), ("weight", $"{_spec.Mass:N0} kg", "with crew"), ("gearbox", $"{_spec.Gears.Length} gears", car.Sequential ? "sequential" : car.Gate[1].x < car.Gate[2].x ? "first left and back" : "H pattern") }.Select((f, k) => (f, k)))
                     Look.Fact(this, x + k % 2 * half, y + k / 2 * 34, icon, value, name, 22);
                 y = 236; foreach (var (name, text) in new[] { ("ENGINE", told.Engine), ("DRIVE", told.Drive), ("LISTEN", told.Listen) }) { Look.Text(this, x, y, name, 10, Look.Gold with { A = a }); y += 14; y += Look.Lines(this, x, y, text, 12, soft, wide) + 5; }
                 break;
